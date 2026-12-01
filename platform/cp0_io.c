@@ -164,6 +164,11 @@ bool cp0_io_char_get(uint32_t* ch) {
     return cp0_io.chars && furi_message_queue_get(cp0_io.chars, ch, 0) == FuriStatusOk;
 }
 
+/* Async-signal-safe: SIGTERM/SIGINT/SIGHUP take the normal quit path. */
+void cp0_io_request_quit(void) {
+    cp0_io.quit = true;
+}
+
 bool cp0_io_quit_requested(void) {
     return cp0_io.quit;
 }

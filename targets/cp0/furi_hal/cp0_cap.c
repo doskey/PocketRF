@@ -93,7 +93,15 @@ static bool pins_are_alt5(void) {
     FILE* p = popen("/usr/bin/pinctrl get 14 2>/dev/null", "r");
     if(!p) return false;
     char line[128] = {0};
-    bool alt5 = fgets(line, sizeof(line), p) && strstr(line, "a5");
+    /* The FreeRTOS tick (SIGALRM) interrupts the pipe read: retry on EINTR. */
+    bool got = false;
+    for(int i = 0; i < 100 && !got; i++) {
+        errno = 0;
+        got = fgets(line, sizeof(line), p) != NULL;
+        if(got || errno != EINTR) break;
+        clearerr(p);
+    }
+    bool alt5 = got && strstr(line, "a5");
     pclose(p);
     return alt5;
 }

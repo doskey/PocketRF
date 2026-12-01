@@ -60,6 +60,7 @@ void cp0_io_start(void);
 
 /** True once a quit was requested (Ctrl+Q / Fn+Esc / window close). */
 bool cp0_io_quit_requested(void);
+void cp0_io_request_quit(void);
 
 /** Copy of the last frame in Flipper layout, for tests. */
 void cp0_io_last_frame(uint8_t out[CP0_FLIPPER_FB_SIZE]);
