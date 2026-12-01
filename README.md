@@ -7,7 +7,7 @@ Flipper Devices; "Flipper" is their trademark. Licensed GPLv3 like upstream.
 The firmware's `furi` runtime runs on the FreeRTOS POSIX port inside a single
 Linux process. `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
 (spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
-termios, ALSA). The 128x64 UI is drawn 2x on the 320x170 framebuffer.
+termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 framebuffer.
 
 ## Hardware
 
@@ -69,6 +69,7 @@ app and checks HID key reports).
 | `FILPPER_SD` | `$FILPPER_HOME/sd` | Directory used as `/ext` |
 | `FILPPER_DISPLAY` | auto | `fbdev`, `sdl` or `headless` |
 | `FILPPER_FBDEV` | `/dev/fb0` | Framebuffer |
+| `FILPPER_SCALE` | `fit` | `fit`: 2.5x, 320x160; `fill`: 320x170, stretched; `2`: 2x, 256x128, even pixels |
 | `FILPPER_KEYBOARD` | auto | evdev keyboard device |
 | `FILPPER_SCRIPT` | | Headless key/screenshot script |
 | `FILPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |

@@ -11,9 +11,42 @@
 #define TAG "Cp0Io"
 
 #define CP0_IO_POLL_MS 4
-#define CP0_SCALE      2
-#define CP0_ORIGIN_X   ((CP0_LCD_WIDTH - CP0_FLIPPER_WIDTH * CP0_SCALE) / 2)
-#define CP0_ORIGIN_Y   ((CP0_LCD_HEIGHT - CP0_FLIPPER_HEIGHT * CP0_SCALE) / 2)
+
+/* Scaling of the 128x64 Flipper frame onto the 320x170 LCD (FILPPER_SCALE):
+ *   fit  (default) 2.5x, 320x160: full width, aspect kept, 5 px bars
+ *   fill           320x170, slightly stretched vertically, no bars
+ *   2              2x, 256x128: every Flipper pixel the same size */
+static struct {
+    int w, h, ox, oy;
+    int16_t src_x[CP0_LCD_WIDTH]; /* LCD column -> Flipper column, -1 outside */
+    int16_t src_y[CP0_LCD_HEIGHT];
+} cp0_scale;
+
+static void cp0_scale_init(void) {
+    const char* mode = getenv("FILPPER_SCALE");
+    if(mode && strcmp(mode, "2") == 0) {
+        cp0_scale.w = CP0_FLIPPER_WIDTH * 2;
+        cp0_scale.h = CP0_FLIPPER_HEIGHT * 2;
+    } else if(mode && strcmp(mode, "fill") == 0) {
+        cp0_scale.w = CP0_LCD_WIDTH;
+        cp0_scale.h = CP0_LCD_HEIGHT;
+    } else {
+        cp0_scale.w = CP0_LCD_WIDTH;
+        cp0_scale.h = CP0_LCD_WIDTH * CP0_FLIPPER_HEIGHT / CP0_FLIPPER_WIDTH;
+    }
+    cp0_scale.ox = (CP0_LCD_WIDTH - cp0_scale.w) / 2;
+    cp0_scale.oy = (CP0_LCD_HEIGHT - cp0_scale.h) / 2;
+    for(int x = 0; x < CP0_LCD_WIDTH; x++) {
+        int d = x - cp0_scale.ox;
+        cp0_scale.src_x[x] = (d < 0 || d >= cp0_scale.w) ? -1 :
+                                                            (int16_t)(d * CP0_FLIPPER_WIDTH / cp0_scale.w);
+    }
+    for(int y = 0; y < CP0_LCD_HEIGHT; y++) {
+        int d = y - cp0_scale.oy;
+        cp0_scale.src_y[y] = (d < 0 || d >= cp0_scale.h) ? -1 :
+                                                            (int16_t)(d * CP0_FLIPPER_HEIGHT / cp0_scale.h);
+    }
+}
 
 static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
     return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
@@ -61,16 +94,20 @@ static inline bool frame_pixel(const uint8_t* fb, int x, int y) {
     return fb[(y / 8) * CP0_FLIPPER_WIDTH + x] & (1u << (y & 7));
 }
 
-#define CP0_LED_SIZE 6
+#define CP0_LED_MAX 6
 
 static void cp0_io_render_led(void) {
     const Cp0Theme* t = cp0_io.theme;
     uint32_t led = cp0_io.led;
+    /* The LED sits in the top bar; with no bar (fill) it is left out. */
+    int size = cp0_scale.oy - 1;
+    if(size > CP0_LED_MAX) size = CP0_LED_MAX;
+    if(size < 3) return;
     uint16_t c = led ? rgb565(led >> 16, led >> 8, led) : t->margin;
-    int x0 = CP0_LCD_WIDTH - CP0_LED_SIZE - 4, y0 = (CP0_ORIGIN_Y - CP0_LED_SIZE) / 2;
-    for(int y = 0; y < CP0_LED_SIZE; y++)
-        for(int x = 0; x < CP0_LED_SIZE; x++) {
-            bool corner = (x == 0 || x == CP0_LED_SIZE - 1) && (y == 0 || y == CP0_LED_SIZE - 1);
+    int x0 = CP0_LCD_WIDTH - size - 4, y0 = (cp0_scale.oy - size) / 2;
+    for(int y = 0; y < size; y++)
+        for(int x = 0; x < size; x++) {
+            bool corner = (x == 0 || x == size - 1) && (y == 0 || y == size - 1);
             cp0_io.lcd[(y0 + y) * CP0_LCD_WIDTH + x0 + x] = corner ? t->margin : c;
         }
 }
@@ -87,14 +124,17 @@ static void cp0_io_render(const uint8_t* fb) {
     const Cp0Theme* t = cp0_io.theme;
     for(size_t i = 0; i < CP0_LCD_WIDTH * CP0_LCD_HEIGHT; i++) cp0_io.lcd[i] = t->margin;
     cp0_io_render_led();
-    for(int y = 0; y < CP0_FLIPPER_HEIGHT; y++) {
-        uint16_t* row0 = &cp0_io.lcd[(CP0_ORIGIN_Y + y * CP0_SCALE) * CP0_LCD_WIDTH + CP0_ORIGIN_X];
-        for(int x = 0; x < CP0_FLIPPER_WIDTH; x++) {
-            uint16_t c = frame_pixel(fb, x, y) ? t->pixel_on : t->pixel_off;
-            for(int dx = 0; dx < CP0_SCALE; dx++) row0[x * CP0_SCALE + dx] = c;
+    int prev = -1;
+    for(int y = cp0_scale.oy; y < cp0_scale.oy + cp0_scale.h; y++) {
+        uint16_t* row = &cp0_io.lcd[y * CP0_LCD_WIDTH];
+        int sy = cp0_scale.src_y[y];
+        if(sy == prev) {
+            memcpy(row + cp0_scale.ox, row - CP0_LCD_WIDTH + cp0_scale.ox, cp0_scale.w * sizeof(uint16_t));
+            continue;
         }
-        for(int dy = 1; dy < CP0_SCALE; dy++) {
-            memcpy(row0 + dy * CP0_LCD_WIDTH, row0, CP0_FLIPPER_WIDTH * CP0_SCALE * sizeof(uint16_t));
+        prev = sy;
+        for(int x = cp0_scale.ox; x < cp0_scale.ox + cp0_scale.w; x++) {
+            row[x] = frame_pixel(fb, cp0_scale.src_x[x], sy) ? t->pixel_on : t->pixel_off;
         }
     }
 }
@@ -237,6 +277,7 @@ static int32_t cp0_io_thread(void* context) {
 
 void cp0_io_start(void) {
     cp0_io_themes_init();
+    cp0_scale_init();
     cp0_io.theme = &cp0_themes[0];
     const char* theme = getenv("FILPPER_THEME");
     for(size_t i = 0; theme && i < COUNT_OF(cp0_themes); i++) {
