@@ -99,7 +99,13 @@ bool furi_hal_crypto_enclave_ensure_key(uint8_t key_slot) {
         furi_hal_random_fill_buf(enclave.key[key_slot], CP0_KEY_SIZE);
         enclave.used[key_slot] = 1;
         ok = enclave_save();
-        if(ok) FURI_LOG_I(TAG, "generated key for slot %u", key_slot);
+        if(ok) {
+            FURI_LOG_I(TAG, "generated key for slot %u", key_slot);
+        } else {
+            /* not persisted: data encrypted with it would be lost on restart */
+            enclave.used[key_slot] = 0;
+            memset(enclave.key[key_slot], 0, CP0_KEY_SIZE);
+        }
     }
     furi_mutex_release(crypto_mutex);
     return ok;
@@ -121,7 +127,12 @@ bool furi_hal_crypto_enclave_store_key(FuriHalCryptoKey* key, uint8_t* slot) {
         memcpy(enclave.key[s], key->data, len);
         enclave.used[s] = 1;
         ok = enclave_save();
-        *slot = s;
+        if(ok) {
+            *slot = s;
+        } else {
+            enclave.used[s] = 0;
+            memset(enclave.key[s], 0, CP0_KEY_SIZE);
+        }
         break;
     }
     furi_mutex_release(crypto_mutex);
