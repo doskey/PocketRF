@@ -1207,7 +1207,11 @@ static DBusHandlerResult bz_signal_filter(DBusConnection* conn, DBusMessage* msg
             dbus_bool_t connected = false;
             dbus_message_iter_get_basic(&variant, &connected);
             bz_lock();
-            if(connected && !atomic_load(&bz.connected)) {
+            /* Other devices (headphones, keyboards) share the adapter. A
+             * central connecting to us does so while our connectable
+             * advertisement is up; any other connection is not our peer.
+             * Disconnects only count for the peer we adopted. */
+            if(connected && !atomic_load(&bz.connected) && bz.adv_registered) {
                 snprintf(bz.device, sizeof(bz.device), "%s", path);
                 atomic_store(&bz.connected, true);
                 atomic_store(&bz.state, GapStateConnected);

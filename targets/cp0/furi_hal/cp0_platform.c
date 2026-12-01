@@ -1,4 +1,5 @@
 #include <cp0_platform.h>
+#include <cp0_usb_gadget.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -140,6 +141,8 @@ void cp0_platform_set_args(int argc, char** argv) {
 
 static void cp0_platform_leave(void) {
     if(cp0_crash_hook) cp0_crash_hook(NULL);
+    /* hand a borrowed USB controller back to the system's own gadget */
+    cp0_gadget_stop();
     fflush(stdout);
     fflush(stderr);
 }
