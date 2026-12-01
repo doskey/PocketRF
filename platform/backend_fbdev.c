@@ -1,6 +1,7 @@
 /* Device backend: /dev/fb0 for the picture, evdev for the keyboard. */
 #include "cp0_io.h"
 #include "cp0_keymap.h"
+#include "cp0_drm.h"
 #include <furi.h>
 
 #include <errno.h>
@@ -28,6 +29,9 @@ static struct {
     bool shift;
     bool bgr;
     uint8_t* saved;
+    uint16_t* last; /* last frame written, to skip unchanged rows */
+    bool last_valid;
+    bool drm;
     bool ctrl;
 } fbdev = {.fb_fd = -1};
 
@@ -102,6 +106,8 @@ static bool fbdev_init(void) {
     fbdev.saved = malloc(fbdev.fb_size);
     if(fbdev.saved) memcpy(fbdev.saved, fbdev.fb, fbdev.fb_size);
     fbdev_open_keyboards();
+    fbdev.drm = cp0_drm_open();
+    if(!fbdev.drm) fbdev.last = calloc(CP0_LCD_WIDTH * CP0_LCD_HEIGHT, sizeof(uint16_t));
     FURI_LOG_I(
         TAG,
         "%ux%u %ubpp%s, %zu keyboard(s)",
@@ -114,17 +120,24 @@ static bool fbdev_init(void) {
 }
 
 static void fbdev_deinit(void) {
-    if(fbdev.fb && fbdev.fb != MAP_FAILED) {
+    if(fbdev.drm) {
+        /* fb0 was never touched: the console comes back as it was */
+        cp0_drm_close();
+        fbdev.drm = false;
+    } else if(fbdev.fb && fbdev.fb != MAP_FAILED) {
         if(fbdev.saved) {
             memcpy(fbdev.fb, fbdev.saved, fbdev.fb_size);
         } else {
             memset(fbdev.fb, 0, fbdev.fb_size);
         }
-        munmap(fbdev.fb, fbdev.fb_size);
     }
+    if(fbdev.fb && fbdev.fb != MAP_FAILED) munmap(fbdev.fb, fbdev.fb_size);
     fbdev.fb = NULL;
     free(fbdev.saved);
     fbdev.saved = NULL;
+    free(fbdev.last);
+    fbdev.last = NULL;
+    fbdev.last_valid = false;
     if(fbdev.fb_fd >= 0) close(fbdev.fb_fd);
     fbdev.fb_fd = -1;
     for(size_t i = 0; i < fbdev.kbd_count; i++) close(fbdev.kbd_fd[i]);
@@ -132,6 +145,10 @@ static void fbdev_deinit(void) {
 }
 
 static void fbdev_present(const uint16_t* rgb565) {
+    if(fbdev.drm) {
+        cp0_drm_present(rgb565);
+        return;
+    }
     if(!fbdev.fb) return;
     unsigned w = fbdev.var.xres < CP0_LCD_WIDTH ? fbdev.var.xres : CP0_LCD_WIDTH;
     unsigned h = fbdev.var.yres < CP0_LCD_HEIGHT ? fbdev.var.yres : CP0_LCD_HEIGHT;
@@ -140,6 +157,13 @@ static void fbdev_present(const uint16_t* rgb565) {
     uint8_t* base = fbdev.fb + (size_t)fbdev.var.yoffset * fbdev.fix.line_length;
     for(unsigned y = 0; y < h; y++) {
         const uint16_t* src = rgb565 + y * CP0_LCD_WIDTH;
+        /* Unchanged rows are not written: every written page is sent to the
+         * panel over the SPI bus the CC1101 shares. */
+        if(fbdev.last) {
+            uint16_t* old = fbdev.last + y * CP0_LCD_WIDTH;
+            if(fbdev.last_valid && memcmp(old, src, w * 2) == 0) continue;
+            memcpy(old, src, w * 2);
+        }
         uint8_t* dst = base + (size_t)(oy + y) * fbdev.fix.line_length;
         if(fbdev.var.bits_per_pixel == 16 && !fbdev.bgr) {
             memcpy(dst + ox * 2, src, w * 2);
@@ -163,6 +187,7 @@ static void fbdev_present(const uint16_t* rgb565) {
             }
         }
     }
+    fbdev.last_valid = fbdev.last != NULL;
 }
 
 static void fbdev_handle_key(int code, int value) {

@@ -206,6 +206,24 @@ void cp0_irq_hook_remove(Cp0IrqHook hook, void* context) {
     }
 }
 
+static void (*volatile cp0_quiet_begin_hook)(void);
+static void (*volatile cp0_quiet_end_hook)(void);
+
+void cp0_display_set_quiet_hooks(void (*begin)(void), void (*end)(void)) {
+    cp0_quiet_begin_hook = begin;
+    cp0_quiet_end_hook = end;
+}
+
+void cp0_display_quiet_begin(void) {
+    void (*hook)(void) = cp0_quiet_begin_hook;
+    if(hook) hook();
+}
+
+void cp0_display_quiet_end(void) {
+    void (*hook)(void) = cp0_quiet_end_hook;
+    if(hook) hook();
+}
+
 static volatile bool cp0_irq_busy;
 static __thread bool cp0_irq_in_dispatch;
 

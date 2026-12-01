@@ -1,0 +1,416 @@
+/* DRM output for the fbdev backend.
+ *
+ * The CardputerZero LCD (panel-mipi-dbi on spi0.0) shares SPI0 with the Cap's
+ * CC1101. While a frame is sent to the panel the bus traffic raises the
+ * CC1101's RSSI by 30-40 dB, which the Frequency Analyzer reports as a signal.
+ * Through /dev/fb0 the kernel flushes frames from a worker at times we cannot
+ * see. Here we become DRM master, show our own dumb buffer and flush damaged
+ * rows ourselves (DIRTYFB runs the SPI transfer synchronously), from a plain
+ * pthread so the furi scheduler never waits on it. The radio brackets RSSI
+ * reads with cp0_display_quiet_begin/end: no flush runs then, and the last one
+ * ended at least CP0_DRM_QUIET_US earlier.
+ *
+ * On exit the saved CRTC (the fbdev console, i.e. the launcher's picture) is
+ * put back. Any failure leaves the caller on plain fbdev. FILPPER_DRM=0
+ * disables this path.
+ */
+#include "cp0_drm.h"
+#include "cp0_io.h"
+#include <cp0_platform.h>
+#include <furi.h>
+
+#include <drm/drm.h>
+#include <drm/drm_fourcc.h>
+#include <drm/drm_mode.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <time.h>
+#include <unistd.h>
+
+#define TAG "Cp0Drm"
+
+#define CP0_DRM_MIN_FRAME_US 33000u /* at most ~30 flushes per second */
+#define CP0_DRM_QUIET_US     2000u /* RSSI settles this long after a flush */
+
+static struct {
+    int fd;
+    uint32_t crtc_id;
+    uint32_t connector_id;
+    struct drm_mode_modeinfo mode;
+    struct drm_mode_crtc saved;
+    bool saved_valid;
+    uint32_t fb_id;
+    uint32_t handle;
+    uint32_t pitch;
+    uint64_t size;
+    uint8_t* map;
+    unsigned width, height;
+
+    pthread_t thread;
+    bool thread_started;
+    pthread_mutex_t frame_lock; /* staged frame */
+    pthread_cond_t frame_cond;
+    uint16_t* staged;
+    uint16_t* shown;
+    bool frame_pending;
+    bool stop;
+
+    pthread_mutex_t rf_lock; /* held during a flush, or by the radio */
+    uint64_t last_flush_end_us;
+} drm = {.fd = -1};
+
+static uint64_t now_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000ull + (uint64_t)ts.tv_nsec / 1000u;
+}
+
+static int drm_ioctl(unsigned long request, void* arg) {
+    int ret;
+    do {
+        ret = ioctl(drm.fd, request, arg);
+    } while(ret < 0 && (errno == EINTR || errno == EAGAIN));
+    return ret;
+}
+
+static bool drm_pick_output(void) {
+    struct drm_mode_card_res res;
+    memset(&res, 0, sizeof(res));
+    if(drm_ioctl(DRM_IOCTL_MODE_GETRESOURCES, &res) < 0) return false;
+    if(!res.count_connectors || !res.count_crtcs) return false;
+    uint32_t* connectors = calloc(res.count_connectors, sizeof(uint32_t));
+    uint32_t* crtcs = calloc(res.count_crtcs, sizeof(uint32_t));
+    uint32_t* encoders = calloc(res.count_encoders ? res.count_encoders : 1, sizeof(uint32_t));
+    struct drm_mode_card_res res2 = res;
+    res2.connector_id_ptr = (uintptr_t)connectors;
+    res2.crtc_id_ptr = (uintptr_t)crtcs;
+    res2.encoder_id_ptr = (uintptr_t)encoders;
+    res2.fb_id_ptr = 0;
+    res2.count_fbs = 0;
+    bool found = false;
+    if(drm_ioctl(DRM_IOCTL_MODE_GETRESOURCES, &res2) == 0) {
+        for(uint32_t i = 0; i < res2.count_connectors && !found; i++) {
+            struct drm_mode_get_connector conn;
+            memset(&conn, 0, sizeof(conn));
+            conn.connector_id = connectors[i];
+            if(drm_ioctl(DRM_IOCTL_MODE_GETCONNECTOR, &conn) < 0) continue;
+            if(conn.connection != 1 || conn.count_modes == 0) continue;
+            struct drm_mode_modeinfo* modes = calloc(conn.count_modes, sizeof(*modes));
+            uint32_t* conn_encoders =
+                calloc(conn.count_encoders ? conn.count_encoders : 1, sizeof(uint32_t));
+            struct drm_mode_get_connector conn2;
+            memset(&conn2, 0, sizeof(conn2));
+            conn2.connector_id = connectors[i];
+            conn2.count_modes = conn.count_modes;
+            conn2.modes_ptr = (uintptr_t)modes;
+            conn2.count_encoders = conn.count_encoders;
+            conn2.encoders_ptr = (uintptr_t)conn_encoders;
+            if(drm_ioctl(DRM_IOCTL_MODE_GETCONNECTOR, &conn2) == 0 && conn2.count_modes) {
+                drm.mode = modes[0];
+                for(uint32_t m = 0; m < conn2.count_modes; m++) {
+                    if(modes[m].type & DRM_MODE_TYPE_PREFERRED) {
+                        drm.mode = modes[m];
+                        break;
+                    }
+                }
+                uint32_t encoder_id = conn2.encoder_id ? conn2.encoder_id :
+                                                         (conn2.count_encoders ? conn_encoders[0] : 0);
+                struct drm_mode_get_encoder enc;
+                memset(&enc, 0, sizeof(enc));
+                enc.encoder_id = encoder_id;
+                if(encoder_id && drm_ioctl(DRM_IOCTL_MODE_GETENCODER, &enc) == 0) {
+                    uint32_t crtc = enc.crtc_id;
+                    for(uint32_t c = 0; !crtc && c < res2.count_crtcs; c++) {
+                        if(enc.possible_crtcs & (1u << c)) crtc = crtcs[c];
+                    }
+                    if(crtc) {
+                        drm.crtc_id = crtc;
+                        drm.connector_id = connectors[i];
+                        found = true;
+                    }
+                }
+            }
+            free(modes);
+            free(conn_encoders);
+        }
+    }
+    free(connectors);
+    free(crtcs);
+    free(encoders);
+    return found;
+}
+
+static bool drm_create_buffer(void) {
+    drm.width = drm.mode.hdisplay;
+    drm.height = drm.mode.vdisplay;
+    struct drm_mode_create_dumb create;
+    memset(&create, 0, sizeof(create));
+    create.width = drm.width;
+    create.height = drm.height;
+    create.bpp = 16;
+    if(drm_ioctl(DRM_IOCTL_MODE_CREATE_DUMB, &create) < 0) return false;
+    drm.handle = create.handle;
+    drm.pitch = create.pitch;
+    drm.size = create.size;
+
+    struct drm_mode_fb_cmd2 fb;
+    memset(&fb, 0, sizeof(fb));
+    fb.width = drm.width;
+    fb.height = drm.height;
+    fb.pixel_format = DRM_FORMAT_RGB565;
+    fb.handles[0] = drm.handle;
+    fb.pitches[0] = drm.pitch;
+    if(drm_ioctl(DRM_IOCTL_MODE_ADDFB2, &fb) < 0) return false;
+    drm.fb_id = fb.fb_id;
+
+    struct drm_mode_map_dumb map;
+    memset(&map, 0, sizeof(map));
+    map.handle = drm.handle;
+    if(drm_ioctl(DRM_IOCTL_MODE_MAP_DUMB, &map) < 0) return false;
+    void* p = mmap(NULL, drm.size, PROT_READ | PROT_WRITE, MAP_SHARED, drm.fd, map.offset);
+    if(p == MAP_FAILED) return false;
+    drm.map = p;
+    memset(drm.map, 0, drm.size);
+    return true;
+}
+
+static void drm_release_buffer(void) {
+    if(drm.map) munmap(drm.map, drm.size);
+    drm.map = NULL;
+    if(drm.fb_id) {
+        uint32_t id = drm.fb_id;
+        drm_ioctl(DRM_IOCTL_MODE_RMFB, &id);
+        drm.fb_id = 0;
+    }
+    if(drm.handle) {
+        struct drm_mode_destroy_dumb d = {.handle = drm.handle};
+        drm_ioctl(DRM_IOCTL_MODE_DESTROY_DUMB, &d);
+        drm.handle = 0;
+    }
+}
+
+/* Copy damaged rows into the scanout buffer and send them to the panel. */
+static void drm_flush(const uint16_t* frame) {
+    unsigned w = drm.width < CP0_LCD_WIDTH ? drm.width : CP0_LCD_WIDTH;
+    unsigned h = drm.height < CP0_LCD_HEIGHT ? drm.height : CP0_LCD_HEIGHT;
+    unsigned ox = (drm.width - w) / 2, oy = (drm.height - h) / 2;
+    int first = -1, last = -1;
+    for(unsigned y = 0; y < h; y++) {
+        const uint16_t* src = frame + y * CP0_LCD_WIDTH;
+        uint16_t* old = drm.shown + y * CP0_LCD_WIDTH;
+        if(memcmp(src, old, w * 2) == 0) continue;
+        memcpy(old, src, w * 2);
+        memcpy(drm.map + (size_t)(oy + y) * drm.pitch + ox * 2, src, w * 2);
+        if(first < 0) first = (int)y;
+        last = (int)y;
+    }
+    if(first < 0) return;
+    struct drm_clip_rect clip = {
+        .x1 = ox,
+        .y1 = oy + first,
+        .x2 = ox + w,
+        .y2 = oy + last + 1,
+    };
+    struct drm_mode_fb_dirty_cmd dirty;
+    memset(&dirty, 0, sizeof(dirty));
+    dirty.fb_id = drm.fb_id;
+    dirty.num_clips = 1;
+    dirty.clips_ptr = (uintptr_t)&clip;
+    /* Bounded: a radio user that was stopped half way must not freeze the screen. */
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_nsec += 100 * 1000000L;
+    if(until.tv_nsec >= 1000000000L) {
+        until.tv_sec++;
+        until.tv_nsec -= 1000000000L;
+    }
+    bool locked = pthread_mutex_timedlock(&drm.rf_lock, &until) == 0;
+    drm_ioctl(DRM_IOCTL_MODE_DIRTYFB, &dirty);
+    __atomic_store_n(&drm.last_flush_end_us, now_us(), __ATOMIC_RELEASE);
+    if(locked) pthread_mutex_unlock(&drm.rf_lock);
+}
+
+static void* drm_thread(void* arg) {
+    UNUSED(arg);
+    uint16_t* frame = malloc(CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
+    uint64_t last_start = 0;
+    pthread_mutex_lock(&drm.frame_lock);
+    while(!drm.stop) {
+        if(!drm.frame_pending) {
+            pthread_cond_wait(&drm.frame_cond, &drm.frame_lock);
+            continue;
+        }
+        memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
+        drm.frame_pending = false;
+        pthread_mutex_unlock(&drm.frame_lock);
+
+        uint64_t now = now_us();
+        if(last_start && now - last_start < CP0_DRM_MIN_FRAME_US) {
+            cp0_sleep_us((uint32_t)(CP0_DRM_MIN_FRAME_US - (now - last_start)));
+            /* a newer frame may have arrived meanwhile: take that one */
+            pthread_mutex_lock(&drm.frame_lock);
+            if(drm.frame_pending) {
+                memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
+                drm.frame_pending = false;
+            }
+            pthread_mutex_unlock(&drm.frame_lock);
+        }
+        last_start = now_us();
+        drm_flush(frame);
+        pthread_mutex_lock(&drm.frame_lock);
+    }
+    pthread_mutex_unlock(&drm.frame_lock);
+    free(frame);
+    return NULL;
+}
+
+static __thread bool drm_quiet_held;
+
+static void drm_quiet_begin(void) {
+    if(!drm.thread_started || drm_quiet_held) return;
+    /* Never block a furi task in a pthread mutex another task may hold (the
+     * FreeRTOS port would keep running the blocked task): poll instead. */
+    while(pthread_mutex_trylock(&drm.rf_lock) != 0) {
+        if(cp0_port_is_task) {
+            furi_delay_tick(1);
+        } else {
+            cp0_sleep_us(500);
+        }
+    }
+    drm_quiet_held = true;
+    for(;;) {
+        uint64_t since = now_us() - __atomic_load_n(&drm.last_flush_end_us, __ATOMIC_ACQUIRE);
+        if(since >= CP0_DRM_QUIET_US) break;
+        /* a task must not sleep in the kernel: the scheduler would stall */
+        if(cp0_port_is_task) {
+            furi_delay_tick(1);
+        } else {
+            cp0_sleep_us(CP0_DRM_QUIET_US - since);
+        }
+    }
+}
+
+static void drm_quiet_end(void) {
+    if(!drm_quiet_held) return;
+    drm_quiet_held = false;
+    pthread_mutex_unlock(&drm.rf_lock);
+}
+
+static void drm_close_all(void) {
+    drm_release_buffer();
+    if(drm.fd >= 0) {
+        ioctl(drm.fd, DRM_IOCTL_DROP_MASTER, 0);
+        close(drm.fd);
+    }
+    drm.fd = -1;
+}
+
+bool cp0_drm_open(void) {
+    const char* env = getenv("FILPPER_DRM");
+    if(env && strcmp(env, "0") == 0) return false;
+    const char* path = env && env[0] == '/' ? env : "/dev/dri/card0";
+    drm.fd = open(path, O_RDWR | O_CLOEXEC);
+    if(drm.fd < 0) return false;
+    if(ioctl(drm.fd, DRM_IOCTL_SET_MASTER, 0) < 0) {
+        FURI_LOG_W(TAG, "not DRM master (%s), using fbdev", strerror(errno));
+        drm_close_all();
+        return false;
+    }
+    if(!drm_pick_output() || !drm_create_buffer()) {
+        FURI_LOG_W(TAG, "no usable output (%s), using fbdev", strerror(errno));
+        drm_close_all();
+        return false;
+    }
+    memset(&drm.saved, 0, sizeof(drm.saved));
+    drm.saved.crtc_id = drm.crtc_id;
+    drm.saved_valid = drm_ioctl(DRM_IOCTL_MODE_GETCRTC, &drm.saved) == 0 && drm.saved.fb_id;
+
+    struct drm_mode_crtc set;
+    memset(&set, 0, sizeof(set));
+    set.crtc_id = drm.crtc_id;
+    set.fb_id = drm.fb_id;
+    set.set_connectors_ptr = (uintptr_t)&drm.connector_id;
+    set.count_connectors = 1;
+    set.mode = drm.mode;
+    set.mode_valid = 1;
+    if(drm_ioctl(DRM_IOCTL_MODE_SETCRTC, &set) < 0) {
+        FURI_LOG_W(TAG, "SETCRTC failed (%s), using fbdev", strerror(errno));
+        drm_close_all();
+        return false;
+    }
+
+    size_t frame_bytes = CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t);
+    drm.staged = calloc(1, frame_bytes);
+    drm.shown = calloc(1, frame_bytes);
+    pthread_mutex_init(&drm.frame_lock, NULL);
+    pthread_cond_init(&drm.frame_cond, NULL);
+    pthread_mutex_init(&drm.rf_lock, NULL);
+    drm.stop = false;
+    drm.frame_pending = false;
+    drm.thread_started = pthread_create(&drm.thread, NULL, drm_thread, NULL) == 0;
+    if(!drm.thread_started) {
+        cp0_drm_close();
+        return false;
+    }
+    cp0_display_set_quiet_hooks(drm_quiet_begin, drm_quiet_end);
+    FURI_LOG_I(TAG, "DRM output %ux%u, crtc %lu", drm.width, drm.height, (unsigned long)drm.crtc_id);
+    return true;
+}
+
+void cp0_drm_present(const uint16_t* rgb565) {
+    if(!drm.thread_started) return;
+    pthread_mutex_lock(&drm.frame_lock);
+    memcpy(drm.staged, rgb565, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
+    drm.frame_pending = true;
+    pthread_cond_signal(&drm.frame_cond);
+    pthread_mutex_unlock(&drm.frame_lock);
+}
+
+/* No furi calls: also used on the crash/exit path. */
+void cp0_drm_close(void) {
+    if(drm.fd < 0) return;
+    bool joined = true;
+    if(drm.thread_started) {
+        /* Bounded throughout: this also runs from a fatal signal, maybe in a
+         * thread that holds frame_lock or is the flush thread itself. */
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_sec += 1;
+        bool locked = pthread_mutex_timedlock(&drm.frame_lock, &until) == 0;
+        drm.stop = true;
+        pthread_cond_signal(&drm.frame_cond);
+        if(locked) pthread_mutex_unlock(&drm.frame_lock);
+        if(!pthread_equal(pthread_self(), drm.thread)) {
+            clock_gettime(CLOCK_REALTIME, &until);
+            until.tv_sec += 1;
+            joined = pthread_timedjoin_np(drm.thread, NULL, &until) == 0;
+        } else {
+            joined = false;
+        }
+        drm.thread_started = false;
+    }
+    if(drm.saved_valid) {
+        struct drm_mode_crtc set = drm.saved;
+        set.set_connectors_ptr = (uintptr_t)&drm.connector_id;
+        set.count_connectors = 1;
+        drm_ioctl(DRM_IOCTL_MODE_SETCRTC, &set);
+    }
+    if(!joined) {
+        /* the flush thread may still touch the buffers: leave them to exit */
+        ioctl(drm.fd, DRM_IOCTL_DROP_MASTER, 0);
+        return;
+    }
+    drm_close_all();
+    free(drm.staged);
+    free(drm.shown);
+    drm.staged = drm.shown = NULL;
+}
+
+bool cp0_drm_active(void) {
+    return drm.fd >= 0;
+}

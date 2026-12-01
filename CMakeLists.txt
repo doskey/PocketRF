@@ -314,6 +314,7 @@ install(DIRECTORY ${FILPPER_RES_DIR}/ DESTINATION share/filpperapp/resources)
 set(PLATFORM_SRC
     ${CMAKE_SOURCE_DIR}/platform/cp0_io.c
     ${CMAKE_SOURCE_DIR}/platform/backend_fbdev.c
+    ${CMAKE_SOURCE_DIR}/platform/cp0_drm.c
     ${CMAKE_SOURCE_DIR}/platform/backend_sdl.c
     ${CMAKE_SOURCE_DIR}/platform/backend_headless.c
     ${CMAKE_SOURCE_DIR}/platform/u8g2_glue_cp0.c)

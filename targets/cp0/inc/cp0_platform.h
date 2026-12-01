@@ -84,6 +84,13 @@ void cp0_irq_dispatch(void);
  *  on the Flipper an ISR cannot be half way through while a task runs. */
 void cp0_irq_sync(void);
 
+/** Radio measurements that the LCD's SPI traffic would disturb (CC1101 RSSI)
+ *  are bracketed by these; the display backend may register hooks that hold
+ *  its flushes meanwhile. No-ops without hooks. */
+void cp0_display_quiet_begin(void);
+void cp0_display_quiet_end(void);
+void cp0_display_set_quiet_hooks(void (*begin)(void), void (*end)(void));
+
 /** True on threads created by the FreeRTOS port (set in port.c). */
 extern __thread int cp0_port_is_task;
 /** Start the IRQ thread. */

@@ -19,6 +19,7 @@
 #include <furi_hal_bus.h>
 
 #include <cp0_gpio_ext.h>
+#include <cp0_platform.h>
 #include <cp0_pulse.h>
 
 #include <furi.h>
@@ -313,9 +314,13 @@ bool furi_hal_subghz_tx(void) {
 }
 
 float furi_hal_subghz_get_rssi(void) {
+    /* LCD frames on the shared SPI bus raise the RSSI by tens of dB: make
+     * sure none is being sent, and the last one ended a moment ago. */
+    cp0_display_quiet_begin();
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
     int32_t rssi_dec = cc1101_get_rssi(&furi_hal_spi_bus_handle_subghz);
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
+    cp0_display_quiet_end();
 
     float rssi = rssi_dec;
     if(rssi_dec >= 128) {
