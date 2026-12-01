@@ -352,7 +352,11 @@ bool cp0_drm_open(void) {
     pthread_mutex_init(&drm.rf_lock, NULL);
     drm.stop = false;
     drm.frame_pending = false;
-    drm.thread_started = pthread_create(&drm.thread, NULL, drm_thread, NULL) == 0;
+    /* With every signal blocked: SIGALRM is the FreeRTOS tick and must only
+     * reach task threads. */
+    unsigned long tid = 0;
+    drm.thread_started = cp0_pthread_start(drm_thread, NULL, false, &tid);
+    drm.thread = (pthread_t)tid;
     if(!drm.thread_started) {
         cp0_drm_close();
         return false;
