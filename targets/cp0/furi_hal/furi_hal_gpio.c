@@ -10,6 +10,7 @@
 #include <furi_hal_resources.h>
 #include <cp0_gpio.h>
 #include <cp0_gpio_ext.h>
+#include <cp0_platform.h>
 #include <furi.h>
 
 #include <errno.h>
@@ -249,9 +250,10 @@ void furi_hal_gpio_remove_int_callback(const GpioPin* gpio) {
         button_int[gpio->pin].context = NULL;
         button_int[gpio->pin].ready = false;
     } else if(gpio->port->kind == Cp0GpioKindSoc) {
-        soc_lines[gpio->pin].callback = NULL;
-        soc_lines[gpio->pin].context = NULL;
         soc_lines[gpio->pin].int_enabled = false;
+        __atomic_store_n(&soc_lines[gpio->pin].callback, NULL, __ATOMIC_RELEASE);
+        cp0_irq_sync();
+        soc_lines[gpio->pin].context = NULL;
     }
 }
 
@@ -343,6 +345,7 @@ void cp0_gpio_capture_stop(const GpioPin* pin) {
     soc_lines_init();
     Cp0SocLine* line = &soc_lines[pin->pin];
     __atomic_store_n(&line->capture, NULL, __ATOMIC_RELEASE);
+    cp0_irq_sync(); /* a capture pass may still be using the callback and fd */
     soc_release(line);
     line->mode = GpioModeAnalog;
 }
@@ -415,10 +418,10 @@ void cp0_gpio_poll(void) {
         if(line->fd < 0 || line->callback == NULL) continue;
         struct gpio_v2_line_event events[16];
         ssize_t n = read(line->fd, events, sizeof(events));
-        if(n > 0 && line->int_enabled) {
-            for(ssize_t e = 0; e < n / (ssize_t)sizeof(events[0]); e++) {
-                line->callback(line->context);
-            }
+        for(ssize_t e = 0; n > 0 && e < n / (ssize_t)sizeof(events[0]); e++) {
+            GpioExtiCallback cb = __atomic_load_n(&line->callback, __ATOMIC_ACQUIRE);
+            if(!cb || !line->int_enabled) break;
+            cb(line->context);
         }
     }
 }

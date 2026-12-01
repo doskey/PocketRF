@@ -1,4 +1,7 @@
 #include <cp0_platform.h>
+#include <cp0_gpio.h>
+#include <FreeRTOS.h>
+#include <task.h>
 #include <cp0_usb_gadget.h>
 #include <cp0_cap.h>
 #include <errno.h>
@@ -197,7 +200,32 @@ void cp0_irq_hook_remove(Cp0IrqHook hook, void* context) {
     for(int i = 0; i < CP0_IRQ_HOOKS; i++) {
         if(cp0_irq_hooks[i].hook == hook && cp0_irq_hooks[i].context == context) {
             __atomic_store_n(&cp0_irq_hooks[i].hook, NULL, __ATOMIC_RELEASE);
+            cp0_irq_sync();
             return;
+        }
+    }
+}
+
+static volatile bool cp0_irq_busy;
+static __thread bool cp0_irq_in_dispatch;
+
+void cp0_irq_dispatch(void) {
+    cp0_irq_busy = true;
+    cp0_irq_in_dispatch = true;
+    cp0_gpio_poll();
+    cp0_irq_hooks_run();
+    cp0_irq_in_dispatch = false;
+    cp0_irq_busy = false;
+}
+
+void cp0_irq_sync(void) {
+    if(cp0_irq_in_dispatch) return; /* unregistering from inside a callback */
+    /* Bounded: a hook that blocks on something the caller holds must not hang us. */
+    for(int i = 0; cp0_irq_busy && i < 100; i++) {
+        if(cp0_port_is_task && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
+            vTaskDelay(1); /* lets Cp0Irq (highest priority) finish its pass */
+        } else {
+            cp0_sleep_us(500);
         }
     }
 }

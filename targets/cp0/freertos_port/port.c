@@ -455,9 +455,13 @@ void vPortCancelThread( void * pxTaskToDelete )
 }
 /*-----------------------------------------------------------*/
 
+__thread int cp0_port_is_task = 0;
+
 static void * prvWaitForStart( void * pvParams )
 {
     Thread_t * pxThread = pvParams;
+
+    cp0_port_is_task = 1;
 
     prvSuspendSelf( pxThread );
 

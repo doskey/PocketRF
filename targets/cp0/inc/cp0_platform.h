@@ -75,6 +75,17 @@ void cp0_irq_hook_add(Cp0IrqHook hook, void* context);
 void cp0_irq_hook_remove(Cp0IrqHook hook, void* context);
 /** Run all hooks once (called by the IRQ thread). */
 void cp0_irq_hooks_run(void);
+
+/** One pass of the ISR stand-in (GPIO edges, then hooks); Cp0Irq calls it. */
+void cp0_irq_dispatch(void);
+
+/** Wait until a dispatch pass in progress has finished. Called after a
+ *  callback or hook was unregistered, so the caller can free its context:
+ *  on the Flipper an ISR cannot be half way through while a task runs. */
+void cp0_irq_sync(void);
+
+/** True on threads created by the FreeRTOS port (set in port.c). */
+extern __thread int cp0_port_is_task;
 /** Start the IRQ thread. */
 void cp0_irq_start(void);
 

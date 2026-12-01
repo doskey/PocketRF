@@ -239,8 +239,7 @@ static void cp0_io_restore(const char* message) {
 static int32_t cp0_irq_thread(void* context) {
     UNUSED(context);
     for(;;) {
-        cp0_gpio_poll();
-        cp0_irq_hooks_run();
+        cp0_irq_dispatch();
         furi_delay_tick(1);
     }
     return 0;
