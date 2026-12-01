@@ -54,6 +54,12 @@ if $READELF -d "$EXE" | grep -q libSDL2; then
 fi
 
 VERSION="$(sed -n 's/^set(FILPPER_VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")"
+# Test builds get a later Version each time so "apt install ./x.deb" upgrades;
+# RELEASE=1 keeps the plain version.
+DEB_VERSION="$VERSION"
+if [ -z "${RELEASE:-}" ] && SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)"; then
+    DEB_VERSION="$VERSION+git$(git -C "$ROOT" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S).$SHA"
+fi
 rm -rf "$STAGE"
 DESTDIR="$STAGE" cmake --install "$BUILD_DIR" >/dev/null
 # APPLaunch layout: binary, .desktop entry and icon under /usr/share/APPLaunch
@@ -72,7 +78,7 @@ install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
 asound="libasound2t64 | libasound2"
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: $PACKAGE
-Version: $VERSION
+Version: $DEB_VERSION
 Section: utils
 Priority: optional
 Architecture: $ARCH
