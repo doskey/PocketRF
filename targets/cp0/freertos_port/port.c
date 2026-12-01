@@ -349,9 +349,12 @@ static uint64_t prvGetTimeNs( void )
 
 static uint64_t prvStartTimeNs;
 
-/* commented as part of the code below in vPortSystemTickHandler,
- * to adjust timing according to full demo requirements */
-/* static uint64_t prvTickCount; */
+/* Ticks counted so far. SIGALRM does not queue: while the running task sits
+ * in a long system call (an SPI transfer, say) several timer expiries
+ * become one signal. The tick handler catches up to the clock so the tick
+ * count keeps real time, as on the Flipper. */
+static uint64_t prvTickCount;
+#define portMAX_CATCH_UP_TICKS    50u
 
 /*
  * Setup the systick timer to generate the tick interrupts at the required
@@ -397,7 +400,8 @@ static void vPortSystemTickHandler( int sig )
 
     ( void ) sig;
 
-/* uint64_t xExpectedTicks; */
+    uint64_t xExpectedTicks;
+    unsigned uxCaughtUp = 0;
 
     uxCriticalNesting++; /* Signals are blocked in this signal handler. */
 
@@ -408,16 +412,13 @@ static void vPortSystemTickHandler( int sig )
     /* Tick Increment, accounting for any lost signals or drift in
      * the timer. */
 
-/*
- *      Comment code to adjust timing according to full demo requirements
- *      xExpectedTicks = (prvGetTimeNs() - prvStartTimeNs)
- *        / (portTICK_RATE_MICROSECONDS * 1000);
- * do { */
-    xTaskIncrementTick();
-
-/*        prvTickCount++;
- *    } while (prvTickCount < xExpectedTicks);
- */
+    xExpectedTicks = ( prvGetTimeNs() - prvStartTimeNs )
+                     / ( portTICK_RATE_MICROSECONDS * 1000ULL );
+    do
+    {
+        xTaskIncrementTick();
+        prvTickCount++;
+    } while( prvTickCount < xExpectedTicks && ++uxCaughtUp < portMAX_CATCH_UP_TICKS );
 
     #if ( configUSE_PREEMPTION == 1 )
         /* Select Next Task. */
