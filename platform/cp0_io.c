@@ -13,9 +13,9 @@
 #define CP0_IO_POLL_MS 4
 
 /* Scaling of the 128x64 Flipper frame onto the 320x170 LCD (FILPPER_SCALE):
- *   fit  (default) 2.5x, 320x160: full width, aspect kept, 5 px bars
- *   fill           320x170, slightly stretched vertically, no bars
- *   2              2x, 256x128: every Flipper pixel the same size */
+ *   2 (default) 2x, 256x128: every Flipper pixel the same size
+ *   fit         2.5x, 320x160: full width, uneven pixel widths
+ *   fill        320x170, also stretched vertically, no bars */
 static struct {
     int w, h, ox, oy;
     int16_t src_x[CP0_LCD_WIDTH]; /* LCD column -> Flipper column, -1 outside */
@@ -24,15 +24,15 @@ static struct {
 
 static void cp0_scale_init(void) {
     const char* mode = getenv("FILPPER_SCALE");
-    if(mode && strcmp(mode, "2") == 0) {
-        cp0_scale.w = CP0_FLIPPER_WIDTH * 2;
-        cp0_scale.h = CP0_FLIPPER_HEIGHT * 2;
+    if(mode && strcmp(mode, "fit") == 0) {
+        cp0_scale.w = CP0_LCD_WIDTH;
+        cp0_scale.h = CP0_LCD_WIDTH * CP0_FLIPPER_HEIGHT / CP0_FLIPPER_WIDTH;
     } else if(mode && strcmp(mode, "fill") == 0) {
         cp0_scale.w = CP0_LCD_WIDTH;
         cp0_scale.h = CP0_LCD_HEIGHT;
     } else {
-        cp0_scale.w = CP0_LCD_WIDTH;
-        cp0_scale.h = CP0_LCD_WIDTH * CP0_FLIPPER_HEIGHT / CP0_FLIPPER_WIDTH;
+        cp0_scale.w = CP0_FLIPPER_WIDTH * 2;
+        cp0_scale.h = CP0_FLIPPER_HEIGHT * 2;
     }
     cp0_scale.ox = (CP0_LCD_WIDTH - cp0_scale.w) / 2;
     cp0_scale.oy = (CP0_LCD_HEIGHT - cp0_scale.h) / 2;
