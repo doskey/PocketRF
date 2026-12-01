@@ -1,3 +1,6 @@
+#include <strings.h>
+#include <string.h>
+#include <cp0_platform.h>
 /* Device identity for CardputerZero. There is no OTP: the device name comes
  * from $FILPPER_NAME or the hostname, the UID from /etc/machine-id. */
 #include <furi_hal_version.h>
@@ -105,12 +108,46 @@ uint8_t furi_hal_version_get_hw_connect(void) {
     return 0;
 }
 
+/* The Flipper stores its radio region in OTP at the factory. Here the owner
+ * sets it: $FILPPER_REGION or the first word of <data root>/region, one of
+ * EU, US, JP (EuRu / UsCaAu / Jp band plans). Unset means "Unknown", which
+ * upstream treats as a development unit. */
 FuriHalVersionRegion furi_hal_version_get_hw_region(void) {
-    return FuriHalVersionRegionUnknown;
+    static int cached = -1;
+    if(cached < 0) {
+        char value[16] = {0};
+        const char* env = getenv("FILPPER_REGION");
+        if(env) {
+            snprintf(value, sizeof(value), "%s", env);
+        } else {
+            char path[600];
+            cp0_data_path(path, sizeof(path), "region");
+            FILE* f = fopen(path, "r");
+            if(f) {
+                if(fscanf(f, "%15s", value) != 1) value[0] = 0;
+                fclose(f);
+            }
+        }
+        cached = FuriHalVersionRegionUnknown;
+        if(!strcasecmp(value, "EU") || !strcasecmp(value, "RU")) cached = FuriHalVersionRegionEuRu;
+        if(!strcasecmp(value, "US") || !strcasecmp(value, "CA") || !strcasecmp(value, "AU"))
+            cached = FuriHalVersionRegionUsCaAu;
+        if(!strcasecmp(value, "JP")) cached = FuriHalVersionRegionJp;
+    }
+    return (FuriHalVersionRegion)cached;
 }
 
 const char* furi_hal_version_get_hw_region_name(void) {
-    return "R00";
+    switch(furi_hal_version_get_hw_region()) {
+    case FuriHalVersionRegionEuRu:
+        return "R01";
+    case FuriHalVersionRegionUsCaAu:
+        return "R02";
+    case FuriHalVersionRegionJp:
+        return "R03";
+    default:
+        return "R00";
+    }
 }
 
 FuriHalVersionDisplay furi_hal_version_get_hw_display(void) {

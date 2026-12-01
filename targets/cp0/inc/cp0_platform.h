@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define FURI_PLATFORM_NORETURN __attribute__((__noreturn__))
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,6 +27,15 @@ void cp0_busy_wait_us(uint32_t us);
 
 /** Hook called on furi_crash, used by the display to restore the console. */
 extern void (*cp0_crash_hook)(const char* message);
+
+/** Remember argv so that a "reboot" can re-exec the program. */
+void cp0_platform_set_args(int argc, char** argv);
+
+/** Leave FilpperApp (back to the launcher), restoring the display first. */
+FURI_PLATFORM_NORETURN void cp0_platform_exit(int code);
+
+/** Restart FilpperApp in place (what a Flipper reboot means here). */
+FURI_PLATFORM_NORETURN void cp0_platform_restart(void);
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,174 @@
+/* Device backend: /dev/fb0 for the picture, evdev for the keyboard. */
+#include "cp0_io.h"
+#include "cp0_keymap.h"
+#include <furi.h>
+
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/fb.h>
+#include <linux/input.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#define TAG "Cp0Fbdev"
+#define MAX_KEYBOARDS 4
+
+static struct {
+    int fb_fd;
+    uint8_t* fb;
+    size_t fb_size;
+    struct fb_var_screeninfo var;
+    struct fb_fix_screeninfo fix;
+    int kbd_fd[MAX_KEYBOARDS];
+    size_t kbd_count;
+    bool shift;
+    bool ctrl;
+} fbdev = {.fb_fd = -1};
+
+static bool fbdev_is_keyboard(int fd) {
+    unsigned long bits[(KEY_MAX + 1) / (8 * sizeof(unsigned long)) + 1];
+    memset(bits, 0, sizeof(bits));
+    if(ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0) return false;
+    const size_t bpl = 8 * sizeof(unsigned long);
+    return (bits[KEY_ENTER / bpl] >> (KEY_ENTER % bpl)) & 1;
+}
+
+static void fbdev_open_keyboards(void) {
+    const char* env[] = {getenv("FILPPER_KEYBOARD"), getenv("APPLAUNCH_LINUX_KEYBOARD_DEVICE")};
+    for(size_t i = 0; i < COUNT_OF(env); i++) {
+        if(!env[i]) continue;
+        int fd = open(env[i], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if(fd >= 0) {
+            fbdev.kbd_fd[fbdev.kbd_count++] = fd;
+            return;
+        }
+    }
+    int fd = open("/dev/input/by-path/platform-3f804000.i2c-event", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if(fd >= 0) {
+        fbdev.kbd_fd[fbdev.kbd_count++] = fd;
+        return;
+    }
+    for(int i = 0; i < 32 && fbdev.kbd_count < MAX_KEYBOARDS; i++) {
+        char path[32];
+        snprintf(path, sizeof(path), "/dev/input/event%d", i);
+        fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if(fd < 0) continue;
+        if(fbdev_is_keyboard(fd)) {
+            fbdev.kbd_fd[fbdev.kbd_count++] = fd;
+        } else {
+            close(fd);
+        }
+    }
+}
+
+static bool fbdev_init(void) {
+    const char* path = getenv("FILPPER_FBDEV");
+    fbdev.fb_fd = open(path ? path : "/dev/fb0", O_RDWR | O_CLOEXEC);
+    if(fbdev.fb_fd < 0) return false;
+    if(ioctl(fbdev.fb_fd, FBIOGET_VSCREENINFO, &fbdev.var) < 0 ||
+       ioctl(fbdev.fb_fd, FBIOGET_FSCREENINFO, &fbdev.fix) < 0 ||
+       (fbdev.var.bits_per_pixel != 16 && fbdev.var.bits_per_pixel != 32)) {
+        close(fbdev.fb_fd);
+        fbdev.fb_fd = -1;
+        return false;
+    }
+    fbdev.fb_size = (size_t)fbdev.fix.line_length * fbdev.var.yres_virtual;
+    fbdev.fb = mmap(NULL, fbdev.fb_size, PROT_READ | PROT_WRITE, MAP_SHARED, fbdev.fb_fd, 0);
+    if(fbdev.fb == MAP_FAILED) {
+        close(fbdev.fb_fd);
+        fbdev.fb_fd = -1;
+        return false;
+    }
+    fbdev_open_keyboards();
+    FURI_LOG_I(
+        TAG,
+        "%ux%u %ubpp, %zu keyboard(s)",
+        fbdev.var.xres,
+        fbdev.var.yres,
+        fbdev.var.bits_per_pixel,
+        fbdev.kbd_count);
+    return true;
+}
+
+static void fbdev_deinit(void) {
+    if(fbdev.fb && fbdev.fb != MAP_FAILED) {
+        memset(fbdev.fb, 0, fbdev.fb_size);
+        munmap(fbdev.fb, fbdev.fb_size);
+    }
+    fbdev.fb = NULL;
+    if(fbdev.fb_fd >= 0) close(fbdev.fb_fd);
+    fbdev.fb_fd = -1;
+    for(size_t i = 0; i < fbdev.kbd_count; i++) close(fbdev.kbd_fd[i]);
+    fbdev.kbd_count = 0;
+}
+
+static void fbdev_present(const uint16_t* rgb565) {
+    if(!fbdev.fb) return;
+    unsigned w = fbdev.var.xres < CP0_LCD_WIDTH ? fbdev.var.xres : CP0_LCD_WIDTH;
+    unsigned h = fbdev.var.yres < CP0_LCD_HEIGHT ? fbdev.var.yres : CP0_LCD_HEIGHT;
+    unsigned ox = (fbdev.var.xres - w) / 2;
+    unsigned oy = (fbdev.var.yres - h) / 2;
+    uint8_t* base = fbdev.fb + (size_t)fbdev.var.yoffset * fbdev.fix.line_length;
+    for(unsigned y = 0; y < h; y++) {
+        const uint16_t* src = rgb565 + y * CP0_LCD_WIDTH;
+        uint8_t* dst = base + (size_t)(oy + y) * fbdev.fix.line_length;
+        if(fbdev.var.bits_per_pixel == 16) {
+            memcpy(dst + ox * 2, src, w * 2);
+        } else {
+            uint32_t* d32 = (uint32_t*)dst + ox;
+            for(unsigned x = 0; x < w; x++) {
+                uint16_t c = src[x];
+                uint32_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+                d32[x] = 0xFF000000u | (r << 19 | (r >> 2) << 16) | (g << 10 | (g >> 4) << 8) |
+                         (b << 3 | b >> 2);
+            }
+        }
+    }
+}
+
+static void fbdev_handle_key(int code, int value) {
+    if(code == KEY_LEFTSHIFT || code == KEY_RIGHTSHIFT) {
+        fbdev.shift = value != 0;
+        return;
+    }
+    if(code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) {
+        fbdev.ctrl = value != 0;
+        return;
+    }
+    if(value == 2) return; /* autorepeat: Flipper's input service makes its own */
+    bool pressed = value == 1;
+    if(fbdev.ctrl && code == KEY_Q) {
+        cp0_io_key(Cp0KeyQuit, pressed);
+        return;
+    }
+    Cp0Key key = cp0_keymap_button(code);
+    if(key != Cp0KeyNone) cp0_io_key(key, pressed);
+    if(pressed) {
+        uint32_t ch = cp0_keymap_char(code, fbdev.shift);
+        if(ch) cp0_io_char(ch);
+    }
+}
+
+static void fbdev_poll(void) {
+    for(size_t i = 0; i < fbdev.kbd_count; i++) {
+        struct input_event ev[32];
+        ssize_t n;
+        while((n = read(fbdev.kbd_fd[i], ev, sizeof(ev))) > 0) {
+            for(ssize_t e = 0; e < n / (ssize_t)sizeof(ev[0]); e++) {
+                if(ev[e].type == EV_KEY) fbdev_handle_key(ev[e].code, ev[e].value);
+            }
+        }
+    }
+}
+
+const Cp0IoBackend cp0_io_backend_fbdev = {
+    .name = "fbdev",
+    .init = fbdev_init,
+    .deinit = fbdev_deinit,
+    .present = fbdev_present,
+    .poll = fbdev_poll,
+};

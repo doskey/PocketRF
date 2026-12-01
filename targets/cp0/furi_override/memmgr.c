@@ -10,6 +10,7 @@
 
 #undef malloc
 #undef calloc
+void* calloc(size_t nmemb, size_t size);
 
 static atomic_size_t cp0_heap_in_use = 0;
 

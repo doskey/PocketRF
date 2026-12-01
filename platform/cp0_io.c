@@ -1,0 +1,233 @@
+#include "cp0_io.h"
+#include <cp0_gpio.h>
+#include <cp0_platform.h>
+#include <cp0_light.h>
+#include <furi.h>
+#include <furi_hal_resources.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TAG "Cp0Io"
+
+#define CP0_IO_POLL_MS 4
+#define CP0_SCALE      2
+#define CP0_ORIGIN_X   ((CP0_LCD_WIDTH - CP0_FLIPPER_WIDTH * CP0_SCALE) / 2)
+#define CP0_ORIGIN_Y   ((CP0_LCD_HEIGHT - CP0_FLIPPER_HEIGHT * CP0_SCALE) / 2)
+
+static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
+    return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+}
+
+typedef struct {
+    const char* name;
+    uint16_t pixel_on;
+    uint16_t pixel_off;
+    uint16_t margin;
+} Cp0Theme;
+
+static Cp0Theme cp0_themes[] = {
+    {"orange", 0, 0, 0}, /* Flipper LCD: black pixels on an orange backlight */
+    {"white", 0, 0, 0},
+    {"dark", 0, 0, 0},
+};
+
+static struct {
+    const Cp0IoBackend* backend;
+    const Cp0Theme* theme;
+    FuriMutex* mutex;
+    uint8_t frame[CP0_FLIPPER_FB_SIZE];
+    volatile bool dirty;
+    volatile uint32_t led; /* 0x00RRGGBB */
+    volatile bool quit;
+    FuriMessageQueue* chars;
+    uint16_t lcd[CP0_LCD_WIDTH * CP0_LCD_HEIGHT];
+} cp0_io;
+
+static void cp0_io_themes_init(void) {
+    cp0_themes[0].pixel_on = rgb565(0x00, 0x00, 0x00);
+    cp0_themes[0].pixel_off = rgb565(0xFE, 0x8A, 0x2C);
+    cp0_themes[0].margin = rgb565(0x10, 0x10, 0x10);
+    cp0_themes[1].pixel_on = rgb565(0x00, 0x00, 0x00);
+    cp0_themes[1].pixel_off = rgb565(0xF0, 0xF0, 0xF0);
+    cp0_themes[1].margin = rgb565(0x20, 0x20, 0x20);
+    cp0_themes[2].pixel_on = rgb565(0xFE, 0x8A, 0x2C);
+    cp0_themes[2].pixel_off = rgb565(0x00, 0x00, 0x00);
+    cp0_themes[2].margin = rgb565(0x00, 0x00, 0x00);
+}
+
+static inline bool frame_pixel(const uint8_t* fb, int x, int y) {
+    /* u8g2 vertical_top_lsb: 16 tiles per page row, 8 rows of pixels per byte */
+    return fb[(y / 8) * CP0_FLIPPER_WIDTH + x] & (1u << (y & 7));
+}
+
+#define CP0_LED_SIZE 6
+
+static void cp0_io_render_led(void) {
+    const Cp0Theme* t = cp0_io.theme;
+    uint32_t led = cp0_io.led;
+    uint16_t c = led ? rgb565(led >> 16, led >> 8, led) : t->margin;
+    int x0 = CP0_LCD_WIDTH - CP0_LED_SIZE - 4, y0 = (CP0_ORIGIN_Y - CP0_LED_SIZE) / 2;
+    for(int y = 0; y < CP0_LED_SIZE; y++)
+        for(int x = 0; x < CP0_LED_SIZE; x++) {
+            bool corner = (x == 0 || x == CP0_LED_SIZE - 1) && (y == 0 || y == CP0_LED_SIZE - 1);
+            cp0_io.lcd[(y0 + y) * CP0_LCD_WIDTH + x0 + x] = corner ? t->margin : c;
+        }
+}
+
+void cp0_io_set_led(uint8_t r, uint8_t g, uint8_t b) {
+    uint32_t v = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+    if(v != cp0_io.led) {
+        cp0_io.led = v;
+        cp0_io.dirty = true;
+    }
+}
+
+static void cp0_io_render(const uint8_t* fb) {
+    const Cp0Theme* t = cp0_io.theme;
+    for(size_t i = 0; i < CP0_LCD_WIDTH * CP0_LCD_HEIGHT; i++) cp0_io.lcd[i] = t->margin;
+    cp0_io_render_led();
+    for(int y = 0; y < CP0_FLIPPER_HEIGHT; y++) {
+        uint16_t* row0 = &cp0_io.lcd[(CP0_ORIGIN_Y + y * CP0_SCALE) * CP0_LCD_WIDTH + CP0_ORIGIN_X];
+        for(int x = 0; x < CP0_FLIPPER_WIDTH; x++) {
+            uint16_t c = frame_pixel(fb, x, y) ? t->pixel_on : t->pixel_off;
+            for(int dx = 0; dx < CP0_SCALE; dx++) row0[x * CP0_SCALE + dx] = c;
+        }
+        for(int dy = 1; dy < CP0_SCALE; dy++) {
+            memcpy(row0 + dy * CP0_LCD_WIDTH, row0, CP0_FLIPPER_WIDTH * CP0_SCALE * sizeof(uint16_t));
+        }
+    }
+}
+
+void cp0_io_frame(const uint8_t* buffer) {
+    if(!cp0_io.mutex) return;
+    furi_mutex_acquire(cp0_io.mutex, FuriWaitForever);
+    memcpy(cp0_io.frame, buffer, CP0_FLIPPER_FB_SIZE);
+    cp0_io.dirty = true;
+    furi_mutex_release(cp0_io.mutex);
+}
+
+void cp0_io_last_frame(uint8_t out[CP0_FLIPPER_FB_SIZE]) {
+    furi_mutex_acquire(cp0_io.mutex, FuriWaitForever);
+    memcpy(out, cp0_io.frame, CP0_FLIPPER_FB_SIZE);
+    furi_mutex_release(cp0_io.mutex);
+}
+
+bool cp0_io_save_pgm(const char* path) {
+    uint8_t fb[CP0_FLIPPER_FB_SIZE];
+    cp0_io_last_frame(fb);
+    FILE* f = fopen(path, "wb");
+    if(!f) return false;
+    fprintf(f, "P5\n%d %d\n255\n", CP0_FLIPPER_WIDTH, CP0_FLIPPER_HEIGHT);
+    for(int y = 0; y < CP0_FLIPPER_HEIGHT; y++) {
+        for(int x = 0; x < CP0_FLIPPER_WIDTH; x++) {
+            fputc(frame_pixel(fb, x, y) ? 0 : 255, f);
+        }
+    }
+    fclose(f);
+    return true;
+}
+
+void cp0_io_key(Cp0Key key, bool pressed) {
+    switch(key) {
+    case Cp0KeyUp:
+        cp0_gpio_button_set(InputKeyUp, pressed);
+        break;
+    case Cp0KeyDown:
+        cp0_gpio_button_set(InputKeyDown, pressed);
+        break;
+    case Cp0KeyLeft:
+        cp0_gpio_button_set(InputKeyLeft, pressed);
+        break;
+    case Cp0KeyRight:
+        cp0_gpio_button_set(InputKeyRight, pressed);
+        break;
+    case Cp0KeyOk:
+        cp0_gpio_button_set(InputKeyOk, pressed);
+        break;
+    case Cp0KeyBack:
+        cp0_gpio_button_set(InputKeyBack, pressed);
+        break;
+    case Cp0KeyQuit:
+        if(pressed) cp0_io.quit = true;
+        break;
+    default:
+        break;
+    }
+}
+
+void cp0_io_char(uint32_t ch) {
+    if(cp0_io.chars) furi_message_queue_put(cp0_io.chars, &ch, 0);
+}
+
+bool cp0_io_char_get(uint32_t* ch) {
+    return cp0_io.chars && furi_message_queue_get(cp0_io.chars, ch, 0) == FuriStatusOk;
+}
+
+bool cp0_io_quit_requested(void) {
+    return cp0_io.quit;
+}
+
+static const Cp0IoBackend* cp0_io_pick_backend(void) {
+    const char* wanted = getenv("FILPPER_DISPLAY");
+    const Cp0IoBackend* candidates[] = {
+        &cp0_io_backend_fbdev, &cp0_io_backend_sdl, &cp0_io_backend_headless};
+    for(size_t i = 0; i < COUNT_OF(candidates); i++) {
+        if(wanted && strcmp(wanted, candidates[i]->name) != 0) continue;
+        if(!wanted && candidates[i] == &cp0_io_backend_sdl && !getenv("DISPLAY") &&
+           !getenv("WAYLAND_DISPLAY"))
+            continue;
+        if(candidates[i]->init()) return candidates[i];
+        FURI_LOG_W(TAG, "backend %s unavailable", candidates[i]->name);
+    }
+    furi_check(cp0_io_backend_headless.init());
+    return &cp0_io_backend_headless;
+}
+
+static void cp0_io_restore(const char* message) {
+    UNUSED(message);
+    if(cp0_io.backend && cp0_io.backend->deinit) cp0_io.backend->deinit();
+    cp0_io.backend = NULL;
+}
+
+static int32_t cp0_io_thread(void* context) {
+    UNUSED(context);
+    for(;;) {
+        cp0_io.backend->poll();
+        cp0_gpio_poll();
+        cp0_light_tick();
+        if(cp0_io.quit) {
+            FURI_LOG_I(TAG, "quit requested");
+            cp0_platform_exit(0);
+        }
+        if(cp0_io.dirty) {
+            uint8_t fb[CP0_FLIPPER_FB_SIZE];
+            furi_mutex_acquire(cp0_io.mutex, FuriWaitForever);
+            memcpy(fb, cp0_io.frame, sizeof(fb));
+            cp0_io.dirty = false;
+            furi_mutex_release(cp0_io.mutex);
+            cp0_io_render(fb);
+            cp0_io.backend->present(cp0_io.lcd);
+        }
+        furi_delay_ms(CP0_IO_POLL_MS);
+    }
+    return 0;
+}
+
+void cp0_io_start(void) {
+    cp0_io_themes_init();
+    cp0_io.theme = &cp0_themes[0];
+    const char* theme = getenv("FILPPER_THEME");
+    for(size_t i = 0; theme && i < COUNT_OF(cp0_themes); i++) {
+        if(strcmp(theme, cp0_themes[i].name) == 0) cp0_io.theme = &cp0_themes[i];
+    }
+    cp0_io.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
+    cp0_io.chars = furi_message_queue_alloc(64, sizeof(uint32_t));
+    cp0_io.backend = cp0_io_pick_backend();
+    cp0_crash_hook = cp0_io_restore;
+    FURI_LOG_I(TAG, "display backend: %s", cp0_io.backend->name);
+
+    FuriThread* thread = furi_thread_alloc_service("Cp0Io", 4096, cp0_io_thread, NULL);
+    furi_thread_set_priority(thread, FuriThreadPriorityHighest);
+    furi_thread_start(thread);
+}

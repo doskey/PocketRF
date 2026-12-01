@@ -49,3 +49,32 @@ void cp0_busy_wait_us(uint32_t us) {
     while(cp0_time_us() < end) {
     }
 }
+
+#include <unistd.h>
+
+static char** cp0_argv;
+
+void cp0_platform_set_args(int argc, char** argv) {
+    (void)argc;
+    cp0_argv = argv;
+}
+
+static void cp0_platform_leave(void) {
+    if(cp0_crash_hook) cp0_crash_hook(NULL);
+    fflush(stdout);
+    fflush(stderr);
+}
+
+void cp0_platform_exit(int code) {
+    cp0_platform_leave();
+    _exit(code);
+}
+
+void cp0_platform_restart(void) {
+    cp0_platform_leave();
+    if(cp0_argv) {
+        execv("/proc/self/exe", cp0_argv);
+        perror("filpper: restart failed");
+    }
+    _exit(0);
+}

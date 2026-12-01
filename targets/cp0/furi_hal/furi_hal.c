@@ -1,0 +1,37 @@
+/* CardputerZero furi_hal bring-up order (mirrors targets/f7/furi_hal/furi_hal.c). */
+#include <furi_hal.h>
+#include <furi.h>
+
+#define TAG "FuriHal"
+
+void furi_hal_init_early(void) {
+    furi_hal_cortex_init_early();
+    furi_hal_resources_init_early();
+    furi_hal_rtc_init_early();
+    furi_hal_i2c_init_early();
+}
+
+void furi_hal_deinit_early(void) {
+    furi_hal_i2c_deinit_early();
+    furi_hal_rtc_deinit_early();
+    furi_hal_resources_deinit_early();
+}
+
+void furi_hal_init(void) {
+    furi_hal_rtc_init();
+    furi_hal_interrupt_init();
+    furi_hal_i2c_init();
+    furi_hal_resources_init();
+    furi_hal_version_init();
+    furi_hal_region_init();
+    furi_hal_power_init();
+    furi_hal_light_init();
+    furi_hal_speaker_init();
+    furi_hal_vibro_init();
+    FURI_LOG_I(TAG, "Init OK");
+}
+
+void furi_hal_switch(void* address) {
+    UNUSED(address);
+    furi_crash("furi_hal_switch is not supported");
+}

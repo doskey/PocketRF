@@ -1,7 +1,7 @@
 #pragma once
 /* Opaque replacements for the STM32 types that leak into Flipper's furi_hal
  * headers. On CardputerZero these map to Linux resources (gpiochip lines,
- * spidev nodes, i2c-dev buses); see targets/cp0/furi_hal/*.c. */
+ * spidev nodes, i2c-dev buses); see targets/cp0/furi_hal. */
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -29,3 +29,10 @@ typedef struct {
 #define LL_RCC_MCO1_DIV_4  2u
 #define LL_RCC_MCO1_DIV_8  3u
 #define LL_RCC_MCO1_DIV_16 4u
+
+/* Pin modes reported by LL_GPIO_GetPinMode (used by the CLI gpio command). */
+#define LL_GPIO_MODE_INPUT     0u
+#define LL_GPIO_MODE_OUTPUT    1u
+#define LL_GPIO_MODE_ALTERNATE 2u
+#define LL_GPIO_MODE_ANALOG    3u
+uint32_t LL_GPIO_GetPinMode(GPIO_TypeDef* port, uint32_t pin);
