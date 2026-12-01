@@ -27,6 +27,7 @@ static struct {
     size_t kbd_count;
     bool shift;
     bool bgr;
+    uint8_t* saved;
     bool ctrl;
 } fbdev = {.fb_fd = -1};
 
@@ -96,6 +97,10 @@ static bool fbdev_init(void) {
         fbdev.fb_fd = -1;
         return false;
     }
+    /* Keep what was on screen (the launcher) and put it back on exit, in case
+     * whoever is underneath does not repaint after we quit. */
+    fbdev.saved = malloc(fbdev.fb_size);
+    if(fbdev.saved) memcpy(fbdev.saved, fbdev.fb, fbdev.fb_size);
     fbdev_open_keyboards();
     FURI_LOG_I(
         TAG,
@@ -110,10 +115,16 @@ static bool fbdev_init(void) {
 
 static void fbdev_deinit(void) {
     if(fbdev.fb && fbdev.fb != MAP_FAILED) {
-        memset(fbdev.fb, 0, fbdev.fb_size);
+        if(fbdev.saved) {
+            memcpy(fbdev.fb, fbdev.saved, fbdev.fb_size);
+        } else {
+            memset(fbdev.fb, 0, fbdev.fb_size);
+        }
         munmap(fbdev.fb, fbdev.fb_size);
     }
     fbdev.fb = NULL;
+    free(fbdev.saved);
+    fbdev.saved = NULL;
     if(fbdev.fb_fd >= 0) close(fbdev.fb_fd);
     fbdev.fb_fd = -1;
     for(size_t i = 0; i < fbdev.kbd_count; i++) close(fbdev.kbd_fd[i]);
