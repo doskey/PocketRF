@@ -75,6 +75,10 @@ extern const Cp0IoBackend cp0_io_backend_fbdev;
 extern const Cp0IoBackend cp0_io_backend_sdl;
 extern const Cp0IoBackend cp0_io_backend_headless;
 
+/** FILPPER_SCRIPT player (see backend_headless.c), usable with any backend. */
+void cp0_script_open(void);
+void cp0_script_poll(void);
+
 #ifdef __cplusplus
 }
 #endif

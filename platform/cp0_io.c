@@ -256,6 +256,7 @@ static int32_t cp0_io_thread(void* context) {
     UNUSED(context);
     for(;;) {
         cp0_io.backend->poll();
+        if(cp0_io.backend != &cp0_io_backend_headless) cp0_script_poll();
         cp0_light_tick();
         if(cp0_io.quit) {
             FURI_LOG_I(TAG, "quit requested");
@@ -287,6 +288,7 @@ void cp0_io_start(void) {
     cp0_io.chars = furi_message_queue_alloc(64, sizeof(uint32_t));
     cp0_io.backend = cp0_io_pick_backend();
     cp0_crash_hook = cp0_io_restore;
+    if(cp0_io.backend != &cp0_io_backend_headless) cp0_script_open();
     FURI_LOG_I(TAG, "display backend: %s", cp0_io.backend->name);
 
     cp0_irq_start();
