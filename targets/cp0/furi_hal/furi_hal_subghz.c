@@ -28,6 +28,8 @@
 
 #define TAG "FuriHalSubGhz"
 
+#define FURI_HAL_SUBGHZ_CAPTURE_FILTER_US (16u)
+
 /** SubGhz state */
 typedef enum {
     SubGhzStateInit, /**< Init pending */
@@ -445,7 +447,10 @@ void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void*
 
     // Switch to RX, then follow GD0 (serial data out, IOCFG0 set by the preset)
     furi_hal_subghz_rx();
-    if(!cp0_gpio_capture_start(&gpio_cc1101_g0, GpioPullNo, 0, furi_hal_subghz_capture_edge, NULL)) {
+    if(cp0_gpio_capture_start(&gpio_cc1101_g0, GpioPullNo, 0, furi_hal_subghz_capture_edge, NULL)) {
+        /* TIM2 input filter on the Flipper: FDIV32_N8 = 16 us */
+        cp0_gpio_capture_set_filter(&gpio_cc1101_g0, FURI_HAL_SUBGHZ_CAPTURE_FILTER_US);
+    } else {
         FURI_LOG_E(TAG, "GD0 capture unavailable");
     }
 }

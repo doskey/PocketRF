@@ -46,6 +46,9 @@ typedef struct {
     uint64_t capture_last_ns;
     bool capture_level;
     bool capture_timed_out;
+    uint64_t capture_filter_ns; /* 0: every edge counts */
+    uint64_t capture_pending_ns; /* edge waiting to outlast the filter */
+    bool capture_pending;
 } Cp0SocLine;
 
 static Cp0SocLine soc_lines[CP0_SOC_LINES];
@@ -336,6 +339,8 @@ bool cp0_gpio_capture_start(
     line->capture_last_ns = monotonic_ns();
     line->capture_level = soc_read(pin->pin);
     line->capture_timed_out = true;
+    line->capture_filter_ns = 0;
+    line->capture_pending = false;
     __atomic_store_n(&line->capture, callback, __ATOMIC_RELEASE);
     return true;
 }
@@ -356,6 +361,44 @@ void cp0_gpio_capture_set_timeout(const GpioPin* pin, uint32_t timeout_us) {
     soc_lines[pin->pin].capture_timeout_us = timeout_us;
 }
 
+void cp0_gpio_capture_set_filter(const GpioPin* pin, uint32_t filter_us) {
+    if(pin->port->kind != Cp0GpioKindSoc) return;
+    soc_lines_init();
+    soc_lines[pin->pin].capture_filter_ns = (uint64_t)filter_us * 1000u;
+}
+
+/* The level changed at `ts`: report the period that ended there. */
+static void capture_commit(Cp0SocLine* line, Cp0GpioCaptureCallback cb, uint64_t ts) {
+    uint64_t duration = ts > line->capture_last_ns ? (ts - line->capture_last_ns) / 1000 : 0;
+    if(duration > UINT32_MAX) duration = UINT32_MAX;
+    line->capture_last_ns = ts;
+    if(!line->capture_timed_out || duration < line->capture_timeout_us ||
+       !line->capture_timeout_us) {
+        cb(line->capture_context, line->capture_level, (uint32_t)duration, false);
+    }
+    line->capture_level = !line->capture_level;
+    line->capture_timed_out = false;
+}
+
+/* With a filter an edge only counts once the new level has held for the
+ * filter time; a pulse back to the old level before that is dropped whole,
+ * as the STM32 timer input filter does. */
+static void capture_edge_filtered(Cp0SocLine* line, Cp0GpioCaptureCallback cb, bool level_after, uint64_t ts) {
+    if(line->capture_pending) {
+        if(level_after != line->capture_level) return; /* repeat of the pending edge */
+        if(ts - line->capture_pending_ns < line->capture_filter_ns) {
+            line->capture_pending = false; /* glitch */
+            return;
+        }
+        capture_commit(line, cb, line->capture_pending_ns);
+        /* level_after now differs from the committed level: pend this edge */
+    } else if(level_after == line->capture_level) {
+        return; /* missed edge, keep in phase */
+    }
+    line->capture_pending = true;
+    line->capture_pending_ns = ts;
+}
+
 static void capture_poll(Cp0SocLine* line) {
     Cp0GpioCaptureCallback cb = __atomic_load_n(&line->capture, __ATOMIC_ACQUIRE);
     if(!cb || line->fd < 0) return;
@@ -366,20 +409,24 @@ static void capture_poll(Cp0SocLine* line) {
         for(ssize_t e = 0; e < n / (ssize_t)sizeof(events[0]); e++) {
             bool level_after = events[e].id == GPIO_V2_LINE_EVENT_RISING_EDGE;
             uint64_t ts = events[e].timestamp_ns;
-            uint64_t duration = ts > line->capture_last_ns ? (ts - line->capture_last_ns) / 1000 : 0;
-            if(duration > UINT32_MAX) duration = UINT32_MAX;
-            line->capture_last_ns = ts;
-            if(level_after == line->capture_level) continue; /* missed edge, keep in phase */
-            if(!line->capture_timed_out || duration < line->capture_timeout_us ||
-               !line->capture_timeout_us) {
-                cb(line->capture_context, line->capture_level, (uint32_t)duration, false);
+            if(line->capture_filter_ns) {
+                capture_edge_filtered(line, cb, level_after, ts);
+                continue;
             }
-            line->capture_level = level_after;
-            line->capture_timed_out = false;
+            if(level_after == line->capture_level) {
+                line->capture_last_ns = ts; /* missed edge, keep in phase */
+                continue;
+            }
+            capture_commit(line, cb, ts);
         }
         if(n < (ssize_t)sizeof(events)) break;
     }
-    if(line->capture_timeout_us && !line->capture_timed_out) {
+    if(line->capture_pending &&
+       monotonic_ns() - line->capture_pending_ns >= line->capture_filter_ns) {
+        line->capture_pending = false;
+        capture_commit(line, cb, line->capture_pending_ns);
+    }
+    if(line->capture_timeout_us && !line->capture_timed_out && !line->capture_pending) {
         uint64_t elapsed = (monotonic_ns() - line->capture_last_ns) / 1000;
         if(elapsed >= line->capture_timeout_us) {
             line->capture_timed_out = true;

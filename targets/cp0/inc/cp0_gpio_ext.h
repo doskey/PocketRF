@@ -20,6 +20,10 @@ bool cp0_gpio_capture_start(
     void* context);
 void cp0_gpio_capture_stop(const GpioPin* pin);
 void cp0_gpio_capture_set_timeout(const GpioPin* pin, uint32_t timeout_us);
+/** Glitch filter like a timer input filter: a level must hold `filter_us`
+ *  to count, and shorter pulses vanish with both their edges. 0 turns it off
+ *  (the default after cp0_gpio_capture_start). */
+void cp0_gpio_capture_set_filter(const GpioPin* pin, uint32_t filter_us);
 
 /** Line request fd of an SoC pin set up by furi_hal_gpio_init (or -1). */
 int cp0_gpio_line_fd(const GpioPin* pin);
