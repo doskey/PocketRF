@@ -448,8 +448,10 @@ static bool copy_file(const char* from, const char* to) {
         }
     }
     close(in);
-    close(out);
-    return ok && n == 0;
+    ok = close(out) == 0 && ok && n == 0;
+    /* a truncated copy would be skipped as "already installed" forever */
+    if(!ok) unlink(to);
+    return ok;
 }
 
 static int resources_cb(const char* path, const struct stat* st, int flag, struct FTW* ftw) {
