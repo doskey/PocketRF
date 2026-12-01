@@ -1,0 +1,21 @@
+wait 4000
+press ok
+wait 800
+press up
+press up
+press up
+press up
+press up
+wait 300
+press ok
+wait 3000
+shot $OUT/h1.pgm
+press ok
+wait 800
+shot $OUT/h2.pgm
+press right
+wait 300
+press right
+wait 1500
+shot $OUT/h3.pgm
+quit

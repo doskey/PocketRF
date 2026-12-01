@@ -130,13 +130,30 @@ def main():
             png = os.path.join(os.path.abspath(str(app._appdir)), app.fap_icon)
             if os.path.isfile(png):
                 fap_icons.append((png, f"fap_{app.appid}"))
-                app.icon = f"I_fap_{app.appid}"
+                app.icon = f"A_fap_{app.appid}"
+
+    # Plain "External" apps are separate .fap files on the Flipper, so two of
+    # them may share sources built with different cdefines (hid_usb/hid_ble).
+    # Each one is linked like a plugin: one relocatable object with only its
+    # entry point left global, renamed to cp0_plugin_<appid>_ep.
+    isolated = {a.appid for a in apps if a.apptype == FlipperAppType.EXTERNAL}
+    for a in apps:
+        if a.appid in isolated:
+            a._cp0_entry = f"cp0_plugin_{a.appid}_ep"
+    # They sit in category folders on the Flipper; here names must differ.
+    names = [a.name for a in menu_apps]
+    for a in menu_apps:
+        if a.appid in isolated and names.count(a.name) > 1 and a.fap_category:
+            a.name = f"{a.name} {a.fap_category}"
+
+    def entry(app):
+        return getattr(app, "_cp0_entry", app.entry_point)
 
     def descr(app):
         icon = f"&{app.icon}" if app.icon else "NULL"
         flags = "|".join(f"FlipperInternalApplicationFlag{f}" for f in app.flags)
         return (
-            f'    {{.app = {app.entry_point}, .name = "{app.name}", .appid = "{app.appid}", '
+            f'    {{.app = {entry(app)}, .name = "{app.name}", .appid = "{app.appid}", '
             f".stack_size = {app.stack_size}, .icon = {icon}, .flags = {flags}}}"
         )
 
@@ -148,7 +165,7 @@ def main():
             if startup:
                 out.append(f"extern void {a.entry_point}(void);")
             else:
-                out.append(f"extern int32_t {a.entry_point}(void* p);")
+                out.append(f"extern int32_t {entry(a)}(void* p);")
         if startup:
             body = ",\n".join(f"    {a.entry_point}" for a in items)
         else:
@@ -194,21 +211,41 @@ def main():
             d = os.path.join(os.path.abspath(str(app._appdir)), app.resources)
             if os.path.isdir(d) and d not in resources:
                 resources.append(d)
+    plugin_entries = []
+    plugin_sources = {}
+    plugin_defines = {}
     seen_dirs = set()
     for app in sorted(apps, key=lambda a: a.appid):
         appdir = os.path.abspath(str(app._appdir))
         appids.append(app.appid)
-        defines.extend(app.cdefines)
+        if app.appid in isolated:
+            srcs = gather_sources(appdir, list(app.sources))
+            plugin_sources[app.appid] = srcs
+            plugin_defines[app.appid] = [
+                d if isinstance(d, str) else f"{d[0]}={d[1]}" for d in app.cdefines
+            ]
+            plugin_entries.append(f"{app.appid}|{app.entry_point}|cp0_plugin_{app.appid}_ep")
+            if app.fap_icon_assets:
+                symbol = app.fap_icon_assets_symbol or app.appid
+                srcs.append(os.path.join(os.path.abspath(args.out), f"{symbol}_icons.c"))
+        else:
+            defines.extend(app.cdefines)
         # Several apps can share a directory (cli + cli_vcp, bt + bt_start...):
         # each contributes its own source list, duplicates are dropped below.
-        sources.extend(gather_sources(appdir, list(app.sources)))
+        if app.appid not in isolated:
+            sources.extend(gather_sources(appdir, list(app.sources)))
         includes.append(appdir)
         if appdir in seen_dirs:
             continue
         seen_dirs.add(appdir)
         if app.fap_icon_assets:
             symbol = app.fap_icon_assets_symbol or app.appid
-            icons.append(f"{os.path.join(appdir, app.fap_icon_assets)}|{symbol}_icons")
+            if app.appid in isolated:
+                # own copy inside the isolated object: its icon names may
+                # clash with the firmware set (hid_app reuses many)
+                icons.append(f"{os.path.join(appdir, app.fap_icon_assets)}|{symbol}_icons|isolated")
+            else:
+                icons.append(f"{os.path.join(appdir, app.fap_icon_assets)}|{symbol}_icons")
         for lib in app.fap_private_libs:
             libroot = os.path.join(appdir, "lib", lib.name)
             sources.extend(gather_sources(libroot, list(lib.sources)))
@@ -220,9 +257,6 @@ def main():
     # same global names as their host app or each other. CMake links every
     # plugin into one relocatable object and keeps only its entry point (and
     # the functions it exports through an *_api_table) global.
-    plugin_entries = []
-    plugin_sources = {}
-    plugin_defines = {}
     for pl in plugins:
         appdir = os.path.abspath(str(pl._appdir))
         srcs = [x for x in gather_sources(appdir, list(pl.sources)) if not x.endswith("_api_table.cpp")]

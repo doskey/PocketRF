@@ -160,3 +160,28 @@ bool flipper_application_load_name_and_icon(
     UNUSED(item_name);
     return false;
 }
+
+/* JS FFI: firmware API symbols (api_symbols.csv) by name hash, full width. */
+typedef struct {
+    uint32_t hash;
+    const void* address;
+} Cp0ApiSymbol;
+
+extern const Cp0ApiSymbol cp0_api_symbols[];
+extern const size_t cp0_api_symbols_count;
+
+void* cp0_api_resolve_hash(uint32_t hash) {
+    size_t lo = 0, hi = cp0_api_symbols_count;
+    while(lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if(cp0_api_symbols[mid].hash < hash) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    for(; lo < cp0_api_symbols_count && cp0_api_symbols[lo].hash == hash; lo++) {
+        if(cp0_api_symbols[lo].address) return (void*)cp0_api_symbols[lo].address;
+    }
+    return NULL;
+}

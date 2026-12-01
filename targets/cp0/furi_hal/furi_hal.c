@@ -1,6 +1,7 @@
 /* CardputerZero furi_hal bring-up order (mirrors targets/f7/furi_hal/furi_hal.c). */
 #include <furi_hal.h>
 #include <furi.h>
+#include <cp0_cap.h>
 
 #define TAG "FuriHal"
 
@@ -36,6 +37,12 @@ void furi_hal_init(void) {
     furi_hal_light_init();
     furi_hal_speaker_init();
     furi_hal_vibro_init();
+    furi_hal_ibutton_init();
+    furi_hal_bt_init();
+    furi_hal_usb_init();
+    cp0_cap_power_on();
+    furi_hal_subghz_init();
+    furi_hal_nfc_init();
     FURI_LOG_I(TAG, "Init OK");
 }
 

@@ -1,0 +1,23 @@
+diff --git a/applications/system/js_app/js_thread.c b/applications/system/js_app/js_thread.c
+index a41a28d1..b77bedae 100644
+--- a/applications/system/js_app/js_thread.c
++++ b/applications/system/js_app/js_thread.c
+@@ -160,7 +160,18 @@ static void js_delay(struct mjs* mjs) {
+     mjs_return(mjs, MJS_UNDEFINED);
+ }
+ 
++#if defined(__linux__)
++/* CardputerZero: addresses are 64-bit, resolve through the FilpperApp table */
++void* cp0_api_resolve_hash(uint32_t hash);
++#endif
++
+ static void* js_dlsym(void* handle, const char* name) {
++#if defined(__linux__)
++    UNUSED(handle);
++    void* symbol = cp0_api_resolve_hash(elf_symbolname_hash(name));
++    if(!symbol) FURI_LOG_E(TAG, "FFI: cannot find \"%s\"", name);
++    return symbol;
++#endif
+     CompositeApiResolver* resolver = handle;
+     Elf32_Addr addr = 0;
+     uint32_t hash = elf_symbolname_hash(name);

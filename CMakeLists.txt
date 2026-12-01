@@ -35,7 +35,13 @@ set(FILPPER_INCLUDES
     ${CP0}/inc
     ${CP0}/furi_hal
     ${UP}/targets/furi_hal_include
+    ${CP0}/ble
     ${UP}/targets/f7/ble_glue
+    ${UP}/lib/stm32wb_copro/wpan
+    ${UP}/lib/stm32wb_copro/wpan/ble
+    ${UP}/lib/stm32wb_copro/wpan/ble/core
+    ${UP}/lib/stm32wb_copro/wpan/ble/core/auto
+    ${UP}/lib/stm32wb_copro/wpan/interface/patterns/ble_thread
     ${UP}/furi
     ${UP}
     ${UP}/lib
@@ -138,8 +144,24 @@ if(FILPPER_WITH_ALSA AND ALSA_FOUND)
 endif()
 target_link_libraries(cp0_hal PUBLIC m pthread)
 
+# Bluetooth LE: upstream services/profiles on the BlueZ backend
+set(BG ${UP}/targets/f7/ble_glue)
+file(GLOB CP0_BLE_SRC ${CP0}/ble/*.c)
+add_library(cp0_ble STATIC ${CP0_BLE_SRC}
+    ${BG}/furi_ble/event_dispatcher.c
+    ${BG}/services/battery_service.c
+    ${BG}/services/dev_info_service.c
+    ${BG}/services/serial_service.c
+    ${BG}/profiles/serial_profile.c)
+target_link_libraries(cp0_ble PUBLIC furi)
+if(PKG_CONFIG_FOUND)
+    pkg_check_modules(DBUS REQUIRED dbus-1)
+endif()
+target_include_directories(cp0_ble PRIVATE ${DBUS_INCLUDE_DIRS})
+target_link_libraries(cp0_ble PUBLIC ${DBUS_LIBRARIES})
+
 # Upstream library files that are replaced by CardputerZero code
-set(FILPPER_LIB_EXCLUDE "/ieee754_parse_wrap/|/ble_profile/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$")
+set(FILPPER_LIB_EXCLUDE "/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$")
 set(GEN ${CMAKE_BINARY_DIR}/generated)
 
 # Upstream support libraries (platform independent C)
@@ -198,7 +220,7 @@ target_link_libraries(flipper_libs PUBLIC furi)
 
 # ---------------------------------------------------------------------------
 # Applications: registry + sources generated from upstream application.fam files
-set(FILPPER_APPS "basic_services,main_apps,system_apps,settings_apps" CACHE STRING
+set(FILPPER_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake_game" CACHE STRING
     "Comma separated Flipper app ids/packages to build in")
 set(FILPPER_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
     "App ids left out (no hardware / not applicable on CardputerZero)")
@@ -215,20 +237,29 @@ include(${GEN}/apps.cmake)
 # Icons: firmware icon set, per-app icon bundles and menu icons of former .fap apps
 set(ASSETS_PY ${UP}/scripts/assets.py)
 function(filpper_icon_bundle src_dir name)
+    set(isolated ${ARGN})
+    file(GLOB_RECURSE icon_files CONFIGURE_DEPENDS ${src_dir}/*.png ${src_dir}/*.bm ${src_dir}/*.txt)
     add_custom_command(
         OUTPUT ${GEN}/${name}.c ${GEN}/${name}.h
         COMMAND ${Python3_EXECUTABLE} ${ASSETS_PY} icons ${src_dir} ${GEN} --filename ${name}
         WORKING_DIRECTORY ${UP}/scripts
-        DEPENDS ${ASSETS_PY}
+        DEPENDS ${ASSETS_PY} ${icon_files}
         COMMENT "Icons ${name}")
-    set_property(GLOBAL APPEND PROPERTY FILPPER_ICON_SOURCES ${GEN}/${name}.c)
+    if(NOT isolated)
+        set_property(GLOBAL APPEND PROPERTY FILPPER_ICON_SOURCES ${GEN}/${name}.c)
+    endif()
 endfunction()
 filpper_icon_bundle(${UP}/assets/icons assets_icons)
 foreach(bundle ${FILPPER_APP_ICON_BUNDLES})
     string(REPLACE "|" ";" parts ${bundle})
     list(GET parts 0 src)
     list(GET parts 1 name)
-    filpper_icon_bundle(${src} ${name})
+    list(LENGTH parts nparts)
+    if(nparts GREATER 2)
+        filpper_icon_bundle(${src} ${name} isolated)
+    else()
+        filpper_icon_bundle(${src} ${name})
+    endif()
 endforeach()
 file(REMOVE_RECURSE ${GEN}/fap_icons_src)
 file(MAKE_DIRECTORY ${GEN}/fap_icons_src)
@@ -236,7 +267,9 @@ foreach(icon ${FILPPER_FAP_ICONS})
     string(REPLACE "|" ";" parts ${icon})
     list(GET parts 0 png)
     list(GET parts 1 name)
-    configure_file(${png} ${GEN}/fap_icons_src/${name}.png COPYONLY)
+    # main menu icons are animations: one frame at 1 fps
+    configure_file(${png} ${GEN}/fap_icons_src/${name}/frame_01.png COPYONLY)
+    file(WRITE ${GEN}/fap_icons_src/${name}/frame_rate "1")
 endforeach()
 filpper_icon_bundle(${GEN}/fap_icons_src fap_icons)
 get_property(FILPPER_ICON_SOURCES GLOBAL PROPERTY FILPPER_ICON_SOURCES)
@@ -265,6 +298,14 @@ add_custom_command(
         ${FILPPER_APP_RESOURCES}
     DEPENDS ${CMAKE_SOURCE_DIR}/scripts/make_resources.py
     COMMENT "SD card resources")
+# JS FFI symbol table (firmware API allow-list)
+add_custom_command(
+    OUTPUT ${GEN}/api_table.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_api_table.py
+        ${UP}/targets/f7/api_symbols.csv ${GEN}/api_table.c
+    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/gen_api_table.py ${UP}/targets/f7/api_symbols.csv
+    COMMENT "JS FFI symbol table")
+list(APPEND DOLPHIN_SRC ${GEN}/api_table.c)
 add_custom_target(filpper_generated DEPENDS ${FILPPER_ICON_SOURCES} ${DOLPHIN_SRC} ${PROTO_GEN_SRC})
 add_custom_target(filpper_resources ALL DEPENDS ${CMAKE_BINARY_DIR}/resources.stamp)
 install(DIRECTORY ${FILPPER_RES_DIR}/ DESTINATION share/filpperapp/resources)
@@ -325,7 +366,7 @@ add_executable(filpper
 target_include_directories(filpper PRIVATE ${GEN} ${CMAKE_SOURCE_DIR}/platform ${FILPPER_APP_INCLUDES})
 target_compile_definitions(filpper PRIVATE ${FILPPER_APP_DEFINES}
     FILPPER_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/filpperapp/resources")
-target_link_libraries(filpper PRIVATE -Wl,--start-group freertos furi cp0_hal flipper_libs -Wl,--end-group m -Wl,--gc-sections)
+target_link_libraries(filpper PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(SDL2 QUIET sdl2)
 endif()
@@ -337,6 +378,14 @@ endif()
 install(TARGETS filpper RUNTIME DESTINATION bin)
 
 enable_testing()
+# BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
+add_executable(bluez_mock tests/bluez_mock.c)
+target_include_directories(bluez_mock PRIVATE ${DBUS_INCLUDE_DIRS})
+target_link_libraries(bluez_mock PRIVATE ${DBUS_LIBRARIES})
+find_program(DBUS_DAEMON dbus-daemon)
+if(DBUS_DAEMON)
+    add_test(NAME ble_mock COMMAND ${CMAKE_SOURCE_DIR}/tests/ble/run.sh ${CMAKE_BINARY_DIR})
+endif()
 add_executable(furi_smoke tests/furi_smoke.c)
-target_link_libraries(furi_smoke PRIVATE -Wl,--start-group freertos furi cp0_hal flipper_libs -Wl,--end-group)
+target_link_libraries(furi_smoke PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group)
 add_test(NAME furi_smoke COMMAND furi_smoke)

@@ -190,13 +190,28 @@ static void cp0_io_restore(const char* message) {
     cp0_io.backend = NULL;
 }
 
+/* Flipper ISR stand-in: GPIO edges and polled hooks, every 1 ms tick. */
+static int32_t cp0_irq_thread(void* context) {
+    UNUSED(context);
+    for(;;) {
+        cp0_gpio_poll();
+        cp0_irq_hooks_run();
+        furi_delay_tick(1);
+    }
+    return 0;
+}
+
+void cp0_irq_start(void) {
+    FuriThread* thread = furi_thread_alloc_service("Cp0Irq", 4096, cp0_irq_thread, NULL);
+    furi_thread_set_priority(thread, FuriThreadPriorityIsr);
+    furi_thread_start(thread);
+}
+
 static int32_t cp0_io_thread(void* context) {
     UNUSED(context);
     for(;;) {
         cp0_io.backend->poll();
-        cp0_gpio_poll();
         cp0_light_tick();
-        cp0_irq_hooks_run();
         if(cp0_io.quit) {
             FURI_LOG_I(TAG, "quit requested");
             cp0_platform_exit(0);
@@ -227,6 +242,8 @@ void cp0_io_start(void) {
     cp0_io.backend = cp0_io_pick_backend();
     cp0_crash_hook = cp0_io_restore;
     FURI_LOG_I(TAG, "display backend: %s", cp0_io.backend->name);
+
+    cp0_irq_start();
 
     FuriThread* thread = furi_thread_alloc_service("Cp0Io", 4096, cp0_io_thread, NULL);
     furi_thread_set_priority(thread, FuriThreadPriorityHighest);

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=FilpperApp
+Exec=/usr/bin/sudo -n -- /usr/share/APPLaunch/bin/FilpperApp
+Terminal=false
+Icon=share/images/filpperapp.png
+Type=Application

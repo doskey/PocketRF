@@ -6,31 +6,99 @@ Flipper Devices; "Flipper" is their trademark. Licensed GPLv3 like upstream.
 
 The firmware's `furi` runtime runs on the FreeRTOS POSIX port inside a single
 Linux process. `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
-(spidev, i2c-dev, termios, sysfs, ALSA). The 128x64 UI is drawn 2x on the
-320x170 framebuffer.
+(spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
+termios, ALSA). The 128x64 UI is drawn 2x on the 320x170 framebuffer.
 
-## Build (host or device)
+## Hardware
+
+| Feature | Hardware | Backend |
+|---|---|---|
+| Sub-GHz | Cap CC1101 (CC1101 on `/dev/spidev0.1`, GDO0 G15, RF switch G14) | upstream CC1101 driver, async RX by GPIO edge capture, async TX by a realtime pulse thread |
+| NFC | Cap CC1101 (ST25R3916 on `/dev/spidev0.2`, IRQ G23) | upstream ST25R3916 driver |
+| Infrared | built-in IR (TX G12, RX G13) | LIRC (`/dev/lirc*`), GPIO fallback |
+| iButton | 1-Wire on G22 | GPIO, realtime thread for emulation |
+| BadUSB, U2F, USB serial, USB remote | USB-C (device mode) | configfs gadget `filpper` (HID, ACM) |
+| Bluetooth (mobile app, Bluetooth remote, BadUSB over BLE) | built-in BLE | BlueZ over D-Bus (GATT application, advertisements, agent) |
+| GPIO, UART bridge, I2C | Grove / GPIO header | gpiochip, termios, i2c-dev |
+| 125 kHz RFID | none | left out |
+
+The Cap is powered on at start (G26, 5 V out). Caps are not hot-swappable:
+change them with the device off. Without a Cap, Sub-GHz and NFC show their
+normal "no module" screens.
+
+## Install on CardputerZero
+
+    sudo apt install ./filpperapp_0.1.0_arm64.deb
+
+FilpperApp appears in APPLaunch. The launcher starts it through `sudo`
+(rule in `/etc/sudoers.d/filpperapp` for the `gpio` group), because it needs
+SPI, GPIO, LIRC, the USB gadget and BlueZ. Data (the Flipper SD card) lives
+in `~/.filpper/sd` of the user who started it.
+
+## Build
+
+Host (x86_64 or the device itself):
 
     git submodule update --init --recursive
-    scripts/apply_patches.sh
-    sudo apt install cmake ninja-build protobuf-compiler python3-pil libasound2-dev
+    sudo apt install cmake ninja-build protobuf-compiler python3-pil libasound2-dev libdbus-1-dev
     cmake -B build -G Ninja && cmake --build build
 
-Run: `./build/filpper`. Useful environment variables:
+Package (`dist/filpperapp_<version>_<arch>.deb`):
+
+    packaging/build_deb.sh                 # native
+    ARCH=arm64 packaging/build_deb.sh      # cross, needs gcc-aarch64-linux-gnu
+
+A cross build takes the arm64 libraries from `CARDPUTER_SYSROOT=<BSP sysroot>`
+or `FILPPER_DEPS_ROOT=<dir>`; with neither, `packaging/fetch_arm64_deps.sh`
+unpacks the Ubuntu 24.04 arm64 dev packages into `build-deps-arm64/`.
+
+Tests: `ctest --test-dir build` runs the furi smoke test and the BLE test
+(`tests/ble/run.sh`: a mock BlueZ on a private D-Bus bus plays a phone, does
+an RPC ping over the serial service, then switches to the Bluetooth remote
+app and checks HID key reports).
+
+## Environment variables
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FILPPER_SD` | `~/.filpper/sd` | Directory used as `/ext` |
-| `FILPPER_DISPLAY` | `fb` | `headless` for tests |
+| `FILPPER_HOME` | `~/.filpper` | Data root (`sd/` is the Flipper SD card) |
+| `FILPPER_SD` | `$FILPPER_HOME/sd` | Directory used as `/ext` |
+| `FILPPER_DISPLAY` | auto | `fbdev`, `sdl` or `headless` |
+| `FILPPER_FBDEV` | `/dev/fb0` | Framebuffer |
+| `FILPPER_KEYBOARD` | auto | evdev keyboard device |
 | `FILPPER_SCRIPT` | | Headless key/screenshot script |
-| `FILPPER_REGION` | unset | `EU`/`US`/`JP` radio region |
-| `FILPPER_SPI_SUBGHZ` | `/dev/spidev0.1` | CC1101 on the Cap |
-| `FILPPER_SPI_NFC` | `/dev/spidev0.2` | ST25R3916 on the Cap |
+| `FILPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
+| `FILPPER_CAP_POWER` | `1` | `0` leaves Cap power alone |
+| `FILPPER_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22` overlay |
+| `FILPPER_SPI_SUBGHZ` / `FILPPER_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap SPI devices |
+| `FILPPER_SPI_MAX_HZ` | | SPI clock cap |
+| `FILPPER_GPIOCHIP` | auto | GPIO character device |
+| `FILPPER_IR_TX` / `FILPPER_IR_RX` | first LIRC device | LIRC device, or `gpio` |
+| `FILPPER_USB_UDC` | first UDC | USB device controller |
+| `FILPPER_USB_CLI` | `0` | `1` also exposes the Flipper CLI as USB serial |
+| `FILPPER_BT` | `1` | `0` disables Bluetooth |
+| `FILPPER_BT_ADAPTER` | `/org/bluez/hci0` | BlueZ adapter |
+| `FILPPER_NAME` | hostname | Device name (BLE name, About) |
+| `FILPPER_NO_RT` | unset | `1` disables realtime (SCHED_FIFO) threads |
+| `FILPPER_AUDIO_DEVICE` | `default` | ALSA device for the speaker |
 | `FILPPER_I2C_EXTERNAL` | `/dev/i2c-1` | External I2C bus |
 | `FILPPER_UART_USART` | `/dev/serial0` | GPIO UART |
 
-## Status
+## Status and limits
 
-Phase 0: all apps except 125 kHz RFID build, link and start. Radio,
-NFC, IR, USB and BLE hardware backends report "not available" for now and
-arrive in later phases.
+All official firmware apps except 125 kHz RFID build and run, including the
+Apps-menu ones shipped with the firmware (Bluetooth remote, USB remote, Snake).
+The hardware backends are written against the CardputerZero pinout but have
+only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
+
+- NFC: card reading and emulation of protocols the ST25R3916 frames itself
+  (ISO14443-3A/4A, FeliCa) work; emulation that needs transparent mode
+  (MIFARE Classic, ISO15693) is not available.
+- Sub-GHz: TX timing comes from a realtime thread on Linux, so jitter is in
+  the tens of microseconds. Fine for common OOK/2-FSK remotes.
+- iButton: Dallas key emulation answers resets from a 1 ms poll and may be
+  unreliable; reading and Cyfral/Metakom work better.
+- iButton uses G22, which the NFC chip select overlay also claims.
+- USB serial cannot see the host's baud rate or DTR (ACM gadget limit).
+- Bluetooth: bonds are stored by BlueZ, not in the Flipper key file; radio
+  test modes are not available.

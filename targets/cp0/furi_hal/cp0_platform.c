@@ -5,6 +5,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <pwd.h>
+#include <unistd.h>
 
 const char* cp0_data_root(void) {
     static char root[512];
@@ -13,7 +15,13 @@ const char* cp0_data_root(void) {
         if(env && env[0]) {
             snprintf(root, sizeof(root), "%s", env);
         } else {
+            /* The launcher starts us through sudo (hardware access); keep the
+             * data in the user's home rather than /root. */
             const char* home = getenv("HOME");
+            const char* sudo_user = getenv("SUDO_USER");
+            struct passwd* pw = NULL;
+            if(geteuid() == 0 && sudo_user && sudo_user[0]) pw = getpwnam(sudo_user);
+            if(pw && pw->pw_dir) home = pw->pw_dir;
             snprintf(root, sizeof(root), "%s/.filpper", home && home[0] ? home : "/tmp");
         }
         cp0_mkdirs(root);
@@ -51,6 +59,77 @@ void cp0_busy_wait_us(uint32_t us) {
 }
 
 #include <unistd.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <sched.h>
+#include <signal.h>
+
+void cp0_wait_until_us(uint64_t deadline_us) {
+    uint64_t now = cp0_time_us();
+    if(deadline_us > now + 250) {
+        uint64_t wake = deadline_us - 150;
+        struct timespec ts = {.tv_sec = wake / 1000000ull, .tv_nsec = (wake % 1000000ull) * 1000};
+        while(clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {
+        }
+    }
+    while(cp0_time_us() < deadline_us) {
+    }
+}
+
+bool cp0_pthread_start(void* (*fn)(void*), void* arg, bool realtime, unsigned long* thread_out) {
+    sigset_t all, old;
+    sigfillset(&all);
+    pthread_sigmask(SIG_SETMASK, &all, &old);
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_t thread;
+    int ret = -1;
+    if(realtime && !getenv("FILPPER_NO_RT")) {
+        struct sched_param param = {.sched_priority = 80};
+        pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
+        pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
+        pthread_attr_setschedparam(&attr, &param);
+        ret = pthread_create(&thread, &attr, fn, arg);
+    }
+    if(ret != 0) {
+        pthread_attr_destroy(&attr);
+        pthread_attr_init(&attr);
+        ret = pthread_create(&thread, &attr, fn, arg);
+    }
+    pthread_attr_destroy(&attr);
+    pthread_sigmask(SIG_SETMASK, &old, NULL);
+    if(ret != 0) return false;
+    if(thread_out) {
+        *thread_out = (unsigned long)thread;
+    } else {
+        pthread_detach(thread);
+    }
+    return true;
+}
+
+void cp0_pthread_join(unsigned long thread) {
+    pthread_join((pthread_t)thread, NULL);
+}
+
+bool cp0_write_file(const char* path, const char* value) {
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
+    if(fd < 0) return false;
+    size_t len = strlen(value);
+    bool ok = write(fd, value, len) == (ssize_t)len;
+    close(fd);
+    return ok;
+}
+
+bool cp0_read_file(const char* path, char* buf, size_t size) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if(fd < 0) return false;
+    ssize_t n = read(fd, buf, size - 1);
+    close(fd);
+    if(n < 0) return false;
+    buf[n] = '\0';
+    while(n > 0 && (buf[n - 1] == '\n' || buf[n - 1] == ' ')) buf[--n] = '\0';
+    return true;
+}
 
 static char** cp0_argv;
 
@@ -81,7 +160,7 @@ void cp0_platform_restart(void) {
 
 /* ---- polled "interrupt" hooks ---- */
 
-#define CP0_IRQ_HOOKS 16
+#define CP0_IRQ_HOOKS 32
 
 static struct {
     Cp0IrqHook hook;

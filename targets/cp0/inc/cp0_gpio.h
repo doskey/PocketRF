@@ -41,6 +41,8 @@ void cp0_gpio_button_set(uint8_t button, bool pressed);
 /** Deliver pending SoC GPIO edge interrupts. Call periodically from a furi thread. */
 void cp0_gpio_poll(void);
 
+
+
 #ifdef __cplusplus
 }
 #endif
