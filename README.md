@@ -71,7 +71,8 @@ app and checks HID key reports).
 | `FILPPER_FBDEV` | `/dev/fb0` | Framebuffer |
 | `FILPPER_SCALE` | `fit` | `fit`: 2.5x, 320x160; `fill`: 320x170, stretched; `2`: 2x, 256x128, even pixels |
 | `FILPPER_KEYBOARD` | auto | evdev keyboard device |
-| `FILPPER_SCRIPT` | | Headless key/screenshot script |
+| `FILPPER_SCRIPT` | | Key/screenshot script (works with any display backend) |
+| `FILPPER_LOG_LEVEL` | saved setting | `trace`, `debug`, `info`, `warn`, `error` for this run |
 | `FILPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
 | `FILPPER_CAP_POWER` | `1` | `0` leaves Cap power alone |
 | `FILPPER_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22-overlay` overlay |
