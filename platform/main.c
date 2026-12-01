@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
+    cp0_check_install_signal_handlers();
 
     furi_init();
     furi_log_add_handler((FuriLogHandler){.callback = cp0_log_to_stderr, .context = NULL});

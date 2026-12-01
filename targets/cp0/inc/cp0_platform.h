@@ -47,6 +47,9 @@ bool cp0_read_file(const char* path, char* buf, size_t size);
 /** Hook called on furi_crash, used by the display to restore the console. */
 extern void (*cp0_crash_hook)(const char* message);
 
+/** Print a backtrace on SIGSEGV/SIGBUS/SIGILL/SIGFPE, then die as before. */
+void cp0_check_install_signal_handlers(void);
+
 /** Remember argv so that a "reboot" can re-exec the program. */
 void cp0_platform_set_args(int argc, char** argv);
 
