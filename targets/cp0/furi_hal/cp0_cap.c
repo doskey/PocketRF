@@ -3,7 +3,13 @@
  *  2. GPIO26 (Cap POWER_EN) driven high
  *  3. LED class "ext_5v_out" = 1 (older images: /dev/gpiochip1 line 12 high)
  *  4. /dev/spidev0.2 for the ST25R3916 needs overlay spi0-spidev2-gpio22-overlay
- * cp0_cap_power_off() undoes all of it on exit.
+ *
+ * The LCD (panel-mipi-dbi on spi0.0) shares SPI0 and the Cap's 3.3 V rail.
+ * Dropping POWER_EN or removing the overlay disturbs the panel: it comes
+ * back with the wrong inversion mode (whole screen colour-inverted, the
+ * launcher too) or frozen. So on exit Cap power and the overlay stay as they
+ * are, like the reference app, and the panel's inversion mode is re-sent from
+ * the board's MIPI DBI firmware file after Cap setup and on exit.
  */
 #include <cp0_cap.h>
 #include <cp0_platform.h>
@@ -14,6 +20,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/gpio.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -60,10 +68,7 @@ static bool legacy_5v_on(void) {
 /* The BSP ships it as spi0-spidev2-gpio22-overlay.dtbo; older notes call
  * it spi0-spidev2-gpio22. */
 static const char* const nfc_overlay_names[] = {"spi0-spidev2-gpio22-overlay", "spi0-spidev2-gpio22"};
-static const char* nfc_overlay_loaded;
 static bool uart_pins_were_alt5;
-static bool power_5v_set;
-static bool power_en_set;
 
 static void nfc_overlay(void) {
     const char* dev = getenv("FILPPER_SPI_NFC");
@@ -76,7 +81,6 @@ static void nfc_overlay(void) {
         snprintf(cmd, sizeof(cmd), "/usr/bin/dtoverlay %s >/dev/null 2>&1", nfc_overlay_names[n]);
         if(system(cmd) != 0) continue;
         FURI_LOG_I(TAG, "loaded overlay %s for %s", nfc_overlay_names[n], dev);
-        nfc_overlay_loaded = nfc_overlay_names[n];
         for(int i = 0; i < 40 && access(dev, F_OK) != 0; i++) {
             cp0_sleep_us(50000);
         }
@@ -107,10 +111,8 @@ void cp0_cap_power_on(void) {
     furi_hal_gpio_write(&gpio_ext_pc3, true);
     furi_hal_gpio_init(&gpio_ext_pc3, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
     furi_hal_gpio_write(&gpio_ext_pc3, true);
-    power_en_set = true;
     if(led_set("ext_5v_out", true)) {
         cap_state = "on";
-        power_5v_set = true;
     } else if(legacy_5v_on()) {
         cap_state = "on (legacy 5V)";
     } else {
@@ -119,32 +121,57 @@ void cp0_cap_power_on(void) {
     /* both chips answer about 12 ms after power-up; leave margin */
     cp0_sleep_us(30000);
     nfc_overlay();
+    cp0_panel_restore();
     FURI_LOG_I(TAG, "Cap power %s", cap_state);
 }
 
-/* Exit path (no furi calls): leave the Cap and pins as we found them. */
+/* MIPI DBI firmware: 16-byte header, then (command, length, payload)*.
+ * Returns 0x20 (INVOFF) or 0x21 (INVON) as the board sets it, or -1. */
+static int panel_inversion_command(const uint8_t* fw, size_t size) {
+    static const uint8_t header[16] = {'M', 'I', 'P', 'I', ' ', 'D', 'B', 'I', 0, 0, 0, 0, 0, 0, 0, 1};
+    if(size < sizeof(header) || memcmp(fw, header, sizeof(header)) != 0) return -1;
+    int inversion = -1;
+    for(size_t off = sizeof(header); off < size;) {
+        if(size - off < 2) return -1;
+        uint8_t cmd = fw[off++], len = fw[off++];
+        if(len > size - off) return -1;
+        if(len == 0 && (cmd == 0x20 || cmd == 0x21)) inversion = cmd;
+        off += len;
+    }
+    return inversion;
+}
+
+#define PANEL_DRI "/sys/kernel/debug/dri/spi0.0/"
+#define PANEL_FIRMWARE "/lib/firmware/cardputerzero,st7789v_lcd.bin"
+
+/* No furi calls: also used on the exit path. */
+bool cp0_panel_restore(void) {
+    char name[64] = {0};
+    FILE* f = fopen(PANEL_DRI "name", "r");
+    if(!f) return false;
+    bool ours = fgets(name, sizeof(name), f) && strncmp(name, "panel-mipi-dbi", 14) == 0;
+    fclose(f);
+    if(!ours) return false;
+    f = fopen(PANEL_FIRMWARE, "rb");
+    if(!f) return false;
+    uint8_t fw[4096];
+    size_t size = fread(fw, 1, sizeof(fw), f);
+    fclose(f);
+    int cmd = panel_inversion_command(fw, size);
+    if(cmd < 0) return false;
+    bool ok = cp0_write_file(PANEL_DRI "command", cmd == 0x21 ? "21\n" : "20\n");
+    fprintf(stderr, "[Cp0Cap] panel inversion 0x%02X %s\n", cmd, ok ? "restored" : "not restored");
+    return ok;
+}
+
+/* Exit path (no furi calls). Cap power, 5V and the NFC overlay are kept (see
+ * top of file); only the UART pin functions go back. */
 void cp0_cap_power_off(void) {
     if(!cap_powered) return;
     cap_powered = false;
-    if(nfc_overlay_loaded) {
-        char cmd[128];
-        snprintf(cmd, sizeof(cmd), "/usr/bin/dtoverlay -r %s >/dev/null 2>&1", nfc_overlay_loaded);
-        if(system(cmd) != 0) {
-        }
-        nfc_overlay_loaded = NULL;
-    }
-    if(power_5v_set) led_set("ext_5v_out", false);
-    if(legacy_5v_fd >= 0) {
-        close(legacy_5v_fd);
-        legacy_5v_fd = -1;
-    }
-    if(power_en_set) {
-        furi_hal_gpio_write(&gpio_ext_pc3, false);
-        furi_hal_gpio_init(&gpio_ext_pc3, GpioModeAnalog, GpioPullNo, GpioSpeedLow);
-    }
     if(uart_pins_were_alt5 && system("/usr/bin/pinctrl set 14,15 a5 >/dev/null 2>&1") != 0) {
     }
-    cap_state = "off";
+    cp0_panel_restore();
 }
 
 const char* cp0_cap_power_state(void) {

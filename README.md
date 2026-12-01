@@ -22,8 +22,11 @@ termios, ALSA). The 128x64 UI is drawn 2x on the 320x170 framebuffer.
 | GPIO, UART bridge, I2C | Grove / GPIO header | gpiochip, termios, i2c-dev |
 | 125 kHz RFID | none | left out |
 
-The Cap is powered on at start (G26, 5 V out) and powered off again on exit,
-with the NFC overlay and the UART pin functions restored. Caps are not hot-swappable:
+The Cap is powered on at start (G26, 5 V out) and the NFC overlay is loaded.
+Both stay after exit: the LCD shares SPI0 and the Cap's 3.3 V rail, and dropping
+them leaves the panel colour-inverted or frozen. On exit the UART pin functions
+are restored and the LCD's inversion mode is re-sent from the board's panel
+firmware (as after Cap setup). Caps are not hot-swappable:
 change them with the device off. Without a Cap, Sub-GHz and NFC show their
 normal "no module" screens.
 

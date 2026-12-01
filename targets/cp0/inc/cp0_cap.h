@@ -14,8 +14,12 @@ void cp0_cap_power_on(void);
 /** Short human-readable description of the power state (for device info). */
 const char* cp0_cap_power_state(void);
 
-/** Undo cp0_cap_power_on() (overlay, 5V, POWER_EN, UART pin functions). Exit path. */
+/** Exit path: restore the UART pin functions and the LCD's inversion mode.
+ *  Cap power and the NFC overlay stay, because dropping them disturbs the LCD. */
 void cp0_cap_power_off(void);
+
+/** Re-send the LCD's INVON/INVOFF from the board's MIPI DBI firmware. */
+bool cp0_panel_restore(void);
 
 #ifdef __cplusplus
 }
