@@ -376,25 +376,36 @@ uint32_t furi_hal_subghz_set_frequency(uint32_t value) {
     return real_frequency;
 }
 
+/* The Cap's antenna switch is not wired like the Flipper's. RF_SW0 is G14
+ * and RF_SW1 is GDO2 (IOCFG2 0x2F = low, 0x6F = high), following
+ * CardputerZero/Cap-CC1101-SubG-Chat antennaSelection():
+ *   < 374 MHz (315): SW0 0, SW1 1
+ *   374..650 (433):  SW0 1, SW1 0
+ *   > 650 (868/915): SW0 1, SW1 1
+ * Isolate uses the unused SW0 0, SW1 0. */
 void furi_hal_subghz_set_path(FuriHalSubGhzPath path) {
-    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
+    bool sw0, sw1;
     if(path == FuriHalSubGhzPath433) {
-        furi_hal_gpio_write(&gpio_rf_sw_0, 0);
-        cc1101_write_reg(
-            &furi_hal_spi_bus_handle_subghz, CC1101_IOCFG2, CC1101IocfgHW | CC1101_IOCFG_INV);
+        sw0 = true;
+        sw1 = false;
     } else if(path == FuriHalSubGhzPath315) {
-        furi_hal_gpio_write(&gpio_rf_sw_0, 1);
-        cc1101_write_reg(&furi_hal_spi_bus_handle_subghz, CC1101_IOCFG2, CC1101IocfgHW);
+        sw0 = false;
+        sw1 = true;
     } else if(path == FuriHalSubGhzPath868) {
-        furi_hal_gpio_write(&gpio_rf_sw_0, 1);
-        cc1101_write_reg(
-            &furi_hal_spi_bus_handle_subghz, CC1101_IOCFG2, CC1101IocfgHW | CC1101_IOCFG_INV);
+        sw0 = true;
+        sw1 = true;
     } else if(path == FuriHalSubGhzPathIsolate) {
-        furi_hal_gpio_write(&gpio_rf_sw_0, 0);
-        cc1101_write_reg(&furi_hal_spi_bus_handle_subghz, CC1101_IOCFG2, CC1101IocfgHW);
+        sw0 = false;
+        sw1 = false;
     } else {
         furi_crash("SubGhz: Incorrect path during set.");
     }
+    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
+    furi_hal_gpio_write(&gpio_rf_sw_0, sw0);
+    cc1101_write_reg(
+        &furi_hal_spi_bus_handle_subghz,
+        CC1101_IOCFG2,
+        sw1 ? (CC1101IocfgHW | CC1101_IOCFG_INV) : CC1101IocfgHW);
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
 }
 
