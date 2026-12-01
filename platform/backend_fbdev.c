@@ -27,6 +27,7 @@ static struct {
     size_t kbd_count;
     bool shift;
     bool bgr;
+    bool invert;
     bool ctrl;
 } fbdev = {.fb_fd = -1};
 
@@ -86,6 +87,11 @@ static bool fbdev_init(void) {
         fbdev.fb_fd = -1;
         return false;
     }
+    /* The CardputerZero ST7789 panel runs with display inversion on (INVON),
+     * so what is written to fb0 shows up colour-inverted. Pre-invert unless
+     * FILPPER_FB_INVERT=0. */
+    const char* inv = getenv("FILPPER_FB_INVERT");
+    fbdev.invert = !(inv && strcmp(inv, "0") == 0);
     /* Some panels expose BGR565: red in the low bits. */
     fbdev.bgr = fbdev.var.bits_per_pixel == 16 && fbdev.var.red.offset == 0 &&
                 fbdev.var.blue.offset == 11;
@@ -99,18 +105,19 @@ static bool fbdev_init(void) {
     fbdev_open_keyboards();
     FURI_LOG_I(
         TAG,
-        "%ux%u %ubpp%s, %zu keyboard(s)",
+        "%ux%u %ubpp%s%s, %zu keyboard(s)",
         fbdev.var.xres,
         fbdev.var.yres,
         fbdev.var.bits_per_pixel,
         fbdev.bgr ? " BGR" : "",
+        fbdev.invert ? " inverted" : "",
         fbdev.kbd_count);
     return true;
 }
 
 static void fbdev_deinit(void) {
     if(fbdev.fb && fbdev.fb != MAP_FAILED) {
-        memset(fbdev.fb, 0, fbdev.fb_size);
+        memset(fbdev.fb, fbdev.invert ? 0xFF : 0, fbdev.fb_size);
         munmap(fbdev.fb, fbdev.fb_size);
     }
     fbdev.fb = NULL;
@@ -130,18 +137,20 @@ static void fbdev_present(const uint16_t* rgb565) {
     for(unsigned y = 0; y < h; y++) {
         const uint16_t* src = rgb565 + y * CP0_LCD_WIDTH;
         uint8_t* dst = base + (size_t)(oy + y) * fbdev.fix.line_length;
-        if(fbdev.var.bits_per_pixel == 16 && !fbdev.bgr) {
+        if(fbdev.var.bits_per_pixel == 16 && !fbdev.bgr && !fbdev.invert) {
             memcpy(dst + ox * 2, src, w * 2);
         } else if(fbdev.var.bits_per_pixel == 16) {
             uint16_t* d16 = (uint16_t*)dst + ox;
             for(unsigned x = 0; x < w; x++) {
                 uint16_t c = src[x];
-                d16[x] = (uint16_t)((c & 0x1F) << 11 | (c & 0x07E0) | c >> 11);
+                if(fbdev.invert) c = ~c;
+                if(fbdev.bgr) c = (uint16_t)((c & 0x1F) << 11 | (c & 0x07E0) | c >> 11);
+                d16[x] = c;
             }
         } else {
             uint32_t* d32 = (uint32_t*)dst + ox;
             for(unsigned x = 0; x < w; x++) {
-                uint16_t c = src[x];
+                uint16_t c = fbdev.invert ? (uint16_t)~src[x] : src[x];
                 uint32_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
                 r = r << 3 | r >> 2;
                 g = g << 2 | g >> 4;

@@ -66,6 +66,7 @@ app and checks HID key reports).
 | `FILPPER_SD` | `$FILPPER_HOME/sd` | Directory used as `/ext` |
 | `FILPPER_DISPLAY` | auto | `fbdev`, `sdl` or `headless` |
 | `FILPPER_FBDEV` | `/dev/fb0` | Framebuffer |
+| `FILPPER_FB_INVERT` | `1` | The CardputerZero panel shows fb0 colour-inverted, so colours are pre-inverted; `0` turns this off |
 | `FILPPER_KEYBOARD` | auto | evdev keyboard device |
 | `FILPPER_SCRIPT` | | Headless key/screenshot script |
 | `FILPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
