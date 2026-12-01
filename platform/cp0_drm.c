@@ -24,6 +24,7 @@
 #include <drm/drm_mode.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -310,14 +311,62 @@ static void drm_close_all(void) {
     drm.fd = -1;
 }
 
-bool cp0_drm_open(void) {
+static bool drm_card_is_panel(const char* path) {
+    int fd = open(path, O_RDWR | O_CLOEXEC);
+    if(fd < 0) return false;
+    char name[32] = {0};
+    struct drm_version v;
+    memset(&v, 0, sizeof(v));
+    v.name = name;
+    v.name_len = sizeof(name) - 1;
+    bool panel = ioctl(fd, DRM_IOCTL_VERSION, &v) == 0 && strcmp(name, "panel-mipi-dbi") == 0;
+    close(fd);
+    return panel;
+}
+
+/* The card that drives the same display as the framebuffer: on the
+ * CardputerZero the LCD is card1 (panel-mipi-dbi on spi0.0), while card0 is
+ * vc4, held by the desktop. */
+static bool drm_find_card(const char* fb_path, char* out, size_t size) {
+    char real[PATH_MAX], path[PATH_MAX], fb_dev[PATH_MAX], card_dev[PATH_MAX];
+    const char* fb = realpath(fb_path, real) ? real : fb_path;
+    const char* base = strrchr(fb, '/');
+    base = base ? base + 1 : fb;
+    snprintf(path, sizeof(path), "/sys/class/graphics/%s/device", base);
+    bool have_fb_dev = realpath(path, fb_dev) != NULL;
+    for(int i = 0; have_fb_dev && i < 16; i++) {
+        snprintf(path, sizeof(path), "/sys/class/drm/card%d/device", i);
+        if(!realpath(path, card_dev) || strcmp(fb_dev, card_dev) != 0) continue;
+        snprintf(out, size, "/dev/dri/card%d", i);
+        return true;
+    }
+    for(int i = 0; i < 16; i++) {
+        snprintf(path, sizeof(path), "/dev/dri/card%d", i);
+        if(!drm_card_is_panel(path)) continue;
+        snprintf(out, size, "%s", path);
+        return true;
+    }
+    return false;
+}
+
+bool cp0_drm_open(const char* fb_path) {
     const char* env = getenv("FILPPER_DRM");
     if(env && strcmp(env, "0") == 0) return false;
-    const char* path = env && env[0] == '/' ? env : "/dev/dri/card0";
+    char card[PATH_MAX];
+    const char* path = card;
+    if(env && env[0] == '/') {
+        path = env;
+    } else if(!drm_find_card(fb_path, card, sizeof(card))) {
+        FURI_LOG_W(TAG, "no DRM card for %s, using fbdev", fb_path);
+        return false;
+    }
     drm.fd = open(path, O_RDWR | O_CLOEXEC);
-    if(drm.fd < 0) return false;
+    if(drm.fd < 0) {
+        FURI_LOG_W(TAG, "%s: %s, using fbdev", path, strerror(errno));
+        return false;
+    }
     if(ioctl(drm.fd, DRM_IOCTL_SET_MASTER, 0) < 0) {
-        FURI_LOG_W(TAG, "not DRM master (%s), using fbdev", strerror(errno));
+        FURI_LOG_W(TAG, "%s: not DRM master (%s), using fbdev", path, strerror(errno));
         drm_close_all();
         return false;
     }
@@ -362,7 +411,8 @@ bool cp0_drm_open(void) {
         return false;
     }
     cp0_display_set_quiet_hooks(drm_quiet_begin, drm_quiet_end);
-    FURI_LOG_I(TAG, "DRM output %ux%u, crtc %lu", drm.width, drm.height, (unsigned long)drm.crtc_id);
+    FURI_LOG_I(
+        TAG, "DRM output %s %ux%u, crtc %lu", path, drm.width, drm.height, (unsigned long)drm.crtc_id);
     return true;
 }
 

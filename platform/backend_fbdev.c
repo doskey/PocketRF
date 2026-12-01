@@ -82,7 +82,8 @@ static void fbdev_open_keyboards(void) {
 
 static bool fbdev_init(void) {
     const char* path = getenv("FILPPER_FBDEV");
-    fbdev.fb_fd = open(path ? path : "/dev/fb0", O_RDWR | O_CLOEXEC);
+    if(!path) path = "/dev/fb0";
+    fbdev.fb_fd = open(path, O_RDWR | O_CLOEXEC);
     if(fbdev.fb_fd < 0) return false;
     if(ioctl(fbdev.fb_fd, FBIOGET_VSCREENINFO, &fbdev.var) < 0 ||
        ioctl(fbdev.fb_fd, FBIOGET_FSCREENINFO, &fbdev.fix) < 0 ||
@@ -106,7 +107,7 @@ static bool fbdev_init(void) {
     fbdev.saved = malloc(fbdev.fb_size);
     if(fbdev.saved) memcpy(fbdev.saved, fbdev.fb, fbdev.fb_size);
     fbdev_open_keyboards();
-    fbdev.drm = cp0_drm_open();
+    fbdev.drm = cp0_drm_open(path);
     if(!fbdev.drm) fbdev.last = calloc(CP0_LCD_WIDTH * CP0_LCD_HEIGHT, sizeof(uint16_t));
     FURI_LOG_I(
         TAG,
