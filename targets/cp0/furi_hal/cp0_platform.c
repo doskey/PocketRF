@@ -1,5 +1,6 @@
 #include <cp0_platform.h>
 #include <cp0_usb_gadget.h>
+#include <cp0_cap.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -77,6 +78,16 @@ void cp0_wait_until_us(uint64_t deadline_us) {
     }
 }
 
+void cp0_sleep_us(uint64_t us) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    uint64_t ns = (uint64_t)ts.tv_nsec + us * 1000ull;
+    ts.tv_sec += ns / 1000000000ull;
+    ts.tv_nsec = ns % 1000000000ull;
+    while(clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {
+    }
+}
+
 bool cp0_pthread_start(void* (*fn)(void*), void* arg, bool realtime, unsigned long* thread_out) {
     sigset_t all, old;
     sigfillset(&all);
@@ -143,6 +154,7 @@ static void cp0_platform_leave(void) {
     if(cp0_crash_hook) cp0_crash_hook(NULL);
     /* hand a borrowed USB controller back to the system's own gadget */
     cp0_gadget_stop();
+    cp0_cap_power_off();
     fflush(stdout);
     fflush(stderr);
 }

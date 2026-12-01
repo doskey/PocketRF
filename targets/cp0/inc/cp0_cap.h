@@ -14,6 +14,9 @@ void cp0_cap_power_on(void);
 /** Short human-readable description of the power state (for device info). */
 const char* cp0_cap_power_state(void);
 
+/** Undo cp0_cap_power_on() (overlay, 5V, POWER_EN, UART pin functions). Exit path. */
+void cp0_cap_power_off(void);
+
 #ifdef __cplusplus
 }
 #endif

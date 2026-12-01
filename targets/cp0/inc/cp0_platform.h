@@ -27,6 +27,8 @@ void cp0_busy_wait_us(uint32_t us);
 
 /** Sleep (coarse) then spin until the monotonic time `deadline_us`. For plain pthreads only. */
 void cp0_wait_until_us(uint64_t deadline_us);
+/** Sleep that survives the FreeRTOS tick signal (usleep returns early on EINTR). */
+void cp0_sleep_us(uint64_t us);
 
 /** Start a plain pthread with all signals blocked (required next to the FreeRTOS
  *  POSIX port). Such a thread must never call furi or FreeRTOS functions.

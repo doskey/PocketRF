@@ -235,7 +235,7 @@ bool cp0_gadget_start(const Cp0GadgetConfig* config) {
             if(!gadget.function_devices[f][0] || access(gadget.function_devices[f], F_OK) != 0) all = false;
         }
         if(all) break;
-        usleep(20000);
+        cp0_sleep_us(20000);
     }
     FURI_LOG_I(TAG, "gadget %04x:%04x on %s", config->vid, config->pid, gadget.udc);
     return true;

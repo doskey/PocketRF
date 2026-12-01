@@ -37,19 +37,28 @@ static bool fbdev_is_keyboard(int fd) {
     return (bits[KEY_ENTER / bpl] >> (KEY_ENTER % bpl)) & 1;
 }
 
+/* Take the keyboard exclusively while we run, so the launcher (which keeps
+ * its own handle) does not act on our keys. Released when the fd closes. */
+static int fbdev_grab(int fd) {
+    if(fd >= 0 && ioctl(fd, EVIOCGRAB, (void*)1) != 0) {
+        /* someone else grabbed it: still read what we get */
+    }
+    return fd;
+}
+
 static void fbdev_open_keyboards(void) {
     const char* env[] = {getenv("FILPPER_KEYBOARD"), getenv("APPLAUNCH_LINUX_KEYBOARD_DEVICE")};
     for(size_t i = 0; i < COUNT_OF(env); i++) {
         if(!env[i]) continue;
         int fd = open(env[i], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if(fd >= 0) {
-            fbdev.kbd_fd[fbdev.kbd_count++] = fd;
+            fbdev.kbd_fd[fbdev.kbd_count++] = fbdev_grab(fd);
             return;
         }
     }
     int fd = open("/dev/input/by-path/platform-3f804000.i2c-event", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if(fd >= 0) {
-        fbdev.kbd_fd[fbdev.kbd_count++] = fd;
+        fbdev.kbd_fd[fbdev.kbd_count++] = fbdev_grab(fd);
         return;
     }
     for(int i = 0; i < 32 && fbdev.kbd_count < MAX_KEYBOARDS; i++) {
@@ -58,7 +67,7 @@ static void fbdev_open_keyboards(void) {
         fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if(fd < 0) continue;
         if(fbdev_is_keyboard(fd)) {
-            fbdev.kbd_fd[fbdev.kbd_count++] = fd;
+            fbdev.kbd_fd[fbdev.kbd_count++] = fbdev_grab(fd);
         } else {
             close(fd);
         }

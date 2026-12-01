@@ -52,6 +52,22 @@
 #define BZ_MAX_CHARS    32
 #define BZ_VALUE_MAX    512
 #define BZ_EVENT_QUEUE  64
+#define BZ_OUT_QUEUE    128
+
+typedef enum {
+    BzOutValue, /* PropertiesChanged(Value) on a characteristic */
+    BzOutDisconnect, /* Device1.Disconnect on the peer */
+    BzOutReply, /* answer a deferred Agent1 call */
+} BzOutType;
+
+typedef struct BzOut {
+    BzOutType type;
+    uint8_t chr;
+    bool accept;
+    DBusMessage* pending;
+    uint16_t len;
+    uint8_t data[];
+} BzOut;
 
 /* ------------------------------------------------------------------ */
 /* Attribute table                                                     */
@@ -153,14 +169,63 @@ static struct {
 
     FuriThread* gap_thread;
     atomic_bool gap_thread_stop;
+
+    /* furi -> bluez thread D-Bus work, under lock */
+    struct BzOut* out[BZ_OUT_QUEUE];
+    size_t out_head, out_tail;
+    unsigned out_dropped;
+    unsigned leaked_replies;
 } bz = {.next_handle = 1, .state = GapStateUninitialized, .mtu = 23};
 
+/* furi threads are FreeRTOS tasks: one runs at a time and the scheduler does
+ * not know about pthread locks. A task blocking in pthread_mutex_lock while
+ * a lower-priority task holds the lock would stall everything, so tasks spin
+ * on trylock and yield a tick; only the bluez thread (a real pthread)
+ * blocks. For the same reason tasks never call libdbus: outgoing D-Bus
+ * traffic goes through the out queue below. */
+static __thread bool bz_on_bluez_thread;
+
 static void bz_lock(void) {
-    pthread_mutex_lock(&bz.lock);
+    if(bz_on_bluez_thread) {
+        pthread_mutex_lock(&bz.lock);
+        return;
+    }
+    while(pthread_mutex_trylock(&bz.lock) != 0) {
+        furi_delay_tick(1);
+    }
 }
 
 static void bz_unlock(void) {
     pthread_mutex_unlock(&bz.lock);
+}
+
+/* Called with bz.lock held. */
+static void bz_push_out_locked(BzOutType type, uint8_t chr, const uint8_t* data, uint16_t len) {
+    size_t next = (bz.out_head + 1) % BZ_OUT_QUEUE;
+    if(next == bz.out_tail) {
+        bz.out_dropped++;
+        return;
+    }
+    BzOut* out = malloc(sizeof(BzOut) + len);
+    if(!out) return;
+    memset(out, 0, sizeof(BzOut));
+    out->type = type;
+    out->chr = chr;
+    out->len = len;
+    if(len) memcpy(out->data, data, len);
+    bz.out[bz.out_head] = out;
+    bz.out_head = next;
+}
+
+static BzOut* bz_pop_out(void) {
+    BzOut* out = NULL;
+    bz_lock();
+    if(bz.out_tail != bz.out_head) {
+        out = bz.out[bz.out_tail];
+        bz.out_tail = (bz.out_tail + 1) % BZ_OUT_QUEUE;
+    }
+    bz_unlock();
+    return out;
 }
 
 static void bz_uuid16_to_str(uint16_t uuid, char* out) {
@@ -402,7 +467,7 @@ static void bz_set_value_locked(BzChar* chr, const uint8_t* data, uint16_t len) 
     uint16_t chunk = bz.mtu > 3 ? bz.mtu - 3 : 20;
     for(uint16_t offset = 0; offset < len; offset += chunk) {
         uint16_t n = (len - offset) < chunk ? (len - offset) : chunk;
-        bz_emit_value_changed(chr, data + offset, n);
+        bz_push_out_locked(BzOutValue, (uint8_t)(chr - bz.chars), data + offset, n);
     }
     if(chr->properties & CHAR_PROP_INDICATE) {
         chr->indicate_pending = true;
@@ -804,7 +869,7 @@ static void bz_emit_value_changed(BzChar* chr, const uint8_t* data, uint16_t len
     dbus_message_iter_close_container(&iter, &dict);
     dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "s", &invalidated);
     dbus_message_iter_close_container(&iter, &invalidated);
-    dbus_connection_send(bz.conn, signal, NULL); /* libdbus is thread-safe after init */
+    dbus_connection_send(bz.conn, signal, NULL); /* bluez thread only (out queue) */
     dbus_message_unref(signal);
 }
 
@@ -1040,21 +1105,6 @@ static bool bz_set_adapter_bool(const char* property, bool value) {
     return bz_call(call, NULL);
 }
 
-static bool bz_set_adapter_alias(const char* alias) {
-    DBusMessage* call = dbus_message_new_method_call(
-        "org.bluez", bz.adapter, "org.freedesktop.DBus.Properties", "Set");
-    DBusMessageIter iter, variant;
-    const char* iface = "org.bluez.Adapter1";
-    const char* property = "Alias";
-    dbus_message_iter_init_append(call, &iter);
-    dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &iface);
-    dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &property);
-    dbus_message_iter_open_container(&iter, DBUS_TYPE_VARIANT, DBUS_TYPE_STRING_AS_STRING, &variant);
-    dbus_message_iter_append_basic(&variant, DBUS_TYPE_STRING, &alias);
-    dbus_message_iter_close_container(&iter, &variant);
-    return bz_call(call, NULL);
-}
-
 static bool bz_register_object(const char* manager_iface, const char* method, const char* path, const char* extra) {
     DBusMessage* call = dbus_message_new_method_call("org.bluez", bz.adapter, manager_iface, method);
     DBusMessageIter iter, dict;
@@ -1237,8 +1287,40 @@ static DBusHandlerResult bz_signal_filter(DBusConnection* conn, DBusMessage* msg
     return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 }
 
+static void bz_drain_out(void) {
+    BzOut* out;
+    while((out = bz_pop_out()) != NULL) {
+        switch(out->type) {
+        case BzOutValue:
+            if(out->chr < BZ_MAX_CHARS && atomic_load(&bz.connected))
+                bz_emit_value_changed(&bz.chars[out->chr], out->data, out->len);
+            break;
+        case BzOutDisconnect:
+            if(bz.device[0]) {
+                DBusMessage* call = dbus_message_new_method_call(
+                    "org.bluez", bz.device, "org.bluez.Device1", "Disconnect");
+                dbus_connection_send(bz.conn, call, NULL);
+                dbus_message_unref(call);
+            }
+            break;
+        case BzOutReply: {
+            DBusMessage* reply =
+                out->accept ?
+                    dbus_message_new_method_return(out->pending) :
+                    dbus_message_new_error(out->pending, "org.bluez.Error.Rejected", "rejected");
+            dbus_connection_send(bz.conn, reply, NULL);
+            dbus_message_unref(reply);
+            dbus_message_unref(out->pending);
+            break;
+        }
+        }
+        free(out);
+    }
+}
+
 static void* bz_thread(void* arg) {
     UNUSED(arg);
+    bz_on_bluez_thread = true;
     DBusError err;
     dbus_error_init(&err);
     bz.conn = dbus_bus_get_private(DBUS_BUS_SYSTEM, &err);
@@ -1267,7 +1349,12 @@ static void* bz_thread(void* arg) {
 
     bool last_config = false;
     while(atomic_load(&bz.thread_running)) {
-        dbus_connection_read_write_dispatch(bz.conn, 10);
+        if(!dbus_connection_read_write_dispatch(bz.conn, 5)) {
+            BZ_LOG("lost the system bus, Bluetooth stopped");
+            atomic_store(&bz.adapter_ok, false);
+            break;
+        }
+        bz_drain_out();
         if(!atomic_load(&bz.adapter_ok)) continue;
 
         bz_lock();
@@ -1286,8 +1373,8 @@ static void* bz_thread(void* arg) {
         bz_unlock();
 
         if(config_changed) {
-            const char* name = bz.config.adv_name[0] < ' ' ? bz.config.adv_name + 1 : bz.config.adv_name;
-            bz_set_adapter_alias(name);
+            /* The name goes out as the advertisement's LocalName only; the
+             * adapter alias is system-wide and persistent, so leave it. */
             bz_register_agent();
         }
         if(pending || config_changed) bz_apply_state();
@@ -1361,12 +1448,16 @@ static int32_t bz_gap_thread(void* context) {
             break;
         case BzEventPairingConfirm: {
             bool accept = bz.callback ? bz.callback(event->gap, bz.callback_context) : false;
-            DBusMessage* reply =
-                accept ? dbus_message_new_method_return(event->pending) :
-                         dbus_message_new_error(event->pending, "org.bluez.Error.Rejected", "rejected");
-            if(bz.conn) dbus_connection_send(bz.conn, reply, NULL);
-            dbus_message_unref(reply);
-            dbus_message_unref(event->pending);
+            bz_lock();
+            size_t before = bz.out_head;
+            bz_push_out_locked(BzOutReply, 0, NULL, 0);
+            if(bz.out_head != before) {
+                bz.out[before]->pending = event->pending;
+                bz.out[before]->accept = accept;
+            } else {
+                bz.leaked_replies++; /* queue full: BlueZ times the call out */
+            }
+            bz_unlock();
             break;
         }
         }
@@ -1464,18 +1555,12 @@ void gap_start_advertising(void) {
 }
 
 void gap_stop_advertising(void) {
-    bool connected = atomic_load(&bz.connected);
     bz_lock();
     bz.want_adv = false;
     bz.commands_pending = true;
+    /* Flipper semantics: stopping also drops the link */
+    if(atomic_load(&bz.connected)) bz_push_out_locked(BzOutDisconnect, 0, NULL, 0);
     bz_unlock();
-    if(connected && bz.conn) {
-        /* Flipper semantics: stopping also drops the link */
-        DBusMessage* call =
-            dbus_message_new_method_call("org.bluez", bz.device, "org.bluez.Device1", "Disconnect");
-        dbus_connection_send(bz.conn, call, NULL);
-        dbus_message_unref(call);
-    }
     /* furi_hal_bt_stop_advertising() waits for the state to drop */
     for(int i = 0; i < 300 && atomic_load(&bz.state) > GapStateIdle; i++) {
         furi_delay_ms(10);

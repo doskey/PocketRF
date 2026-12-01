@@ -16,6 +16,7 @@
 #include <furi_hal_spi_config.h>
 #include <furi_hal_resources.h>
 #include <cp0_gpio.h>
+#include <cp0_platform.h>
 #include <furi.h>
 
 #include <errno.h>
@@ -313,6 +314,27 @@ bool furi_hal_spi_bus_tx(
     return furi_hal_spi_bus_trx(handle, buffer, NULL, size, timeout);
 }
 
+/* On the Flipper the CC1101 driver waits for MISO (CHIP_RDYn) to drop after
+ * chip select before every access, which covers wake-up from SPWD. spidev
+ * cannot sample MISO between CS and the first clock, so when the chip may be
+ * asleep (at start, or after SPWD/SXOFF) poll SNOP until the status byte
+ * reports ready; the first byte sent to a sleeping chip is otherwise lost. */
+static bool cc1101_asleep = true;
+
+static bool cc1101_wait_ready(SPI_TypeDef* dev) {
+    if(!cc1101_asleep) return true;
+    for(int i = 0; i < 50; i++) {
+        uint8_t tx = 0x3D, rx = 0xFF; /* SNOP */
+        if(!cp0_spi_xfer(dev, &tx, &rx, 1)) return false;
+        if(!(rx & 0x80)) {
+            cc1101_asleep = false;
+            return true;
+        }
+        cp0_sleep_us(200);
+    }
+    return false;
+}
+
 bool furi_hal_spi_bus_trx(
     const FuriHalSpiBusHandle* handle,
     const uint8_t* tx_buffer,
@@ -328,7 +350,16 @@ bool furi_hal_spi_bus_trx(
         if(rx_buffer) memset(rx_buffer, 0, size);
         return false;
     }
-    return cp0_spi_xfer(dev, tx_buffer, rx_buffer, size);
+    if(handle == &furi_hal_spi_bus_handle_subghz && !cc1101_wait_ready(dev)) {
+        if(rx_buffer) memset(rx_buffer, 0xFF, size);
+        return false;
+    }
+    bool ok = cp0_spi_xfer(dev, tx_buffer, rx_buffer, size);
+    /* SPWD / SXOFF sleep the CC1101 and SRES restarts it: wait before the next access */
+    if(handle == &furi_hal_spi_bus_handle_subghz && tx_buffer && size == 1 &&
+       (tx_buffer[0] == 0x39 || tx_buffer[0] == 0x38 || tx_buffer[0] == 0x30))
+        cc1101_asleep = true;
+    return ok;
 }
 
 bool furi_hal_spi_bus_trx_dma(

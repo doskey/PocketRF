@@ -141,7 +141,18 @@ static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
     }
 
     if(ioctl(soc_chip(), GPIO_V2_GET_LINE_IOCTL, &req) < 0) {
-        FURI_LOG_E(TAG, "request G%u failed: %s", offset, strerror(errno));
+        /* report a pin owned by someone else once, not on every re-init
+         * (iButton polls G22, which the NFC Cap overlay holds as CS2) */
+        static uint64_t reported;
+        if(offset >= 64 || !(reported & (1ull << offset))) {
+            FURI_LOG_E(
+                TAG,
+                "request G%u failed: %s%s",
+                offset,
+                strerror(errno),
+                offset == 22 && errno == EBUSY ? " (NFC Cap chip select; iButton needs G22 free)" : "");
+            if(offset < 64) reported |= 1ull << offset;
+        }
         return;
     }
     fcntl(req.fd, F_SETFL, fcntl(req.fd, F_GETFL) | O_NONBLOCK);

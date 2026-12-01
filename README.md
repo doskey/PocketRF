@@ -22,7 +22,8 @@ termios, ALSA). The 128x64 UI is drawn 2x on the 320x170 framebuffer.
 | GPIO, UART bridge, I2C | Grove / GPIO header | gpiochip, termios, i2c-dev |
 | 125 kHz RFID | none | left out |
 
-The Cap is powered on at start (G26, 5 V out). Caps are not hot-swappable:
+The Cap is powered on at start (G26, 5 V out) and powered off again on exit,
+with the NFC overlay and the UART pin functions restored. Caps are not hot-swappable:
 change them with the device off. Without a Cap, Sub-GHz and NFC show their
 normal "no module" screens.
 
@@ -69,7 +70,7 @@ app and checks HID key reports).
 | `FILPPER_SCRIPT` | | Headless key/screenshot script |
 | `FILPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
 | `FILPPER_CAP_POWER` | `1` | `0` leaves Cap power alone |
-| `FILPPER_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22` overlay |
+| `FILPPER_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22-overlay` overlay |
 | `FILPPER_SPI_SUBGHZ` / `FILPPER_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap SPI devices |
 | `FILPPER_SPI_MAX_HZ` | | SPI clock cap |
 | `FILPPER_GPIOCHIP` | auto | GPIO character device |
@@ -98,7 +99,9 @@ only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
   the tens of microseconds. Fine for common OOK/2-FSK remotes.
 - iButton: Dallas key emulation answers resets from a 1 ms poll and may be
   unreliable; reading and Cyfral/Metakom work better.
-- iButton uses G22, which the NFC chip select overlay also claims.
+- iButton uses G22 (EXT pin 5), which the CC1101/NFC Cap uses as the NFC
+  chip select, so iButton works only without that Cap.
 - USB serial cannot see the host's baud rate or DTR (ACM gadget limit).
-- Bluetooth: bonds are stored by BlueZ, not in the Flipper key file; radio
+- Bluetooth: as on the Flipper, the Bluetooth setting takes effect when you
+  leave the Bluetooth settings screen. Bonds are stored by BlueZ, not in the Flipper key file; radio
   test modes are not available.
