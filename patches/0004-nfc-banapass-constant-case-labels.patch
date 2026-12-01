@@ -1,0 +1,15 @@
+diff --git a/applications/main/nfc/plugins/supported_cards/banapass.c b/applications/main/nfc/plugins/supported_cards/banapass.c
+index ac065c3a..e17df84c 100644
+--- a/applications/main/nfc/plugins/supported_cards/banapass.c
++++ b/applications/main/nfc/plugins/supported_cards/banapass.c
+@@ -8,8 +8,8 @@
+ 
+ #define TAG "Banapass"
+ 
+-static const uint64_t banapass_key_b_value_block = 0x019761AA8082;
+-static const uint64_t banapass_key_b_access_code = 0x574343467632;
++#define banapass_key_b_value_block 0x019761AA8082ULL
++#define banapass_key_b_access_code 0x574343467632ULL
+ typedef struct {
+     uint64_t a;
+     uint64_t b;

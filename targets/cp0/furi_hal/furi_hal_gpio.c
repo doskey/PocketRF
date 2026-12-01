@@ -27,6 +27,7 @@
 GPIO_TypeDef cp0_gpio_chip_absent = {.kind = Cp0GpioKindAbsent, .name = "absent"};
 GPIO_TypeDef cp0_gpio_chip_soc = {.kind = Cp0GpioKindSoc, .name = "/dev/gpiochip0"};
 GPIO_TypeDef cp0_gpio_chip_buttons = {.kind = Cp0GpioKindButton, .name = "buttons"};
+GPIO_TypeDef cp0_gpio_chip_spi_cs = {.kind = Cp0GpioKindSpiCs, .name = "spi-cs"};
 
 typedef struct {
     int fd; /* line request fd, -1 when not requested */
@@ -236,7 +237,11 @@ void furi_hal_gpio_remove_int_callback(const GpioPin* gpio) {
 }
 
 void furi_hal_gpio_write_port_pin(GPIO_TypeDef* port, uint16_t pin, const bool state) {
-    if(port->kind == Cp0GpioKindSoc) soc_write(pin, state);
+    if(port->kind == Cp0GpioKindSoc) {
+        soc_write(pin, state);
+    } else if(port->kind == Cp0GpioKindSpiCs) {
+        cp0_spi_cs_write(pin, state);
+    }
 }
 
 void furi_hal_gpio_write(const GpioPin* gpio, const bool state) {

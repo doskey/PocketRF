@@ -6,6 +6,7 @@
 #include <furi.h>
 #include <furi_hal_rtc.h>
 #include <cp0_platform.h>
+#include <cp0_builtin_plugins.h>
 
 #include <storage/storage.h>
 #include <storage/storages/storage_ext.h>
@@ -421,6 +422,82 @@ FS_Error sd_card_info(StorageData* storage, SDInfo* sd_info) {
     return FSE_OK;
 }
 
+/* Resources (the Flipper's resources.tar: app assets, dolphin animations,
+ * IR/Sub-GHz databases...) are copied into /ext once, never overwriting the
+ * user's files. Source: $FILPPER_RESOURCES, the installed share directory, or
+ * resources/ next to the binary (build tree). */
+static const char* resources_dest;
+static size_t resources_src_len;
+static unsigned resources_copied;
+
+static bool copy_file(const char* from, const char* to) {
+    int in = open(from, O_RDONLY | O_CLOEXEC);
+    if(in < 0) return false;
+    int out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    if(out < 0) {
+        close(in);
+        return false;
+    }
+    char buf[8192];
+    ssize_t n;
+    bool ok = true;
+    while((n = read(in, buf, sizeof(buf))) > 0) {
+        if(write(out, buf, n) != n) {
+            ok = false;
+            break;
+        }
+    }
+    close(in);
+    close(out);
+    return ok && n == 0;
+}
+
+static int resources_cb(const char* path, const struct stat* st, int flag, struct FTW* ftw) {
+    UNUSED(st);
+    UNUSED(ftw);
+    char dest[1024];
+    snprintf(dest, sizeof(dest), "%s%s", resources_dest, path + resources_src_len);
+    if(flag == FTW_D) {
+        cp0_mkdirs(dest);
+    } else if(flag == FTW_F) {
+        struct stat existing;
+        if(stat(dest, &existing) != 0 && copy_file(path, dest)) resources_copied++;
+    }
+    return 0;
+}
+
+static void storage_ext_install_resources(const char* root) {
+    char src[1024] = {0};
+    const char* env = getenv("FILPPER_RESOURCES");
+    struct stat st;
+    if(env && env[0]) {
+        snprintf(src, sizeof(src), "%s", env);
+    } else {
+#ifdef FILPPER_RESOURCES_DIR
+        snprintf(src, sizeof(src), "%s", FILPPER_RESOURCES_DIR);
+#endif
+        if(!src[0] || stat(src, &st) != 0) {
+            char exe[900];
+            ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+            if(n > 0) {
+                exe[n] = '\0';
+                char* slash = strrchr(exe, '/');
+                if(slash) *slash = '\0';
+                snprintf(src, sizeof(src), "%s/resources", exe);
+            }
+        }
+    }
+    if(!src[0] || stat(src, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        FURI_LOG_W(TAG, "no resources found");
+        return;
+    }
+    resources_dest = root;
+    resources_src_len = strlen(src);
+    resources_copied = 0;
+    nftw(src, resources_cb, 16, FTW_PHYS);
+    if(resources_copied) FURI_LOG_I(TAG, "installed %u resource files from %s", resources_copied, src);
+}
+
 void storage_ext_init(StorageData* storage) {
     PosixData* data = malloc(sizeof(PosixData));
     const char* env = getenv("FILPPER_SD");
@@ -433,4 +510,6 @@ void storage_ext_init(StorageData* storage) {
     storage->api.tick = NULL;
     storage->fs_api = &fs_api;
     sd_mount_card(storage, false);
+    storage_ext_install_resources(data->root);
+    cp0_builtin_plugins_install(data->root);
 }

@@ -78,3 +78,39 @@ void cp0_platform_restart(void) {
     }
     _exit(0);
 }
+
+/* ---- polled "interrupt" hooks ---- */
+
+#define CP0_IRQ_HOOKS 16
+
+static struct {
+    Cp0IrqHook hook;
+    void* context;
+} cp0_irq_hooks[CP0_IRQ_HOOKS];
+
+void cp0_irq_hook_add(Cp0IrqHook hook, void* context) {
+    for(int i = 0; i < CP0_IRQ_HOOKS; i++) {
+        if(!cp0_irq_hooks[i].hook) {
+            cp0_irq_hooks[i].context = context;
+            __atomic_store_n(&cp0_irq_hooks[i].hook, hook, __ATOMIC_RELEASE);
+            return;
+        }
+    }
+    abort();
+}
+
+void cp0_irq_hook_remove(Cp0IrqHook hook, void* context) {
+    for(int i = 0; i < CP0_IRQ_HOOKS; i++) {
+        if(cp0_irq_hooks[i].hook == hook && cp0_irq_hooks[i].context == context) {
+            __atomic_store_n(&cp0_irq_hooks[i].hook, NULL, __ATOMIC_RELEASE);
+            return;
+        }
+    }
+}
+
+void cp0_irq_hooks_run(void) {
+    for(int i = 0; i < CP0_IRQ_HOOKS; i++) {
+        Cp0IrqHook hook = __atomic_load_n(&cp0_irq_hooks[i].hook, __ATOMIC_ACQUIRE);
+        if(hook) hook(cp0_irq_hooks[i].context);
+    }
+}

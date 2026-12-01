@@ -1,0 +1,341 @@
+/* SPI on Linux spidev.
+ *
+ * Flipper drivers frame a transaction with the chip-select GPIO (handle->cs):
+ * low = start, high = end, with any number of tx/rx calls in between. Here
+ * the kernel owns the CS lines, so each handle's cs is a virtual pin
+ * (Cp0GpioKindSpiCs). While "low", every transfer is sent with cs_change on
+ * its last segment, which tells the kernel to keep CS asserted after the
+ * message; the "high" write sends an empty transfer that releases it.
+ *
+ * Devices (override with the environment variables):
+ *   0  Sub-GHz CC1101 on the CC1101 Cap   FILPPER_SPI_SUBGHZ  /dev/spidev0.1
+ *   1  NFC ST25R3916 on the CC1101 Cap    FILPPER_SPI_NFC     /dev/spidev0.2
+ *   2  EXT header SPI (GPIO app)          FILPPER_SPI_EXT     (none)
+ */
+#include <furi_hal_spi.h>
+#include <furi_hal_spi_config.h>
+#include <furi_hal_resources.h>
+#include <cp0_gpio.h>
+#include <furi.h>
+
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/spi/spidev.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#define TAG "FuriHalSpi"
+
+#define CP0_SPI_MAX_CHUNK 4096
+
+struct Cp0SpiDev {
+    const char* env;
+    const char* default_path;
+    uint32_t max_speed_hz;
+    int fd; /* -2 not opened yet, -1 unavailable */
+    bool cs_active;
+    uint8_t mode;
+    uint32_t speed_hz;
+};
+
+static SPI_TypeDef cp0_spi_devs[] = {
+    {.env = "FILPPER_SPI_SUBGHZ", .default_path = "/dev/spidev0.1", .max_speed_hz = 4000000, .fd = -2},
+    {.env = "FILPPER_SPI_NFC", .default_path = "/dev/spidev0.2", .max_speed_hz = 5000000, .fd = -2},
+    {.env = "FILPPER_SPI_EXT", .default_path = NULL, .max_speed_hz = 2000000, .fd = -2},
+};
+
+static SPI_TypeDef* cp0_spi_dev_of(const FuriHalSpiBusHandle* handle) {
+    if(handle->cs->port != &cp0_gpio_chip_spi_cs || handle->cs->pin >= COUNT_OF(cp0_spi_devs))
+        return NULL;
+    return &cp0_spi_devs[handle->cs->pin];
+}
+
+static int cp0_spi_fd(SPI_TypeDef* dev) {
+    if(dev->fd == -2) {
+        const char* path = getenv(dev->env);
+        if(!path) path = dev->default_path;
+        dev->fd = path ? open(path, O_RDWR | O_CLOEXEC) : -1;
+        if(path && dev->fd < 0) FURI_LOG_W(TAG, "%s: %s", path, strerror(errno));
+        const char* speed = getenv("FILPPER_SPI_MAX_HZ");
+        if(speed) dev->max_speed_hz = strtoul(speed, NULL, 0);
+    }
+    return dev->fd;
+}
+
+static bool cp0_spi_xfer(SPI_TypeDef* dev, const uint8_t* tx, uint8_t* rx, size_t size) {
+    int fd = cp0_spi_fd(dev);
+    if(fd < 0) {
+        if(rx) memset(rx, 0, size);
+        return false;
+    }
+    bool ok = true;
+    size_t done = 0;
+    do {
+        size_t n = MIN(size - done, (size_t)CP0_SPI_MAX_CHUNK);
+        struct spi_ioc_transfer xfer = {
+            .tx_buf = (uintptr_t)(tx ? tx + done : NULL),
+            .rx_buf = (uintptr_t)(rx ? rx + done : NULL),
+            .len = n,
+            .speed_hz = dev->speed_hz,
+            .bits_per_word = 8,
+            .cs_change = dev->cs_active ? 1 : 0,
+        };
+        if(ioctl(fd, SPI_IOC_MESSAGE(1), &xfer) < 0) ok = false;
+        done += n;
+    } while(done < size && ok);
+    return ok;
+}
+
+void cp0_spi_cs_write(uint16_t index, bool state) {
+    if(index >= COUNT_OF(cp0_spi_devs)) return;
+    SPI_TypeDef* dev = &cp0_spi_devs[index];
+    if(!state) {
+        dev->cs_active = true;
+    } else if(dev->cs_active) {
+        dev->cs_active = false;
+        int fd = cp0_spi_fd(dev);
+        if(fd >= 0) {
+            struct spi_ioc_transfer xfer = {.len = 0, .speed_hz = dev->speed_hz, .cs_change = 0};
+            ioctl(fd, SPI_IOC_MESSAGE(1), &xfer);
+        }
+    }
+}
+
+static void cp0_spi_apply_preset(SPI_TypeDef* dev, const LL_SPI_InitTypeDef* preset) {
+    int fd = cp0_spi_fd(dev);
+    uint8_t mode = (preset->ClockPolarity ? SPI_CPOL : 0) | (preset->ClockPhase ? SPI_CPHA : 0);
+    uint32_t speed = MIN(preset->BaudRate, dev->max_speed_hz);
+    if(fd >= 0 && mode != dev->mode) ioctl(fd, SPI_IOC_WR_MODE, &mode);
+    dev->mode = mode;
+    dev->speed_hz = speed;
+}
+
+/* ---- bus / handle plumbing (mirrors targets/f7/furi_hal/furi_hal_spi_config.c) ---- */
+
+const LL_SPI_InitTypeDef furi_hal_spi_preset_2edge_low_8m = {.ClockPhase = 1, .BaudRate = 8000000};
+const LL_SPI_InitTypeDef furi_hal_spi_preset_1edge_low_8m = {.ClockPhase = 0, .BaudRate = 8000000};
+const LL_SPI_InitTypeDef furi_hal_spi_preset_1edge_low_4m = {.ClockPhase = 0, .BaudRate = 4000000};
+const LL_SPI_InitTypeDef furi_hal_spi_preset_1edge_low_16m = {.ClockPhase = 0, .BaudRate = 16000000};
+const LL_SPI_InitTypeDef furi_hal_spi_preset_1edge_low_2m = {.ClockPhase = 0, .BaudRate = 2000000};
+
+static FuriMutex* spi_bus_r_mutex;
+static FuriMutex* spi_bus_d_mutex;
+
+static void spi_bus_event(FuriHalSpiBus* bus, FuriHalSpiBusEvent event, FuriMutex** mutex) {
+    if(event == FuriHalSpiBusEventInit) {
+        *mutex = furi_mutex_alloc(FuriMutexTypeNormal);
+        bus->current_handle = NULL;
+    } else if(event == FuriHalSpiBusEventDeinit) {
+        furi_mutex_free(*mutex);
+    } else if(event == FuriHalSpiBusEventLock) {
+        furi_check(furi_mutex_acquire(*mutex, FuriWaitForever) == FuriStatusOk);
+    } else if(event == FuriHalSpiBusEventUnlock) {
+        furi_check(furi_mutex_release(*mutex) == FuriStatusOk);
+    }
+}
+
+static void spi_bus_r_event(FuriHalSpiBus* bus, FuriHalSpiBusEvent event) {
+    spi_bus_event(bus, event, &spi_bus_r_mutex);
+}
+
+static void spi_bus_d_event(FuriHalSpiBus* bus, FuriHalSpiBusEvent event) {
+    spi_bus_event(bus, event, &spi_bus_d_mutex);
+}
+
+FuriHalSpiBus furi_hal_spi_bus_r = {.spi = NULL, .callback = spi_bus_r_event};
+FuriHalSpiBus furi_hal_spi_bus_d = {.spi = NULL, .callback = spi_bus_d_event};
+
+static void spi_handle_event(
+    const FuriHalSpiBusHandle* handle,
+    FuriHalSpiBusHandleEvent event,
+    const LL_SPI_InitTypeDef* preset) {
+    if(event == FuriHalSpiBusHandleEventInit || event == FuriHalSpiBusHandleEventDeinit) {
+        furi_hal_gpio_write(handle->cs, true);
+    } else if(event == FuriHalSpiBusHandleEventActivate) {
+        SPI_TypeDef* dev = cp0_spi_dev_of(handle);
+        if(dev) cp0_spi_apply_preset(dev, preset);
+        furi_hal_gpio_write(handle->cs, false);
+    } else if(event == FuriHalSpiBusHandleEventDeactivate) {
+        furi_hal_gpio_write(handle->cs, true);
+    }
+}
+
+static void spi_handle_subghz_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusHandleEvent e) {
+    spi_handle_event(h, e, &furi_hal_spi_preset_1edge_low_8m);
+}
+
+static void spi_handle_nfc_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusHandleEvent e) {
+    spi_handle_event(h, e, &furi_hal_spi_preset_2edge_low_8m);
+}
+
+static void spi_handle_external_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusHandleEvent e) {
+    spi_handle_event(h, e, &furi_hal_spi_preset_1edge_low_2m);
+}
+
+static void spi_handle_absent_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusHandleEvent e) {
+    UNUSED(h);
+    UNUSED(e);
+}
+
+static const GpioPin spi_cs_ext = {.port = &cp0_gpio_chip_spi_cs, .pin = 2};
+
+const FuriHalSpiBusHandle furi_hal_spi_bus_handle_subghz = {
+    .bus = &furi_hal_spi_bus_r,
+    .callback = spi_handle_subghz_event,
+    .miso = &gpio_spi_r_miso,
+    .mosi = &gpio_spi_r_mosi,
+    .sck = &gpio_spi_r_sck,
+    .cs = &gpio_subghz_cs,
+};
+
+const FuriHalSpiBusHandle furi_hal_spi_bus_handle_nfc = {
+    .bus = &furi_hal_spi_bus_r,
+    .callback = spi_handle_nfc_event,
+    .miso = &gpio_spi_r_miso,
+    .mosi = &gpio_spi_r_mosi,
+    .sck = &gpio_spi_r_sck,
+    .cs = &gpio_nfc_cs,
+};
+
+const FuriHalSpiBusHandle furi_hal_spi_bus_handle_external = {
+    .bus = &furi_hal_spi_bus_r,
+    .callback = spi_handle_external_event,
+    .miso = &gpio_spi_r_miso,
+    .mosi = &gpio_spi_r_mosi,
+    .sck = &gpio_spi_r_sck,
+    .cs = &spi_cs_ext,
+};
+
+/* Flipper's display and SD card are not on SPI here (fbdev / Linux storage). */
+const FuriHalSpiBusHandle furi_hal_spi_bus_handle_display = {
+    .bus = &furi_hal_spi_bus_d,
+    .callback = spi_handle_absent_event,
+    .miso = &gpio_spi_d_miso,
+    .mosi = &gpio_spi_d_mosi,
+    .sck = &gpio_spi_d_sck,
+    .cs = &gpio_display_cs,
+};
+
+const FuriHalSpiBusHandle furi_hal_spi_bus_handle_sd_fast = {
+    .bus = &furi_hal_spi_bus_d,
+    .callback = spi_handle_absent_event,
+    .miso = &gpio_spi_d_miso,
+    .mosi = &gpio_spi_d_mosi,
+    .sck = &gpio_spi_d_sck,
+    .cs = &gpio_sdcard_cs,
+};
+
+const FuriHalSpiBusHandle furi_hal_spi_bus_handle_sd_slow = {
+    .bus = &furi_hal_spi_bus_d,
+    .callback = spi_handle_absent_event,
+    .miso = &gpio_spi_d_miso,
+    .mosi = &gpio_spi_d_mosi,
+    .sck = &gpio_spi_d_sck,
+    .cs = &gpio_sdcard_cs,
+};
+
+void furi_hal_spi_config_init_early(void) {
+    furi_hal_spi_bus_init(&furi_hal_spi_bus_d);
+    furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_display);
+}
+
+void furi_hal_spi_config_deinit_early(void) {
+    furi_hal_spi_bus_handle_deinit(&furi_hal_spi_bus_handle_display);
+    furi_hal_spi_bus_deinit(&furi_hal_spi_bus_d);
+}
+
+void furi_hal_spi_config_init(void) {
+    furi_hal_spi_bus_init(&furi_hal_spi_bus_r);
+    furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_subghz);
+    furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_nfc);
+    furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_sd_fast);
+    furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_sd_slow);
+}
+
+void furi_hal_spi_dma_init(void) {
+}
+
+/* ---- generic API (mirrors targets/f7/furi_hal/furi_hal_spi.c) ---- */
+
+void furi_hal_spi_bus_init(FuriHalSpiBus* bus) {
+    furi_check(bus);
+    bus->callback(bus, FuriHalSpiBusEventInit);
+}
+
+void furi_hal_spi_bus_deinit(FuriHalSpiBus* bus) {
+    furi_check(bus);
+    bus->callback(bus, FuriHalSpiBusEventDeinit);
+}
+
+void furi_hal_spi_bus_handle_init(const FuriHalSpiBusHandle* handle) {
+    furi_check(handle);
+    handle->callback(handle, FuriHalSpiBusHandleEventInit);
+}
+
+void furi_hal_spi_bus_handle_deinit(const FuriHalSpiBusHandle* handle) {
+    furi_check(handle);
+    handle->callback(handle, FuriHalSpiBusHandleEventDeinit);
+}
+
+void furi_hal_spi_acquire(const FuriHalSpiBusHandle* handle) {
+    furi_check(handle);
+    handle->bus->callback(handle->bus, FuriHalSpiBusEventLock);
+    handle->bus->callback(handle->bus, FuriHalSpiBusEventActivate);
+    furi_check(handle->bus->current_handle == NULL);
+    handle->bus->current_handle = handle;
+    handle->callback(handle, FuriHalSpiBusHandleEventActivate);
+}
+
+void furi_hal_spi_release(const FuriHalSpiBusHandle* handle) {
+    furi_check(handle);
+    furi_check(handle->bus->current_handle == handle);
+    handle->callback(handle, FuriHalSpiBusHandleEventDeactivate);
+    handle->bus->current_handle = NULL;
+    handle->bus->callback(handle->bus, FuriHalSpiBusEventDeactivate);
+    handle->bus->callback(handle->bus, FuriHalSpiBusEventUnlock);
+}
+
+bool furi_hal_spi_bus_rx(
+    const FuriHalSpiBusHandle* handle,
+    uint8_t* buffer,
+    size_t size,
+    uint32_t timeout) {
+    return furi_hal_spi_bus_trx(handle, NULL, buffer, size, timeout);
+}
+
+bool furi_hal_spi_bus_tx(
+    const FuriHalSpiBusHandle* handle,
+    const uint8_t* buffer,
+    size_t size,
+    uint32_t timeout) {
+    return furi_hal_spi_bus_trx(handle, buffer, NULL, size, timeout);
+}
+
+bool furi_hal_spi_bus_trx(
+    const FuriHalSpiBusHandle* handle,
+    const uint8_t* tx_buffer,
+    uint8_t* rx_buffer,
+    size_t size,
+    uint32_t timeout) {
+    furi_check(handle);
+    furi_check(handle->bus->current_handle == handle);
+    furi_check(size > 0);
+    UNUSED(timeout);
+    SPI_TypeDef* dev = cp0_spi_dev_of(handle);
+    if(!dev) {
+        if(rx_buffer) memset(rx_buffer, 0, size);
+        return false;
+    }
+    return cp0_spi_xfer(dev, tx_buffer, rx_buffer, size);
+}
+
+bool furi_hal_spi_bus_trx_dma(
+    const FuriHalSpiBusHandle* handle,
+    uint8_t* tx_buffer,
+    uint8_t* rx_buffer,
+    size_t size,
+    uint32_t timeout_ms) {
+    return furi_hal_spi_bus_trx(handle, tx_buffer, rx_buffer, size, timeout_ms);
+}

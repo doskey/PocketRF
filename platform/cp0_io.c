@@ -196,6 +196,7 @@ static int32_t cp0_io_thread(void* context) {
         cp0_io.backend->poll();
         cp0_gpio_poll();
         cp0_light_tick();
+        cp0_irq_hooks_run();
         if(cp0_io.quit) {
             FURI_LOG_I(TAG, "quit requested");
             cp0_platform_exit(0);

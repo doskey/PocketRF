@@ -12,6 +12,8 @@ All-in-one: apps that Flipper ships as external .fap (MenuExternal/External)
 are compiled in and registered as built-in apps.
 """
 import argparse
+import glob
+import re
 import fnmatch
 import os
 import sys
@@ -86,6 +88,28 @@ def main():
         FlipperAppType.EXTERNAL,
     }
     apps = [a for a in buildset.apps if a.apptype in builtin_types and a.appid not in skip]
+    app_ids = {a.appid for a in apps}
+    # Plugins living in a skipped app's directory (e.g. lfrfid_cli) go too.
+    skipped_dirs = {
+        os.path.abspath(str(a._appdir)) for a in mgr.known_apps.values() if a.appid in skip
+    }
+
+    # Plugins (.fal on the Flipper) of the selected apps are linked in as well;
+    # targets/cp0/app_compat/flipper_application_builtin.c serves them when an
+    # app asks to load apps_data/<parent>/plugins/<appid>.fal.
+    plugins = sorted(
+        (
+            a
+            for a in mgr.known_apps.values()
+            if a.apptype == FlipperAppType.PLUGIN
+            and a.requires
+            and a.requires[0] in app_ids
+            and a.appid not in skip
+            and os.path.abspath(str(a._appdir)) not in skipped_dirs
+            and (not a.targets or "all" in a.targets or "f7" in a.targets)
+        ),
+        key=lambda a: a.appid,
+    )
 
     def by_type(t):
         return sorted((a for a in apps if a.apptype == t), key=lambda a: (a.order, a.appid))
@@ -147,6 +171,15 @@ def main():
     if archive:
         out.append(f"extern int32_t {archive[0].entry_point}(void* p);")
         out.append(f"const FlipperInternalApplication FLIPPER_ARCHIVE = \n{descr(archive[0])};")
+    out.append('#include <cp0_builtin_plugins.h>')
+    for pl in plugins:
+        out.append(f"extern const FlipperAppPluginDescriptor* cp0_plugin_{pl.appid}_ep(void);")
+    body = ",\n".join(
+        f'    {{.appid = "{pl.appid}", .parent = "{pl.requires[0]}", .entry_point = cp0_plugin_{pl.appid}_ep}}'
+        for pl in plugins
+    )
+    out.append(f"const Cp0BuiltinPlugin CP0_BUILTIN_PLUGINS[] = {{\n{body}\n}};")
+    out.append("const size_t CP0_BUILTIN_PLUGINS_COUNT = COUNT_OF(CP0_BUILTIN_PLUGINS);")
     out.append("const FlipperExternalApplication FLIPPER_EXTERNAL_APPS[] = {};")
     out.append("const size_t FLIPPER_EXTERNAL_APPS_COUNT = 0;")
 
@@ -155,16 +188,24 @@ def main():
         f.write("\n".join(out) + "\n")
 
     sources, includes, defines, icons, appids = [], [], [], [], []
+    resources = []
+    for app in apps:
+        if app.resources:
+            d = os.path.join(os.path.abspath(str(app._appdir)), app.resources)
+            if os.path.isdir(d) and d not in resources:
+                resources.append(d)
     seen_dirs = set()
     for app in sorted(apps, key=lambda a: a.appid):
         appdir = os.path.abspath(str(app._appdir))
         appids.append(app.appid)
         defines.extend(app.cdefines)
+        # Several apps can share a directory (cli + cli_vcp, bt + bt_start...):
+        # each contributes its own source list, duplicates are dropped below.
+        sources.extend(gather_sources(appdir, list(app.sources)))
+        includes.append(appdir)
         if appdir in seen_dirs:
             continue
         seen_dirs.add(appdir)
-        sources.extend(gather_sources(appdir, list(app.sources)))
-        includes.append(appdir)
         if app.fap_icon_assets:
             symbol = app.fap_icon_assets_symbol or app.appid
             icons.append(f"{os.path.join(appdir, app.fap_icon_assets)}|{symbol}_icons")
@@ -175,15 +216,51 @@ def main():
             includes.extend(os.path.join(appdir, p) for p in lib.cincludes)
             defines.extend(lib.cdefines)
 
+    # Each plugin is its own ELF on the Flipper, so plugins may define the
+    # same global names as their host app or each other. CMake links every
+    # plugin into one relocatable object and keeps only its entry point (and
+    # the functions it exports through an *_api_table) global.
+    plugin_entries = []
+    plugin_sources = {}
+    plugin_defines = {}
+    for pl in plugins:
+        appdir = os.path.abspath(str(pl._appdir))
+        srcs = [x for x in gather_sources(appdir, list(pl.sources)) if not x.endswith("_api_table.cpp")]
+        plugin_sources[pl.appid] = srcs
+        includes.append(appdir)
+        plugin_defines[pl.appid] = [
+            d if isinstance(d, str) else f"{d[0]}={d[1]}" for d in pl.cdefines
+        ]
+        keep = [f"cp0_plugin_{pl.appid}_ep"]
+        for src in srcs:
+            for hdr in glob.glob(os.path.join(os.path.dirname(src), "*_api_table_i.h")):
+                keep.extend(re.findall(r"API_METHOD\(\s*(\w+)", open(hdr).read()))
+                keep.extend(re.findall(r"API_VARIABLE\(\s*(\w+)", open(hdr).read()))
+        plugin_entries.append(f"{pl.appid}|{pl.entry_point}|{','.join(sorted(set(keep)))}")
+        if pl.fap_icon_assets:
+            symbol = pl.fap_icon_assets_symbol or pl.appid
+            entry = f"{os.path.join(appdir, pl.fap_icon_assets)}|{symbol}_icons"
+            if entry not in icons:
+                icons.append(entry)
+    # Plugin ELF symbol tables are not needed when everything is linked
+    # statically. Plugins get their own isolated copies of shared sources.
+    sources = [x for x in dict.fromkeys(sources) if not x.endswith("_api_table.cpp")]
+
     with open(os.path.join(args.out, "apps.cmake"), "w") as f:
         f.write("# generated by scripts/gen_apps.py, do not edit\n")
         f.write(cmake_list("FILPPER_APP_IDS", appids))
         f.write(cmake_list("FILPPER_APP_SOURCES", sources))
         f.write(cmake_list("FILPPER_APP_INCLUDES", sorted(set(includes))))
-        f.write(cmake_list("FILPPER_APP_DEFINES", sorted(set(defines))))
+        defs = [d if isinstance(d, str) else f"{d[0]}={d[1]}" for d in defines]
+        f.write(cmake_list("FILPPER_APP_DEFINES", sorted(set(defs))))
         f.write(cmake_list("FILPPER_APP_ICON_BUNDLES", icons))
+        f.write(cmake_list("FILPPER_APP_RESOURCES", resources))
+        f.write(cmake_list("FILPPER_PLUGINS", plugin_entries))
+        for appid, srcs in plugin_sources.items():
+            f.write(cmake_list(f"FILPPER_PLUGIN_{appid}_SOURCES", srcs))
+            f.write(cmake_list(f"FILPPER_PLUGIN_{appid}_DEFINES", plugin_defines[appid]))
         f.write(cmake_list("FILPPER_FAP_ICONS", [f"{png}|{name}" for png, name in fap_icons]))
-    print(f"gen_apps: {len(apps)} apps, {len(sources)} sources")
+    print(f"gen_apps: {len(apps)} apps, {len(plugins)} plugins, {len(sources)} sources")
 
 
 if __name__ == "__main__":

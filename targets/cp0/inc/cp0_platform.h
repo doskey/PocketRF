@@ -40,3 +40,20 @@ FURI_PLATFORM_NORETURN void cp0_platform_restart(void);
 #ifdef __cplusplus
 }
 #endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** "Interrupt" sources (UART, GPIO edges, radios...) are polled: callbacks
+ *  registered here run every few ms in the highest-priority furi thread,
+ *  where they play the role of Flipper ISRs. Max 16 hooks. */
+typedef void (*Cp0IrqHook)(void* context);
+void cp0_irq_hook_add(Cp0IrqHook hook, void* context);
+void cp0_irq_hook_remove(Cp0IrqHook hook, void* context);
+/** Run all hooks once (called by the IO thread). */
+void cp0_irq_hooks_run(void);
+
+#ifdef __cplusplus
+}
+#endif

@@ -4,6 +4,8 @@
  *  - Cp0GpioKindSoc:     BCM2837 GPIO line `pin` on /dev/gpiochip0 (EXT header, Cap lines)
  *  - Cp0GpioKindButton:  virtual Flipper button `pin` (InputKey), driven by the keyboard
  *  - Cp0GpioKindAbsent:  a Flipper-only signal with no counterpart (reads 0, writes ignored)
+ *  - Cp0GpioKindSpiCs:   chip select of spidev device `pin` (see furi_hal_spi.c); the
+ *                        kernel drives the real CS line, writes open/close a transaction
  */
 #include <cp0_stm32_shim.h>
 #include <stdbool.h>
@@ -17,6 +19,7 @@ typedef enum {
     Cp0GpioKindAbsent,
     Cp0GpioKindSoc,
     Cp0GpioKindButton,
+    Cp0GpioKindSpiCs,
 } Cp0GpioKind;
 
 struct Cp0GpioChip {
@@ -27,6 +30,10 @@ struct Cp0GpioChip {
 extern GPIO_TypeDef cp0_gpio_chip_absent;
 extern GPIO_TypeDef cp0_gpio_chip_soc;
 extern GPIO_TypeDef cp0_gpio_chip_buttons;
+extern GPIO_TypeDef cp0_gpio_chip_spi_cs;
+
+/** Chip select change of spidev device `index`, implemented by furi_hal_spi.c. */
+void cp0_spi_cs_write(uint16_t index, bool state);
 
 /** Called by the keyboard backend (from a furi thread) when a button changes. */
 void cp0_gpio_button_set(uint8_t button, bool pressed);
