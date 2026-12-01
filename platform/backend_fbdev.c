@@ -26,6 +26,7 @@ static struct {
     int kbd_fd[MAX_KEYBOARDS];
     size_t kbd_count;
     bool shift;
+    bool bgr;
     bool ctrl;
 } fbdev = {.fb_fd = -1};
 
@@ -85,6 +86,9 @@ static bool fbdev_init(void) {
         fbdev.fb_fd = -1;
         return false;
     }
+    /* Some panels expose BGR565: red in the low bits. */
+    fbdev.bgr = fbdev.var.bits_per_pixel == 16 && fbdev.var.red.offset == 0 &&
+                fbdev.var.blue.offset == 11;
     fbdev.fb_size = (size_t)fbdev.fix.line_length * fbdev.var.yres_virtual;
     fbdev.fb = mmap(NULL, fbdev.fb_size, PROT_READ | PROT_WRITE, MAP_SHARED, fbdev.fb_fd, 0);
     if(fbdev.fb == MAP_FAILED) {
@@ -95,10 +99,11 @@ static bool fbdev_init(void) {
     fbdev_open_keyboards();
     FURI_LOG_I(
         TAG,
-        "%ux%u %ubpp, %zu keyboard(s)",
+        "%ux%u %ubpp%s, %zu keyboard(s)",
         fbdev.var.xres,
         fbdev.var.yres,
         fbdev.var.bits_per_pixel,
+        fbdev.bgr ? " BGR" : "",
         fbdev.kbd_count);
     return true;
 }
@@ -125,15 +130,25 @@ static void fbdev_present(const uint16_t* rgb565) {
     for(unsigned y = 0; y < h; y++) {
         const uint16_t* src = rgb565 + y * CP0_LCD_WIDTH;
         uint8_t* dst = base + (size_t)(oy + y) * fbdev.fix.line_length;
-        if(fbdev.var.bits_per_pixel == 16) {
+        if(fbdev.var.bits_per_pixel == 16 && !fbdev.bgr) {
             memcpy(dst + ox * 2, src, w * 2);
+        } else if(fbdev.var.bits_per_pixel == 16) {
+            uint16_t* d16 = (uint16_t*)dst + ox;
+            for(unsigned x = 0; x < w; x++) {
+                uint16_t c = src[x];
+                d16[x] = (uint16_t)((c & 0x1F) << 11 | (c & 0x07E0) | c >> 11);
+            }
         } else {
             uint32_t* d32 = (uint32_t*)dst + ox;
             for(unsigned x = 0; x < w; x++) {
                 uint16_t c = src[x];
                 uint32_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
-                d32[x] = 0xFF000000u | (r << 19 | (r >> 2) << 16) | (g << 10 | (g >> 4) << 8) |
-                         (b << 3 | b >> 2);
+                r = r << 3 | r >> 2;
+                g = g << 2 | g >> 4;
+                b = b << 3 | b >> 2;
+                d32[x] = (fbdev.var.transp.length ? 0xFFu << fbdev.var.transp.offset : 0) |
+                         r << fbdev.var.red.offset | g << fbdev.var.green.offset |
+                         b << fbdev.var.blue.offset;
             }
         }
     }
