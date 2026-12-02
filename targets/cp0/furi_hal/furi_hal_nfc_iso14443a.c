@@ -326,19 +326,23 @@ FuriHalNfcError furi_hal_nfc_iso4443a_listener_tx(
  * delays the answer by up to 0.5 ms, well inside the reader's frame wait time
  * (Flipper: 60000/fc, about 4.4 ms).
  *
- * Frames shorter than a byte (4-bit ACK/NAK) carry no parity and the chip
- * sends them fine from the FIFO, so they still go that way. */
+ * Frames shorter than a byte (4-bit ACK/NAK) carry no parity. They go the
+ * same way, as on the Flipper: from the FIFO with parity generation off, the
+ * chip now and then never finished one either (FIFO underflow, no interrupt),
+ * and the 10 ms TX-end wait that follows made the next answers late. */
 #define FURI_HAL_NFC_ISO14443A_SLOT_HZ (13560000U / 8U)
 #define FURI_HAL_NFC_ISO14443A_EOF_BYTES (2U)
 
 static uint8_t furi_hal_nfc_iso14443a_wave[CP0_SPI_UNSELECTED_MAX_SIZE];
 
-/* Render the frame into furi_hal_nfc_iso14443a_wave, 0 if it does not fit. */
+/* Render the frame into furi_hal_nfc_iso14443a_wave, 0 if it does not fit.
+ * Whole bytes are sent with their parity bits, a frame under 8 bits without. */
 static size_t furi_hal_nfc_iso14443a_wave_render(
     const uint8_t* tx_data,
     const uint8_t* tx_parity,
-    size_t tx_bytes) {
-    const size_t bits = 1 + tx_bytes * 9;
+    size_t tx_bits) {
+    const size_t bits_per_byte = tx_bits < 8 ? tx_bits : 9;
+    const size_t bits = 1 + (tx_bits < 8 ? tx_bits : tx_bits / 8 * 9);
     const size_t used = bits * 2 + FURI_HAL_NFC_ISO14443A_EOF_BYTES;
     size_t size = MAX(used, (size_t)CP0_SPI_GAPLESS_MIN_SIZE);
     size = (size + CP0_SPI_GAPLESS_ALIGN - 1) / CP0_SPI_GAPLESS_ALIGN * CP0_SPI_GAPLESS_ALIGN;
@@ -353,32 +357,14 @@ static size_t furi_hal_nfc_iso14443a_wave_render(
         if(i == 0) {
             one = true;
         } else {
-            const size_t byte = (i - 1) / 9;
-            const size_t bit = (i - 1) % 9;
+            const size_t byte = (i - 1) / bits_per_byte;
+            const size_t bit = (i - 1) % bits_per_byte;
             one = bit < 8 ? FURI_BIT(tx_data[byte], bit) : FURI_BIT(tx_parity[byte / 8], byte % 8);
         }
         *out++ = one ? 0xAA : 0x00;
         *out++ = one ? 0x00 : 0xAA;
     }
     return size;
-}
-
-static FuriHalNfcError furi_hal_nfc_iso14443a_listener_tx_short_frame(
-    const FuriHalSpiBusHandle* handle,
-    const uint8_t* tx_data,
-    size_t tx_bits) {
-    st25r3916_change_reg_bits(
-        handle,
-        ST25R3916_REG_ISO14443A_NFC,
-        ST25R3916_REG_ISO14443A_NFC_no_tx_par,
-        ST25R3916_REG_ISO14443A_NFC_no_tx_par);
-    FuriHalNfcError error = furi_hal_nfc_iso4443a_listener_tx(handle, tx_data, tx_bits);
-    st25r3916_change_reg_bits(
-        handle,
-        ST25R3916_REG_ISO14443A_NFC,
-        ST25R3916_REG_ISO14443A_NFC_no_tx_par,
-        ST25R3916_REG_ISO14443A_NFC_no_tx_par_off);
-    return error;
 }
 
 FuriHalNfcError furi_hal_nfc_iso14443a_listener_tx_custom_parity(
@@ -389,11 +375,7 @@ FuriHalNfcError furi_hal_nfc_iso14443a_listener_tx_custom_parity(
     furi_check(tx_parity);
 
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
-    if(tx_bits < 8) {
-        return furi_hal_nfc_iso14443a_listener_tx_short_frame(handle, tx_data, tx_bits);
-    }
-
-    const size_t size = furi_hal_nfc_iso14443a_wave_render(tx_data, tx_parity, tx_bits / 8);
+    const size_t size = furi_hal_nfc_iso14443a_wave_render(tx_data, tx_parity, tx_bits);
     if(size == 0) {
         FURI_LOG_E(TAG, "Custom parity frame too long: %u bits", (unsigned)tx_bits);
         return FuriHalNfcErrorBufferOverflow;
