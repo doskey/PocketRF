@@ -17,6 +17,7 @@
 #include <furi_hal_resources.h>
 #include <cp0_gpio.h>
 #include <cp0_platform.h>
+#include <cp0_spi.h>
 #include <furi.h>
 
 #include <errno.h>
@@ -107,6 +108,69 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
         }
         cp0_display_bus_end();
     }
+}
+
+/* The stream goes out with SPI_NO_CS set on the device for one message: the
+ * kernel then leaves the CS GPIO alone, so it stays high. Changing the mode
+ * runs spi_setup(), which only ever deasserts CS. */
+bool cp0_spi_tx_unselected(
+    const FuriHalSpiBusHandle* handle,
+    uint8_t before,
+    const uint8_t* stream,
+    size_t size,
+    uint32_t speed_hz,
+    uint8_t after) {
+    furi_check(handle);
+    furi_check(stream);
+    SPI_TypeDef* dev = cp0_spi_dev_of(handle);
+    int fd = dev ? cp0_spi_fd(dev) : -1;
+    if(fd < 0) return false;
+    furi_check(!dev->cs_active);
+    if(size == 0 || size > CP0_SPI_UNSELECTED_MAX_SIZE) return false;
+
+    const char* failed = NULL;
+    cp0_display_bus_begin();
+
+    struct spi_ioc_transfer cmd = {
+        .tx_buf = (uintptr_t)&before,
+        .len = 1,
+        .speed_hz = dev->speed_hz,
+        .bits_per_word = 8,
+    };
+    if(ioctl(fd, SPI_IOC_MESSAGE(1), &cmd) < 0) failed = "command before";
+
+    if(!failed) {
+        uint8_t mode = dev->mode | SPI_NO_CS;
+        if(ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
+            failed = "SPI_NO_CS";
+        } else {
+            struct spi_ioc_transfer xfer = {
+                .tx_buf = (uintptr_t)stream,
+                .len = size,
+                .speed_hz = speed_hz,
+                .bits_per_word = 8,
+            };
+            if(ioctl(fd, SPI_IOC_MESSAGE(1), &xfer) < 0) failed = "stream";
+            mode = dev->mode;
+            if(ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
+                /* the chip could never be selected again: say so every time */
+                FURI_LOG_E(TAG, "Restoring SPI mode failed: %s", strerror(errno));
+                failed = "mode restore";
+            }
+        }
+    }
+
+    cmd.tx_buf = (uintptr_t)&after;
+    if(ioctl(fd, SPI_IOC_MESSAGE(1), &cmd) < 0 && !failed) failed = "command after";
+
+    cp0_display_bus_end();
+
+    if(failed) {
+        static bool reported;
+        if(!reported) FURI_LOG_W(TAG, "Unselected TX failed (%s): %s", failed, strerror(errno));
+        reported = true;
+    }
+    return failed == NULL;
 }
 
 static void cp0_spi_apply_preset(SPI_TypeDef* dev, const LL_SPI_InitTypeDef* preset) {
