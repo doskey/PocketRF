@@ -7,6 +7,8 @@
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
+#include <cp0_nfc.h>
+
 #include <cp0_platform.h>
 #include <furi.h>
 #include <stdatomic.h>
@@ -52,6 +54,13 @@ static void furi_hal_nfc_timers_hook(void* context) {
                 now = cp0_time_us();
             }
         }
+        furi_hal_nfc_timer_expire_if_due(i, now);
+    }
+}
+
+void furi_hal_nfc_timers_poll(void) {
+    const uint64_t now = cp0_time_us();
+    for(size_t i = 0; i < FuriHalNfcTimerCount; i++) {
         furi_hal_nfc_timer_expire_if_due(i, now);
     }
 }

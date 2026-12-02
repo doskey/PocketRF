@@ -1,0 +1,30 @@
+/* CardputerZero additions to the NFC HAL. */
+#pragma once
+
+#include <furi_hal_nfc.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Read the ST25R3916 interrupt status directly, whatever the IRQ pin shows.
+ *
+ * The NFC worker calls this when a transfer got no chip event for far longer
+ * than its frame wait time. It logs the chip state once (pin, interrupt bits,
+ * masks, operation control) and returns the events found, so the caller can
+ * carry on if the chip did finish but its interrupt never reached us.
+ *
+ * @return events latched in the chip, 0 if none
+ */
+FuriHalNfcEvent furi_hal_nfc_poller_recover_events(void);
+
+/** Fire the FWT and block-TX timers whose deadline has passed.
+ *
+ * The Cp0Irq hook normally does this. A thread waiting for NFC events calls it
+ * too, so that an expiry never depends on that hook alone.
+ */
+void furi_hal_nfc_timers_poll(void);
+
+#ifdef __cplusplus
+}
+#endif
