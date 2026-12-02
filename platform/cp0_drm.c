@@ -18,6 +18,15 @@
  * while its chip is selected, a flush waits for none, and transactions that
  * start while a flush is waiting let it go first.
  *
+ * The radio comes first. A frame goes out in bands of CP0_DRM_BAND_ROWS rows
+ * (about 1.5 ms of SPI each), and before each band the flush waits until no
+ * chip wants the bus and the last transaction ended CP0_DRM_RADIO_GAP_US ago.
+ * So a transaction waits at most for the band in progress, not for a whole
+ * frame (about 17 ms). While card emulation holds the display (a reader is
+ * talking to us and expects each answer within a few milliseconds), no band
+ * is sent at all: the rows wait, the newest frame wins, and they go out once
+ * the reader has gone.
+ *
  * On exit the saved CRTC (the fbdev console, i.e. the launcher's picture) is
  * put back. Any failure leaves the caller on plain fbdev. FILPPER_DRM=0
  * disables this path.
@@ -43,10 +52,12 @@
 
 #define TAG "Cp0Drm"
 
-#define CP0_DRM_MIN_FRAME_US 33000u /* at most ~30 flushes per second */
-#define CP0_DRM_QUIET_US     2000u /* RSSI settles this long after a flush */
-#define CP0_DRM_BUS_WAIT_US  1000000u /* give up waiting for the other side after this */
-#define CP0_DRM_HOLD_MAX_US  3000000u /* a held display still flushes this often */
+#define CP0_DRM_MIN_FRAME_US  33000u /* at most ~30 flushes per second */
+#define CP0_DRM_QUIET_US      2000u /* RSSI settles this long after a flush */
+#define CP0_DRM_BUS_WAIT_US   1000000u /* give up waiting for the other side after this */
+#define CP0_DRM_BAND_ROWS     16u /* rows per DIRTYFB call */
+#define CP0_DRM_RADIO_GAP_US  500u /* bus idle this long before a band */
+#define CP0_DRM_RADIO_SPIN_US 3000u /* a waiting task polls the gate this long */
 
 static struct {
     int fd;
@@ -74,6 +85,8 @@ static struct {
     pthread_mutex_t rf_lock; /* held during a flush, or by the radio */
     uint64_t last_flush_end_us;
     int bus_users; /* radio chips selected right now */
+    int radio_waiting; /* radio transactions waiting for the bus */
+    uint64_t last_radio_end_us; /* when the last radio transaction ended */
     bool flush_waiting; /* a flush waits for bus_users to reach 0 */
     bool flushing;
     bool hold; /* card emulation in progress: defer flushes */
@@ -238,33 +251,44 @@ static void drm_bus_gate_open(void) {
     __atomic_store_n(&drm.flush_waiting, false, __ATOMIC_SEQ_CST);
 }
 
-static void drm_bus_wait(void) {
-    /* a task must not sleep in the kernel: the scheduler would stall */
+static void drm_bus_wait(uint64_t start) {
     if(cp0_port_is_task) {
+        /* A band ends within a couple of milliseconds and the flush then lets
+         * us go first: poll for it rather than sleep a whole tick. A task must
+         * not sleep in the kernel (the scheduler would stall), so after that
+         * give up the CPU a tick at a time. */
+        if(now_us() - start < CP0_DRM_RADIO_SPIN_US) return;
         furi_delay_tick(1);
     } else {
-        cp0_sleep_us(200);
+        cp0_sleep_us(100);
     }
 }
 
 /* Radio side: called when a chip's CS goes low, before the first message. */
 static void drm_bus_begin(void) {
     const uint64_t start = now_us();
+    bool waiting = false;
     for(;;) {
         while((__atomic_load_n(&drm.flushing, __ATOMIC_SEQ_CST) ||
                __atomic_load_n(&drm.flush_waiting, __ATOMIC_SEQ_CST)) &&
               now_us() - start < CP0_DRM_BUS_WAIT_US) {
-            drm_bus_wait();
+            if(!waiting) {
+                waiting = true;
+                __atomic_add_fetch(&drm.radio_waiting, 1, __ATOMIC_SEQ_CST);
+            }
+            drm_bus_wait(start);
         }
         __atomic_add_fetch(&drm.bus_users, 1, __ATOMIC_SEQ_CST);
         if(!__atomic_load_n(&drm.flushing, __ATOMIC_SEQ_CST)) break;
         if(now_us() - start >= CP0_DRM_BUS_WAIT_US) break;
         __atomic_sub_fetch(&drm.bus_users, 1, __ATOMIC_SEQ_CST);
     }
+    if(waiting) __atomic_sub_fetch(&drm.radio_waiting, 1, __ATOMIC_SEQ_CST);
 }
 
 /* Radio side: called after the message that releases CS. */
 static void drm_bus_end(void) {
+    __atomic_store_n(&drm.last_radio_end_us, now_us(), __ATOMIC_SEQ_CST);
     int users = __atomic_load_n(&drm.bus_users, __ATOMIC_SEQ_CST);
     while(users > 0 && !__atomic_compare_exchange_n(
                            &drm.bus_users, &users, users - 1, false, __ATOMIC_SEQ_CST,
@@ -272,22 +296,55 @@ static void drm_bus_end(void) {
     }
 }
 
-/* Copy damaged rows into the scanout buffer and send them to the panel. */
-static void drm_flush(const uint16_t* frame) {
+static bool drm_held(void) {
+    return __atomic_load_n(&drm.hold, __ATOMIC_ACQUIRE) &&
+           !__atomic_load_n(&drm.stop, __ATOMIC_ACQUIRE);
+}
+
+/* Before a band: let the radio have the bus first. Returns false while the
+ * display is held; the band then waits for the next flush. */
+static bool drm_band_wait(void) {
+    const uint64_t start = now_us();
+    for(;;) {
+        if(drm_held()) return false;
+        const uint64_t now = now_us();
+        if(__atomic_load_n(&drm.radio_waiting, __ATOMIC_SEQ_CST) == 0 &&
+           __atomic_load_n(&drm.bus_users, __ATOMIC_SEQ_CST) == 0 &&
+           now - __atomic_load_n(&drm.last_radio_end_us, __ATOMIC_SEQ_CST) >=
+               CP0_DRM_RADIO_GAP_US) {
+            return true;
+        }
+        /* a radio that never pauses must not freeze the screen */
+        if(now - start >= CP0_DRM_BUS_WAIT_US) return true;
+        cp0_sleep_us(100);
+    }
+}
+
+/* Rows copied into the scanout buffer but not sent to the panel yet
+ * (flush thread only). */
+static int drm_dirty_first = -1, drm_dirty_last = -1;
+
+/* Copy damaged rows into the scanout buffer; they are sent by drm_send_dirty. */
+static void drm_stage_rows(const uint16_t* frame) {
     unsigned w = drm.width < CP0_LCD_WIDTH ? drm.width : CP0_LCD_WIDTH;
     unsigned h = drm.height < CP0_LCD_HEIGHT ? drm.height : CP0_LCD_HEIGHT;
     unsigned ox = (drm.width - w) / 2, oy = (drm.height - h) / 2;
-    int first = -1, last = -1;
     for(unsigned y = 0; y < h; y++) {
         const uint16_t* src = frame + y * CP0_LCD_WIDTH;
         uint16_t* old = drm.shown + y * CP0_LCD_WIDTH;
         if(memcmp(src, old, w * 2) == 0) continue;
         memcpy(old, src, w * 2);
         memcpy(drm.map + (size_t)(oy + y) * drm.pitch + ox * 2, src, w * 2);
-        if(first < 0) first = (int)y;
-        last = (int)y;
+        if(drm_dirty_first < 0 || (int)y < drm_dirty_first) drm_dirty_first = (int)y;
+        if((int)y > drm_dirty_last) drm_dirty_last = (int)y;
     }
-    if(first < 0) return;
+}
+
+/* Send rows [first, last] to the panel in one DIRTYFB call. */
+static void drm_send_rows(unsigned first, unsigned last) {
+    unsigned w = drm.width < CP0_LCD_WIDTH ? drm.width : CP0_LCD_WIDTH;
+    unsigned h = drm.height < CP0_LCD_HEIGHT ? drm.height : CP0_LCD_HEIGHT;
+    unsigned ox = (drm.width - w) / 2, oy = (drm.height - h) / 2;
     struct drm_clip_rect clip = {
         .x1 = ox,
         .y1 = oy + first,
@@ -315,18 +372,39 @@ static void drm_flush(const uint16_t* frame) {
     if(locked) pthread_mutex_unlock(&drm.rf_lock);
 }
 
+/* Send the staged rows band by band, the radio first (see the top of the
+ * file). Stops early while the display is held; the rest stays staged. */
+static void drm_send_dirty(void) {
+    while(drm_dirty_first >= 0) {
+        if(!drm_band_wait()) return;
+        const unsigned first = (unsigned)drm_dirty_first;
+        unsigned last = first + CP0_DRM_BAND_ROWS - 1;
+        if(last >= (unsigned)drm_dirty_last) {
+            last = (unsigned)drm_dirty_last;
+            drm_dirty_first = drm_dirty_last = -1;
+        } else {
+            drm_dirty_first = (int)last + 1;
+        }
+        drm_send_rows(first, last);
+    }
+}
+
 static void* drm_thread(void* arg) {
     UNUSED(arg);
     uint16_t* frame = malloc(CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
     uint64_t last_start = 0;
     pthread_mutex_lock(&drm.frame_lock);
     while(!drm.stop) {
-        if(!drm.frame_pending) {
+        if(!drm.frame_pending && drm_dirty_first < 0) {
             pthread_cond_wait(&drm.frame_cond, &drm.frame_lock);
             continue;
         }
-        memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
-        drm.frame_pending = false;
+        /* or else rows a held display left staged */
+        bool have_frame = drm.frame_pending;
+        if(have_frame) {
+            memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
+            drm.frame_pending = false;
+        }
         pthread_mutex_unlock(&drm.frame_lock);
 
         uint64_t now = now_us();
@@ -337,29 +415,29 @@ static void* drm_thread(void* arg) {
             if(drm.frame_pending) {
                 memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
                 drm.frame_pending = false;
+                have_frame = true;
             }
             pthread_mutex_unlock(&drm.frame_lock);
         }
         /* Card emulation answers a reader within milliseconds: while it runs,
-         * let a frame wait (bounded), then take the newest one. */
+         * frames wait, however long, and the newest one goes out after. */
         bool held = false;
-        while(__atomic_load_n(&drm.hold, __ATOMIC_ACQUIRE) &&
-              !__atomic_load_n(&drm.stop, __ATOMIC_ACQUIRE)) {
-            uint64_t since = now_us() - __atomic_load_n(&drm.last_flush_end_us, __ATOMIC_ACQUIRE);
-            if(since >= CP0_DRM_HOLD_MAX_US) break;
+        while(drm_held()) {
             held = true;
-            cp0_sleep_us((uint32_t)MIN(CP0_DRM_HOLD_MAX_US - since, 20000u));
+            cp0_sleep_us(20000u);
         }
         if(held) {
             pthread_mutex_lock(&drm.frame_lock);
             if(drm.frame_pending) {
                 memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
                 drm.frame_pending = false;
+                have_frame = true;
             }
             pthread_mutex_unlock(&drm.frame_lock);
         }
         last_start = now_us();
-        drm_flush(frame);
+        if(have_frame) drm_stage_rows(frame);
+        drm_send_dirty();
         pthread_mutex_lock(&drm.frame_lock);
     }
     pthread_mutex_unlock(&drm.frame_lock);
@@ -502,6 +580,7 @@ bool cp0_drm_open(const char* fb_path) {
     pthread_mutex_init(&drm.rf_lock, NULL);
     drm.stop = false;
     drm.frame_pending = false;
+    drm_dirty_first = drm_dirty_last = -1;
     /* With every signal blocked: SIGALRM is the FreeRTOS tick and must only
      * reach task threads. */
     unsigned long tid = 0;
