@@ -12,9 +12,13 @@
  * milliseconds for each answer (the Flipper reading a MIFARE Classic card:
  * 60000/fc, about 4.4 ms), and the answer needs several SPI transfers on top.
  * So while a reader is around (any chip event in the last second, until its
- * field goes away) the waiting thread watches the IRQ pin itself, at the
- * lowest task priority so that every other task still runs first, and the
- * display defers its flushes, which would hold SPI0 for milliseconds. */
+ * field has been gone for a while) the waiting thread watches the IRQ pin
+ * itself, at the lowest task priority so that every other task still runs
+ * first, and the display defers its flushes, which would hold SPI0 for
+ * milliseconds. Readers switch their field off and on between attempts (the
+ * Flipper does after every failed block read), so field-off only shortens
+ * the window: a flush or a slow wait in that gap made the next AUTH answer
+ * 16-18 ms late, and the Flipper skips the block. */
 #include <furi_hal_nfc_i.h>
 #include <furi_hal_resources.h>
 #include <cp0_nfc.h>
@@ -24,8 +28,10 @@
 
 #define FURI_HAL_NFC_EVENT_SLICE_MS (10U)
 
-/* Watch the IRQ pin this long after the last chip event in listener mode. */
+/* Watch the IRQ pin this long after the last chip event in listener mode,
+ * and this long after the reader's field went off. */
 #define FURI_HAL_NFC_EVENT_ACTIVE_US (1000000U)
+#define FURI_HAL_NFC_EVENT_FIELD_OFF_US (300000U)
 /* Above the FreeRTOS idle task (whose hook sleeps 1 ms in the kernel), below
  * every furi thread. */
 #define FURI_HAL_NFC_EVENT_SPIN_PRIORITY ((FuriThreadPriority)1)
@@ -65,7 +71,7 @@ static void furi_hal_nfc_event_fast_update(uint32_t irq) {
     /* A reader that resets its field quickly can latch field-off and
      * field-on together: the field is back then. */
     if((irq & ST25R3916_IRQ_MASK_EOF) && !(irq & ST25R3916_IRQ_MASK_EON)) {
-        furi_hal_nfc_event_fast.active_until_us = 0;
+        furi_hal_nfc_event_fast.active_until_us = cp0_time_us() + FURI_HAL_NFC_EVENT_FIELD_OFF_US;
     } else {
         furi_hal_nfc_event_fast.active_until_us = cp0_time_us() + FURI_HAL_NFC_EVENT_ACTIVE_US;
     }

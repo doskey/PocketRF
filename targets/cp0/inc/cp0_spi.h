@@ -29,7 +29,8 @@ extern "C" {
  * Sends `before` with the chip selected, then `stream` at `speed_hz` with its
  * chip select left high, then `after` with the chip selected again. The
  * shared bus is held for the whole sequence, so no panel flush or other
- * transfer puts its data on MOSI in between. `after` is sent even when an
+ * transfer puts its data on MOSI in between, and it runs in a critical
+ * section, so no task switch delays `after`. `after` is sent even when an
  * earlier step failed.
  *
  * This is how the ST25R3916 transparent mode works: after its Transparent

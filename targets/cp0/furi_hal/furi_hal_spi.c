@@ -112,7 +112,15 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
 
 /* The stream goes out with SPI_NO_CS set on the device for one message: the
  * kernel then leaves the CS GPIO alone, so it stays high. Changing the mode
- * runs spi_setup(), which only ever deasserts CS. */
+ * runs spi_setup(), which only ever deasserts CS.
+ *
+ * The sequence runs in a critical section, as the Flipper sends its
+ * transparent-mode signals. The stream takes over a tick, and the tick that
+ * comes due meanwhile would otherwise switch to the Cp0Irq task as soon as the
+ * stream returns, delaying the closing command by a few hundred microseconds.
+ * For the ST25R3916 that keeps the chip in transparent mode, deaf, while the
+ * reader already sends its next command. The bus gate is taken outside: it
+ * may have to wait for a panel flush. */
 bool cp0_spi_tx_unselected(
     const FuriHalSpiBusHandle* handle,
     uint8_t before,
@@ -129,7 +137,10 @@ bool cp0_spi_tx_unselected(
     if(size == 0 || size > CP0_SPI_UNSELECTED_MAX_SIZE) return false;
 
     const char* failed = NULL;
+    int failed_errno = 0;
+    bool restore_failed = false;
     cp0_display_bus_begin();
+    FURI_CRITICAL_ENTER();
 
     struct spi_ioc_transfer cmd = {
         .tx_buf = (uintptr_t)&before,
@@ -137,12 +148,16 @@ bool cp0_spi_tx_unselected(
         .speed_hz = dev->speed_hz,
         .bits_per_word = 8,
     };
-    if(ioctl(fd, SPI_IOC_MESSAGE(1), &cmd) < 0) failed = "command before";
+    if(ioctl(fd, SPI_IOC_MESSAGE(1), &cmd) < 0) {
+        failed = "command before";
+        failed_errno = errno;
+    }
 
     if(!failed) {
         uint8_t mode = dev->mode | SPI_NO_CS;
         if(ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
             failed = "SPI_NO_CS";
+            failed_errno = errno;
         } else {
             struct spi_ioc_transfer xfer = {
                 .tx_buf = (uintptr_t)stream,
@@ -150,24 +165,34 @@ bool cp0_spi_tx_unselected(
                 .speed_hz = speed_hz,
                 .bits_per_word = 8,
             };
-            if(ioctl(fd, SPI_IOC_MESSAGE(1), &xfer) < 0) failed = "stream";
+            if(ioctl(fd, SPI_IOC_MESSAGE(1), &xfer) < 0) {
+                failed = "stream";
+                failed_errno = errno;
+            }
             mode = dev->mode;
             if(ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
-                /* the chip could never be selected again: say so every time */
-                FURI_LOG_E(TAG, "Restoring SPI mode failed: %s", strerror(errno));
+                restore_failed = true;
                 failed = "mode restore";
+                failed_errno = errno;
             }
         }
     }
 
     cmd.tx_buf = (uintptr_t)&after;
-    if(ioctl(fd, SPI_IOC_MESSAGE(1), &cmd) < 0 && !failed) failed = "command after";
+    if(ioctl(fd, SPI_IOC_MESSAGE(1), &cmd) < 0 && !failed) {
+        failed = "command after";
+        failed_errno = errno;
+    }
 
+    FURI_CRITICAL_EXIT();
     cp0_display_bus_end();
 
-    if(failed) {
+    if(restore_failed) {
+        /* the chip could never be selected again: say so every time */
+        FURI_LOG_E(TAG, "Restoring SPI mode failed: %s", strerror(failed_errno));
+    } else if(failed) {
         static bool reported;
-        if(!reported) FURI_LOG_W(TAG, "Unselected TX failed (%s): %s", failed, strerror(errno));
+        if(!reported) FURI_LOG_W(TAG, "Unselected TX failed (%s): %s", failed, strerror(failed_errno));
         reported = true;
     }
     return failed == NULL;
