@@ -292,7 +292,15 @@ FuriHalNfcError furi_hal_nfc_iso4443a_listener_tx(
  * subcarrier edge on MOSI. Linux cannot time that, so here the chip frames
  * them itself: parity generation off, and each byte's parity bit written to
  * the FIFO right after the byte, as the poller does for its own custom parity
- * frames. Frames shorter than a byte (4-bit ACK/NAK) carry no parity. */
+ * frames. Frames shorter than a byte (4-bit ACK/NAK) carry no parity.
+ *
+ * This produces a correct frame, but a reader (MIFARE Classic auth) expects
+ * the answer within ~90 us (ISO14443 FDT), and our polled model reaches this
+ * point roughly a tick late, so the answer is too late and the reader rejects
+ * it. The real Flipper meets the deadline with transparent mode timed by an
+ * STM32 timer and DMA, which a Linux userspace poller has no equivalent for.
+ * So this is sent best-effort: the UID still emulates (hardware anticollision)
+ * but crypto authentication does not complete. */
 #define FURI_HAL_NFC_ISO14443A_MAX_FRAME_BYTES (256U)
 
 FuriHalNfcError furi_hal_nfc_iso14443a_listener_tx_custom_parity(

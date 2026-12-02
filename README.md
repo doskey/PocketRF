@@ -98,9 +98,13 @@ Apps-menu ones shipped with the firmware (Bluetooth remote, USB remote, Snake).
 The hardware backends are written against the CardputerZero pinout but have
 only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
 
-- NFC: card reading and emulation of protocols the ST25R3916 frames itself
-  (ISO14443-3A/4A, FeliCa) work; emulation that needs transparent mode
-  (MIFARE Classic, ISO15693) is not available.
+- NFC: card reading works for every supported protocol. Emulation works where
+  the ST25R3916 frames the response and the reader's timing is relaxed
+  (ISO14443-4, FeliCa). MIFARE Classic emulation is sent through the chip's own
+  framing, but a reader expects each answer within ~90 us of its command, and a
+  Linux userspace poller cannot meet that, so a reader's crypto authentication
+  never completes; only the card's UID is emulated (by the chip's hardware
+  anticollision). The ISO15693 listener needs transparent mode and is stubbed.
 - Sub-GHz: TX timing comes from a realtime thread on Linux, so jitter is in
   the tens of microseconds. Fine for common OOK/2-FSK remotes.
 - iButton: Dallas key emulation answers resets from a 1 ms poll and may be
