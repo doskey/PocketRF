@@ -185,11 +185,18 @@ FuriHalNfcEvent furi_hal_nfc_poller_recover_events(void) {
     st25r3916_read_reg(handle, ST25R3916_REG_OP_CONTROL, &op_control);
     uint8_t aux_display = 0;
     st25r3916_read_reg(handle, ST25R3916_REG_AUX_DISPLAY, &aux_display);
+    uint8_t chip_id = 0, io_conf2 = 0, mode = 0, regulator = 0, ant_tune_a = 0;
+    st25r3916_read_reg(handle, ST25R3916_REG_IC_IDENTITY, &chip_id);
+    st25r3916_read_reg(handle, ST25R3916_REG_IO_CONF2, &io_conf2);
+    st25r3916_read_reg(handle, ST25R3916_REG_MODE, &mode);
+    st25r3916_read_reg(handle, ST25R3916_REG_REGULATOR_CONTROL, &regulator);
+    st25r3916_read_reg(handle, ST25R3916_REG_ANT_TUNE_A, &ant_tune_a);
     const uint32_t irq = st25r3916_get_irq(handle);
 
     FURI_LOG_W(
         TAG,
-        "No chip event: IRQ pin %u, irq %08X, mask %02X%02X%02X%02X, op %02X, aux %02X, missed edges %u",
+        "No chip event: IRQ pin %u, irq %08X, mask %02X%02X%02X%02X, op %02X, aux %02X, "
+        "id %02X, io2 %02X, mode %02X, reg %02X, ant %02X, missed edges %u",
         (unsigned)pin,
         (unsigned)irq,
         mask[3],
@@ -198,7 +205,21 @@ FuriHalNfcEvent furi_hal_nfc_poller_recover_events(void) {
         mask[0],
         op_control,
         aux_display,
+        chip_id,
+        io_conf2,
+        mode,
+        regulator,
+        ant_tune_a,
         (unsigned)furi_hal_nfc_event_missed_edges);
+
+    /* With the oscillator off nothing is sent, so every later transfer would
+     * stall the same way. Seen after a protocol switch: the chip had lost the
+     * settings made at init and by set_mode. */
+    if(!(op_control & ST25R3916_REG_OP_CONTROL_en) ||
+       !(aux_display & ST25R3916_REG_AUX_DISPLAY_osc_ok)) {
+        furi_hal_nfc_poller_restore();
+        return 0;
+    }
 
     return furi_hal_nfc_event_from_irq(irq);
 }

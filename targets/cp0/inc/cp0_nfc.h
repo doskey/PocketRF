@@ -18,6 +18,13 @@ extern "C" {
  */
 FuriHalNfcEvent furi_hal_nfc_poller_recover_events(void);
 
+/** Restore the chip after it lost its settings in a poller session.
+ *
+ * Redoes the register setup of furi_hal_nfc_init(), the current poller mode
+ * and the field. Called from the NFC worker thread only.
+ */
+FuriHalNfcError furi_hal_nfc_poller_restore(void);
+
 /** Fire the FWT and block-TX timers whose deadline has passed.
  *
  * The Cp0Irq hook normally does this. A thread waiting for NFC events calls it
