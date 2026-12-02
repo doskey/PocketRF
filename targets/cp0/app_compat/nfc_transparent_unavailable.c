@@ -1,9 +1,10 @@
 /* digital_sequence and signal_reader drive the ST25R3916 "transparent mode"
- * pins with STM32 timers and DMA at 1/13.56 MHz resolution. That is only used
- * for NFC emulation with custom framing (MIFARE Classic custom parity and
- * ISO15693/SLIX listeners). Linux userspace cannot do it, so these stand-ins
- * do nothing and those emulation modes stay silent. Reading every card type
- * and emulating NTAG/Ultralight/ISO14443-4 (hardware framing) still work. */
+ * pins with STM32 timers and DMA at 1/13.56 MHz resolution. Upstream uses
+ * them for NFC emulation with custom framing: MIFARE Classic custom parity
+ * and the ISO15693/SLIX listeners. Linux userspace cannot time that. MIFARE
+ * Classic frames are sent with the chip's own framing instead (see
+ * furi_hal_nfc_iso14443a_listener_tx_custom_parity), so these stand-ins are
+ * left to the ISO15693 listener, which stays silent. */
 #include <digital_signal/digital_sequence.h>
 #include <signal_reader/signal_reader.h>
 #include <furi.h>
