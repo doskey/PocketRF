@@ -62,7 +62,9 @@ void furi_hal_nfc_event_set_listener(bool listener) {
 /* Called with the status of each chip interrupt. */
 static void furi_hal_nfc_event_fast_update(uint32_t irq) {
     if(!furi_hal_nfc_event_fast.listener || irq == 0) return;
-    if(irq & ST25R3916_IRQ_MASK_EOF) {
+    /* A reader that resets its field quickly can latch field-off and
+     * field-on together: the field is back then. */
+    if((irq & ST25R3916_IRQ_MASK_EOF) && !(irq & ST25R3916_IRQ_MASK_EON)) {
         furi_hal_nfc_event_fast.active_until_us = 0;
     } else {
         furi_hal_nfc_event_fast.active_until_us = cp0_time_us() + FURI_HAL_NFC_EVENT_ACTIVE_US;
