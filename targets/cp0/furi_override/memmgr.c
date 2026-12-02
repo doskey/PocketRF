@@ -1,10 +1,16 @@
 /* CardputerZero replacement for upstream furi/core/memmgr.c and memmgr_heap.c.
- * The process heap is the libc heap; the FreeRTOS heap API maps onto it. */
+ * The process heap is the libc heap; the FreeRTOS heap API maps onto it.
+ *
+ * Free heap is configTOTAL_HEAP_SIZE minus what the process has allocated
+ * since start, as glibc counts it (all arenas, mmapped blocks included).
+ * Counting our own allocations does not work: upstream code frees and
+ * reallocates through libc, so such a count only ever grows. */
 #include <core/memmgr.h>
 #include <core/memmgr_heap.h>
 #include <core/check.h>
 #include <FreeRTOS.h>
 #include <malloc.h>
+#include <stdint.h>
 #include <string.h>
 #include <stdatomic.h>
 
@@ -12,12 +18,21 @@
 #undef calloc
 void* calloc(size_t nmemb, size_t size);
 
-static atomic_size_t cp0_heap_in_use = 0;
+static size_t cp0_heap_base = 0; /* in use before furi started */
+static atomic_size_t cp0_heap_min_free = SIZE_MAX;
+
+static size_t cp0_heap_in_use_now(void) {
+    struct mallinfo2 mi = mallinfo2();
+    return mi.uordblks + mi.hblkhd;
+}
+
+__attribute__((constructor)) static void cp0_heap_base_init(void) {
+    cp0_heap_base = cp0_heap_in_use_now();
+}
 
 static void* cp0_alloc_checked(size_t size) {
     void* p = calloc(1, size ? size : 1);
     furi_check(p, size ? "out of memory" : "malloc(0)");
-    atomic_fetch_add(&cp0_heap_in_use, malloc_usable_size(p));
     return p;
 }
 
@@ -38,10 +53,7 @@ void* pvPortCalloc(size_t count, size_t size) {
 }
 
 void vPortFree(void* pv) {
-    if(pv) {
-        atomic_fetch_sub(&cp0_heap_in_use, malloc_usable_size(pv));
-        free(pv);
-    }
+    free(pv);
 }
 
 size_t xPortGetTotalHeapSize(void) {
@@ -49,12 +61,19 @@ size_t xPortGetTotalHeapSize(void) {
 }
 
 size_t xPortGetFreeHeapSize(void) {
-    size_t used = atomic_load(&cp0_heap_in_use);
-    return used < configTOTAL_HEAP_SIZE ? configTOTAL_HEAP_SIZE - used : 0;
+    size_t now = cp0_heap_in_use_now();
+    size_t used = now > cp0_heap_base ? now - cp0_heap_base : 0;
+    size_t free_size = used < configTOTAL_HEAP_SIZE ? configTOTAL_HEAP_SIZE - used : 0;
+    size_t min = atomic_load(&cp0_heap_min_free);
+    while(free_size < min && !atomic_compare_exchange_weak(&cp0_heap_min_free, &min, free_size)) {
+    }
+    return free_size;
 }
 
 size_t xPortGetMinimumEverFreeHeapSize(void) {
-    return xPortGetFreeHeapSize();
+    size_t free_size = xPortGetFreeHeapSize();
+    size_t min = atomic_load(&cp0_heap_min_free);
+    return min < free_size ? min : free_size;
 }
 
 void vPortInitialiseBlocks(void) {
