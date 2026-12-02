@@ -376,6 +376,7 @@ FuriHalNfcError furi_hal_nfc_set_mode(FuriHalNfcMode mode, FuriHalNfcTech tech) 
             error = furi_hal_nfc_tech[tech]->listener.init(handle);
         } while(false);
     }
+    furi_hal_nfc_event_set_listener(mode == FuriHalNfcModeListener);
 
     furi_hal_nfc.mode = mode;
     furi_hal_nfc.tech = tech;
@@ -395,6 +396,7 @@ FuriHalNfcError furi_hal_nfc_reset_mode(void) {
     } else if(mode == FuriHalNfcModeListener) {
         error = furi_hal_nfc_tech[tech]->listener.deinit(handle);
     }
+    furi_hal_nfc_event_set_listener(false);
     // Set default value in mode register
     st25r3916_write_reg(handle, ST25R3916_REG_MODE, ST25R3916_REG_MODE_om0);
     st25r3916_write_reg(handle, ST25R3916_REG_STREAM_MODE, 0);

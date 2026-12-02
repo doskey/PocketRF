@@ -224,6 +224,17 @@ void cp0_display_quiet_end(void) {
     if(hook) hook();
 }
 
+static void (*volatile cp0_hold_hook)(bool hold);
+
+void cp0_display_set_hold_hook(void (*hook)(bool hold)) {
+    cp0_hold_hook = hook;
+}
+
+void cp0_display_hold(bool hold) {
+    void (*hook)(bool) = cp0_hold_hook;
+    if(hook) hook(hold);
+}
+
 static void (*volatile cp0_bus_begin_hook)(void);
 static void (*volatile cp0_bus_end_hook)(void);
 

@@ -32,6 +32,14 @@ FuriHalNfcError furi_hal_nfc_poller_restore(void);
  */
 void furi_hal_nfc_timers_poll(void);
 
+/** Enter or leave listener mode for the event waits.
+ *
+ * In listener mode, while a reader is around, event waits watch the IRQ pin
+ * directly instead of waiting for the 1 ms IRQ poll, and display flushes are
+ * deferred, so that answers reach the reader within its frame wait time.
+ */
+void furi_hal_nfc_event_set_listener(bool listener);
+
 #ifdef __cplusplus
 }
 #endif

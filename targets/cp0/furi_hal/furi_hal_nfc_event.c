@@ -6,18 +6,68 @@
  * requested while the IRQ output is already high has no rising edge, and a
  * timer deadline is only fired by the Cp0Irq hook. At the end of each slice
  * the waiting thread checks the IRQ pin and the protocol timers itself, so a
- * pending interrupt or an expired timer is never left waiting forever. */
+ * pending interrupt or an expired timer is never left waiting forever.
+ *
+ * In listener mode that 1 ms poll is too slow: a reader waits only a few
+ * milliseconds for each answer (the Flipper reading a MIFARE Classic card:
+ * 60000/fc, about 4.4 ms), and the answer needs several SPI transfers on top.
+ * So while a reader is around (any chip event in the last second, until its
+ * field goes away) the waiting thread watches the IRQ pin itself, at the
+ * lowest task priority so that every other task still runs first, and the
+ * display defers its flushes, which would hold SPI0 for milliseconds. */
 #include <furi_hal_nfc_i.h>
 #include <furi_hal_resources.h>
 #include <cp0_nfc.h>
+#include <cp0_platform.h>
 
 #define TAG "FuriHalNfcEvent"
 
 #define FURI_HAL_NFC_EVENT_SLICE_MS (10U)
 
+/* Watch the IRQ pin this long after the last chip event in listener mode. */
+#define FURI_HAL_NFC_EVENT_ACTIVE_US (1000000U)
+/* Above the FreeRTOS idle task (whose hook sleeps 1 ms in the kernel), below
+ * every furi thread. */
+#define FURI_HAL_NFC_EVENT_SPIN_PRIORITY ((FuriThreadPriority)1)
+
 FuriHalNfcEventInternal* furi_hal_nfc_event = NULL;
 
 static uint32_t furi_hal_nfc_event_missed_edges = 0;
+
+static struct {
+    bool listener; /* listener mode: watch the pin while a reader is around */
+    bool held; /* display flushes deferred */
+    uint64_t active_until_us;
+} furi_hal_nfc_event_fast;
+
+static void furi_hal_nfc_event_hold_display(bool hold) {
+    if(furi_hal_nfc_event_fast.held == hold) return;
+    furi_hal_nfc_event_fast.held = hold;
+    cp0_display_hold(hold);
+}
+
+static bool furi_hal_nfc_event_fast_active(void) {
+    const bool active = furi_hal_nfc_event_fast.listener &&
+                        cp0_time_us() < furi_hal_nfc_event_fast.active_until_us;
+    furi_hal_nfc_event_hold_display(active);
+    return active;
+}
+
+void furi_hal_nfc_event_set_listener(bool listener) {
+    furi_hal_nfc_event_fast.listener = listener;
+    furi_hal_nfc_event_fast.active_until_us = 0;
+    furi_hal_nfc_event_fast_active();
+}
+
+/* Called with the status of each chip interrupt. */
+static void furi_hal_nfc_event_fast_update(uint32_t irq) {
+    if(!furi_hal_nfc_event_fast.listener || irq == 0) return;
+    if(irq & ST25R3916_IRQ_MASK_EOF) {
+        furi_hal_nfc_event_fast.active_until_us = 0;
+    } else {
+        furi_hal_nfc_event_fast.active_until_us = cp0_time_us() + FURI_HAL_NFC_EVENT_ACTIVE_US;
+    }
+}
 
 void furi_hal_nfc_event_init(void) {
     furi_hal_nfc_event = malloc(sizeof(FuriHalNfcEventInternal));
@@ -36,6 +86,7 @@ FuriHalNfcError furi_hal_nfc_event_stop(void) {
     furi_check(furi_hal_nfc_event);
 
     furi_hal_nfc_event->thread = NULL;
+    furi_hal_nfc_event_set_listener(false);
 
     return FuriHalNfcErrorNone;
 }
@@ -57,13 +108,59 @@ static bool furi_hal_nfc_event_irq_pin_high(void) {
     return furi_hal_gpio_read(&gpio_nfc_irq_rfid_pull);
 }
 
+/* Take any of `flags` that are set, without waiting; an IRQ pending on the
+ * pin counts as FuriHalNfcEventInternalTypeIrq. Expired timers are fired
+ * first, so their flags are seen. */
+static uint32_t furi_hal_nfc_event_take_flags(uint32_t flags, bool count_missed) {
+    furi_hal_nfc_timers_poll();
+    uint32_t got = furi_thread_flags_wait(flags, FuriFlagWaitAny, 0);
+    if(got & FuriFlagError) got = 0;
+    if((flags & FuriHalNfcEventInternalTypeIrq) && !(got & FuriHalNfcEventInternalTypeIrq) &&
+       furi_hal_nfc_event_irq_pin_high()) {
+        if(count_missed) {
+            furi_hal_nfc_event_missed_edges++;
+            FURI_LOG_D(
+                TAG, "IRQ pending without an edge (%u)", (unsigned)furi_hal_nfc_event_missed_edges);
+        }
+        got |= FuriHalNfcEventInternalTypeIrq;
+    }
+    return got;
+}
+
+/* Listener with a reader around: watch the pin until something is pending,
+ * the time is up or the reader has gone. Returns the flags taken, or 0. */
+static uint32_t furi_hal_nfc_event_spin_flags(uint32_t flags, bool forever, uint64_t deadline_us) {
+    uint32_t got = furi_hal_nfc_event_take_flags(flags, false);
+    if(got) return got;
+
+    const FuriThreadPriority priority = furi_thread_get_current_priority();
+    furi_thread_set_current_priority(FURI_HAL_NFC_EVENT_SPIN_PRIORITY);
+    for(;;) {
+        got = furi_hal_nfc_event_take_flags(flags, false);
+        if(got) break;
+        const uint64_t now = cp0_time_us();
+        if(!forever && now >= deadline_us) break;
+        if(now >= furi_hal_nfc_event_fast.active_until_us) break;
+    }
+    furi_thread_set_current_priority(priority);
+    return got;
+}
+
 /* Wait for any of `flags`. Returns the flags taken, or 0 on timeout.
  * An IRQ found by looking at the pin is returned as FuriHalNfcEventInternalTypeIrq. */
 static uint32_t furi_hal_nfc_event_wait_flags(uint32_t flags, uint32_t timeout_ms) {
     const bool forever = timeout_ms == FURI_HAL_NFC_EVENT_WAIT_FOREVER;
     const uint32_t start = furi_get_tick();
+    const uint64_t deadline_us = cp0_time_us() + (uint64_t)timeout_ms * 1000U;
 
     for(;;) {
+        if(furi_hal_nfc_event_fast_active()) {
+            uint32_t got = furi_hal_nfc_event_spin_flags(flags, forever, deadline_us);
+            if(got) return got;
+            if(!forever && cp0_time_us() >= deadline_us) return 0;
+            continue; /* the reader went away: back to sliced waits */
+        }
+
         uint32_t slice = FURI_HAL_NFC_EVENT_SLICE_MS;
         if(!forever) {
             const uint32_t elapsed = furi_get_tick() - start;
@@ -75,15 +172,7 @@ static uint32_t furi_hal_nfc_event_wait_flags(uint32_t flags, uint32_t timeout_m
 
         /* Nothing was signalled in this slice. Fire timers whose deadline has
          * passed (they set our own flags), then look at the IRQ pin. */
-        furi_hal_nfc_timers_poll();
-        got = furi_thread_flags_wait(flags, FuriFlagWaitAny, 0);
-        if(got & FuriFlagError) got = 0;
-        if((flags & FuriHalNfcEventInternalTypeIrq) && furi_hal_nfc_event_irq_pin_high() &&
-           !(got & FuriHalNfcEventInternalTypeIrq)) {
-            furi_hal_nfc_event_missed_edges++;
-            FURI_LOG_D(TAG, "IRQ pending without an edge (%u)", (unsigned)furi_hal_nfc_event_missed_edges);
-            got |= FuriHalNfcEventInternalTypeIrq;
-        }
+        got = furi_hal_nfc_event_take_flags(flags, true);
         if(got) return got;
         if(slice == 0) return 0;
     }
@@ -136,6 +225,7 @@ FuriHalNfcEvent furi_hal_nfc_wait_event_common(uint32_t timeout_ms) {
             const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
             uint32_t irq = furi_hal_nfc_get_irq(handle);
             event |= furi_hal_nfc_event_from_irq(irq);
+            furi_hal_nfc_event_fast_update(irq);
         }
         if(event_flag & FuriHalNfcEventInternalTypeTimerFwtExpired) {
             event |= FuriHalNfcEventTimerFwtExpired;

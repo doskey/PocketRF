@@ -46,6 +46,7 @@
 #define CP0_DRM_MIN_FRAME_US 33000u /* at most ~30 flushes per second */
 #define CP0_DRM_QUIET_US     2000u /* RSSI settles this long after a flush */
 #define CP0_DRM_BUS_WAIT_US  1000000u /* give up waiting for the other side after this */
+#define CP0_DRM_HOLD_MAX_US  3000000u /* a held display still flushes this often */
 
 static struct {
     int fd;
@@ -75,6 +76,7 @@ static struct {
     int bus_users; /* radio chips selected right now */
     bool flush_waiting; /* a flush waits for bus_users to reach 0 */
     bool flushing;
+    bool hold; /* card emulation in progress: defer flushes */
 } drm = {.fd = -1};
 
 static uint64_t now_us(void) {
@@ -338,6 +340,24 @@ static void* drm_thread(void* arg) {
             }
             pthread_mutex_unlock(&drm.frame_lock);
         }
+        /* Card emulation answers a reader within milliseconds: while it runs,
+         * let a frame wait (bounded), then take the newest one. */
+        bool held = false;
+        while(__atomic_load_n(&drm.hold, __ATOMIC_ACQUIRE) &&
+              !__atomic_load_n(&drm.stop, __ATOMIC_ACQUIRE)) {
+            uint64_t since = now_us() - __atomic_load_n(&drm.last_flush_end_us, __ATOMIC_ACQUIRE);
+            if(since >= CP0_DRM_HOLD_MAX_US) break;
+            held = true;
+            cp0_sleep_us((uint32_t)MIN(CP0_DRM_HOLD_MAX_US - since, 20000u));
+        }
+        if(held) {
+            pthread_mutex_lock(&drm.frame_lock);
+            if(drm.frame_pending) {
+                memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
+                drm.frame_pending = false;
+            }
+            pthread_mutex_unlock(&drm.frame_lock);
+        }
         last_start = now_us();
         drm_flush(frame);
         pthread_mutex_lock(&drm.frame_lock);
@@ -345,6 +365,10 @@ static void* drm_thread(void* arg) {
     pthread_mutex_unlock(&drm.frame_lock);
     free(frame);
     return NULL;
+}
+
+static void drm_hold(bool hold) {
+    __atomic_store_n(&drm.hold, hold, __ATOMIC_RELEASE);
 }
 
 static __thread bool drm_quiet_held;
@@ -489,6 +513,7 @@ bool cp0_drm_open(const char* fb_path) {
     }
     cp0_display_set_quiet_hooks(drm_quiet_begin, drm_quiet_end);
     cp0_display_set_bus_hooks(drm_bus_begin, drm_bus_end);
+    cp0_display_set_hold_hook(drm_hold);
     FURI_LOG_I(
         TAG, "DRM output %s %ux%u, crtc %lu", path, drm.width, drm.height, (unsigned long)drm.crtc_id);
     return true;
@@ -507,6 +532,8 @@ void cp0_drm_present(const uint16_t* rgb565) {
 void cp0_drm_close(void) {
     if(drm.fd < 0) return;
     cp0_display_set_bus_hooks(NULL, NULL);
+    cp0_display_set_hold_hook(NULL);
+    __atomic_store_n(&drm.hold, false, __ATOMIC_RELEASE);
     bool joined = true;
     if(drm.thread_started) {
         /* Bounded throughout: this also runs from a fatal signal, maybe in a

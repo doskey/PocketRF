@@ -100,6 +100,13 @@ void cp0_display_bus_begin(void);
 void cp0_display_bus_end(void);
 void cp0_display_set_bus_hooks(void (*begin)(void), void (*end)(void));
 
+/** Card emulation must answer a reader within a few milliseconds, and a panel
+ *  flush keeps SPI0 busy about that long. While held, the display backend may
+ *  defer flushes, for a bounded time so the screen never freezes for long.
+ *  No-op without a hook. */
+void cp0_display_hold(bool hold);
+void cp0_display_set_hold_hook(void (*hook)(bool hold));
+
 /** True on threads created by the FreeRTOS port (set in port.c). */
 extern __thread int cp0_port_is_task;
 /** Start the IRQ thread. */
