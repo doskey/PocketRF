@@ -1,0 +1,252 @@
+Keep pointers whole on 64-bit targets.
+
+Upstream stores pointers in 32-bit integers in a few places, which is fine on
+the Flipper (ILP32) and truncates them on aarch64:
+- scene_manager scene state: Sub-GHz receiver config keeps its frequency
+  VariableItem there (crash on selecting Hopping), the desktop keeps the PIN
+  input state and the hardware mismatch text there. The state is now
+  uintptr_t.
+- The RPC context handed to apps as "RPC %08lX": printed and parsed with %p,
+  with room for 16 hex digits.
+- sscanf "%lX" into uint32_t writes 8 bytes with glibc: SCNx32 instead
+  (BadUSB ID, infrared CLI).
+
+diff --git a/applications/debug/rpc_debug_app/rpc_debug_app.c b/applications/debug/rpc_debug_app/rpc_debug_app.c
+index 1affeae2..4e3e4cf1 100644
+--- a/applications/debug/rpc_debug_app/rpc_debug_app.c
++++ b/applications/debug/rpc_debug_app/rpc_debug_app.c
+@@ -72,8 +72,8 @@ static void rpc_debug_app_rpc_command_callback(const RpcAppSystemEvent* event, v
+ static bool rpc_debug_app_rpc_init_rpc(RpcDebugApp* app, const char* args) {
+     bool ret = false;
+     if(args && strlen(args)) {
+-        uint32_t rpc = 0;
+-        if(sscanf(args, "RPC %lX", &rpc) == 1) {
++        void* rpc = NULL;
++        if(sscanf(args, "RPC %p", &rpc) == 1) {
+             app->rpc = (RpcAppSystem*)rpc;
+             rpc_system_app_set_callback(app->rpc, rpc_debug_app_rpc_command_callback, app);
+             rpc_system_app_send_started(app->rpc);
+diff --git a/applications/main/bad_usb/helpers/ducky_script.c b/applications/main/bad_usb/helpers/ducky_script.c
+index 3ed38e80..bdf973a5 100644
+--- a/applications/main/bad_usb/helpers/ducky_script.c
++++ b/applications/main/bad_usb/helpers/ducky_script.c
+@@ -1,4 +1,5 @@
+ #include <furi.h>
++#include <inttypes.h>
+ #include <furi_hal.h>
+ #include <gui/gui.h>
+ #include <input/input.h>
+@@ -228,7 +229,7 @@ static int32_t ducky_parse_line(BadUsbScript* bad_usb, FuriString* line) {
+ }
+ 
+ static bool ducky_set_usb_id(BadUsbScript* bad_usb, const char* line) {
+-    if(sscanf(line, "%lX:%lX", &bad_usb->hid_cfg.vid, &bad_usb->hid_cfg.pid) == 2) {
++    if(sscanf(line, "%" SCNx32 ":%" SCNx32, &bad_usb->hid_cfg.vid, &bad_usb->hid_cfg.pid) == 2) {
+         bad_usb->hid_cfg.manuf[0] = '\0';
+         bad_usb->hid_cfg.product[0] = '\0';
+ 
+diff --git a/applications/main/ibutton/ibutton.c b/applications/main/ibutton/ibutton.c
+index eff44c6d..e3f55b6b 100644
+--- a/applications/main/ibutton/ibutton.c
++++ b/applications/main/ibutton/ibutton.c
+@@ -273,7 +273,7 @@ int32_t ibutton_app(void* arg) {
+     bool key_loaded = false;
+ 
+     if((arg != NULL) && (strlen(arg) != 0)) {
+-        if(sscanf(arg, "RPC %lX", (uint32_t*)&ibutton->rpc) == 1) {
++        if(sscanf(arg, "RPC %p", (void**)&ibutton->rpc) == 1) {
+             FURI_LOG_D(TAG, "Running in RPC mode");
+ 
+             rpc_system_app_set_callback(ibutton->rpc, ibutton_rpc_command_callback, ibutton);
+diff --git a/applications/main/infrared/infrared_app.c b/applications/main/infrared/infrared_app.c
+index 4a03a822..ca989926 100644
+--- a/applications/main/infrared/infrared_app.c
++++ b/applications/main/infrared/infrared_app.c
+@@ -591,9 +591,9 @@ int32_t infrared_app(void* p) {
+     bool is_rpc_mode = false;
+ 
+     if(p && strlen(p)) {
+-        uint32_t rpc_ctx = 0;
+-        if(sscanf(p, "RPC %lX", &rpc_ctx) == 1) {
+-            infrared->rpc_ctx = (void*)rpc_ctx;
++        void* rpc_ctx = NULL;
++        if(sscanf(p, "RPC %p", &rpc_ctx) == 1) {
++            infrared->rpc_ctx = rpc_ctx;
+             rpc_system_app_set_callback(
+                 infrared->rpc_ctx, infrared_rpc_command_callback, infrared);
+             rpc_system_app_send_started(infrared->rpc_ctx);
+diff --git a/applications/main/infrared/infrared_cli.c b/applications/main/infrared/infrared_cli.c
+index b953daad..4b7d3b37 100644
+--- a/applications/main/infrared/infrared_cli.c
++++ b/applications/main/infrared/infrared_cli.c
+@@ -1,4 +1,5 @@
+ #include <cli/cli_main_commands.h>
++#include <inttypes.h>
+ #include <infrared.h>
+ #include <infrared_worker.h>
+ #include <furi_hal_infrared.h>
+@@ -154,7 +155,8 @@ static void infrared_cli_start_ir_rx(PipeSide* pipe, FuriString* args) {
+ static bool infrared_cli_parse_message(const char* str, InfraredSignal* signal) {
+     char protocol_name[32];
+     InfraredMessage message;
+-    int parsed = sscanf(str, "%31s %lX %lX", protocol_name, &message.address, &message.command);
++    int parsed = sscanf(
++        str, "%31s %" SCNx32 " %" SCNx32, protocol_name, &message.address, &message.command);
+ 
+     if(parsed != 3) {
+         return false;
+diff --git a/applications/main/lfrfid/lfrfid.c b/applications/main/lfrfid/lfrfid.c
+index 2da29e13..71812f50 100644
+--- a/applications/main/lfrfid/lfrfid.c
++++ b/applications/main/lfrfid/lfrfid.c
+@@ -176,8 +176,8 @@ int32_t lfrfid_app(void* p) {
+     lfrfid_make_app_folder(app);
+ 
+     if(args && strlen(args)) {
+-        uint32_t rpc_ctx_ptr = 0;
+-        if(sscanf(args, "RPC %lX", &rpc_ctx_ptr) == 1) {
++        void* rpc_ctx_ptr = NULL;
++        if(sscanf(args, "RPC %p", &rpc_ctx_ptr) == 1) {
+             app->rpc_ctx = (RpcAppSystem*)rpc_ctx_ptr;
+             rpc_system_app_set_callback(app->rpc_ctx, rpc_command_callback, app);
+             rpc_system_app_send_started(app->rpc_ctx);
+diff --git a/applications/main/subghz/scenes/subghz_scene_receiver_config.c b/applications/main/subghz/scenes/subghz_scene_receiver_config.c
+index 2e2344d5..7a311d49 100644
+--- a/applications/main/subghz/scenes/subghz_scene_receiver_config.c
++++ b/applications/main/subghz/scenes/subghz_scene_receiver_config.c
+@@ -255,7 +255,7 @@ void subghz_scene_receiver_config_on_enter(void* context) {
+         subghz);
+     value_index = subghz_scene_receiver_config_next_frequency(preset.frequency, subghz);
+     scene_manager_set_scene_state(
+-        subghz->scene_manager, SubGhzSceneReceiverConfig, (uint32_t)item);
++        subghz->scene_manager, SubGhzSceneReceiverConfig, (uintptr_t)item);
+     variable_item_set_current_value_index(item, value_index);
+     char text_buf[10] = {0};
+     uint32_t frequency = subghz_setting_get_frequency(setting, value_index);
+diff --git a/applications/main/subghz/subghz.c b/applications/main/subghz/subghz.c
+index b17a232a..d28a7d0b 100644
+--- a/applications/main/subghz/subghz.c
++++ b/applications/main/subghz/subghz.c
+@@ -250,9 +250,9 @@ int32_t subghz_app(void* p) {
+ 
+     // Check argument and run corresponding scene
+     if(p && strlen(p)) {
+-        uint32_t rpc_ctx = 0;
+-        if(sscanf(p, "RPC %lX", &rpc_ctx) == 1) {
+-            subghz->rpc_ctx = (void*)rpc_ctx;
++        void* rpc_ctx = NULL;
++        if(sscanf(p, "RPC %p", &rpc_ctx) == 1) {
++            subghz->rpc_ctx = rpc_ctx;
+             rpc_system_app_set_callback(subghz->rpc_ctx, subghz_rpc_command_callback, subghz);
+             rpc_system_app_send_started(subghz->rpc_ctx);
+             view_dispatcher_attach_to_gui(
+diff --git a/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c b/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c
+index 4624b589..0490d0d5 100644
+--- a/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c
++++ b/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c
+@@ -16,7 +16,7 @@ void desktop_scene_hw_mismatch_on_enter(void* context) {
+ 
+     char* text_buffer = malloc(256);
+     scene_manager_set_scene_state(
+-        desktop->scene_manager, DesktopSceneHwMismatch, (uint32_t)text_buffer);
++        desktop->scene_manager, DesktopSceneHwMismatch, (uintptr_t)text_buffer);
+ 
+     snprintf(
+         text_buffer,
+diff --git a/applications/services/desktop/scenes/desktop_scene_pin_input.c b/applications/services/desktop/scenes/desktop_scene_pin_input.c
+index 449dd97f..436e9830 100644
+--- a/applications/services/desktop/scenes/desktop_scene_pin_input.c
++++ b/applications/services/desktop/scenes/desktop_scene_pin_input.c
+@@ -97,7 +97,7 @@ void desktop_scene_pin_input_on_enter(void* context) {
+     state->enter_pin_string = furi_string_alloc();
+     state->timer =
+         furi_timer_alloc(desktop_scene_pin_input_timer_callback, FuriTimerTypeOnce, desktop);
+-    scene_manager_set_scene_state(desktop->scene_manager, DesktopScenePinInput, (uint32_t)state);
++    scene_manager_set_scene_state(desktop->scene_manager, DesktopScenePinInput, (uintptr_t)state);
+ 
+     desktop_view_pin_input_hide_pin(desktop->pin_input_view, true);
+     desktop_view_pin_input_set_label_button(desktop->pin_input_view, "OK");
+diff --git a/applications/services/gui/scene_manager.c b/applications/services/gui/scene_manager.c
+index 485e31d1..e5a87e43 100644
+--- a/applications/services/gui/scene_manager.c
++++ b/applications/services/gui/scene_manager.c
+@@ -24,14 +24,14 @@ void scene_manager_free(SceneManager* scene_manager) {
+     free(scene_manager);
+ }
+ 
+-void scene_manager_set_scene_state(SceneManager* scene_manager, uint32_t scene_id, uint32_t state) {
++void scene_manager_set_scene_state(SceneManager* scene_manager, uint32_t scene_id, uintptr_t state) {
+     furi_check(scene_manager);
+     furi_check(scene_id < scene_manager->scene_handlers->scene_num);
+ 
+     scene_manager->scene[scene_id].state = state;
+ }
+ 
+-uint32_t scene_manager_get_scene_state(const SceneManager* scene_manager, uint32_t scene_id) {
++uintptr_t scene_manager_get_scene_state(const SceneManager* scene_manager, uint32_t scene_id) {
+     furi_check(scene_manager);
+     furi_check(scene_id < scene_manager->scene_handlers->scene_num);
+ 
+diff --git a/applications/services/gui/scene_manager.h b/applications/services/gui/scene_manager.h
+index 8dad92aa..2c266038 100644
+--- a/applications/services/gui/scene_manager.h
++++ b/applications/services/gui/scene_manager.h
+@@ -54,7 +54,7 @@ typedef struct SceneManager SceneManager;
+  * @param      scene_id       Scene ID
+  * @param      state          Scene new state
+  */
+-void scene_manager_set_scene_state(SceneManager* scene_manager, uint32_t scene_id, uint32_t state);
++void scene_manager_set_scene_state(SceneManager* scene_manager, uint32_t scene_id, uintptr_t state);
+ 
+ /** Get Scene state
+  *
+@@ -63,7 +63,7 @@ void scene_manager_set_scene_state(SceneManager* scene_manager, uint32_t scene_i
+  *
+  * @return     Scene state
+  */
+-uint32_t scene_manager_get_scene_state(const SceneManager* scene_manager, uint32_t scene_id);
++uintptr_t scene_manager_get_scene_state(const SceneManager* scene_manager, uint32_t scene_id);
+ 
+ /** Scene Manager allocation and configuration
+  *
+diff --git a/applications/services/gui/scene_manager_i.h b/applications/services/gui/scene_manager_i.h
+index 8bfe4699..af5549c3 100644
+--- a/applications/services/gui/scene_manager_i.h
++++ b/applications/services/gui/scene_manager_i.h
+@@ -11,7 +11,7 @@
+ ARRAY_DEF(SceneManagerIdStack, uint32_t, M_DEFAULT_OPLIST); //-V658
+ 
+ typedef struct {
+-    uint32_t state;
++    uintptr_t state; /* apps keep pointers here: must hold one */
+ } AppScene;
+ 
+ struct SceneManager {
+diff --git a/applications/services/rpc/rpc_app.c b/applications/services/rpc/rpc_app.c
+index 484cddfb..a8c1abdb 100644
+--- a/applications/services/rpc/rpc_app.c
++++ b/applications/services/rpc/rpc_app.c
+@@ -21,7 +21,7 @@ struct RpcAppSystem {
+     RpcAppSystemEventType last_event_type;
+ };
+ 
+-#define RPC_SYSTEM_APP_TEMP_ARGS_SIZE 16
++#define RPC_SYSTEM_APP_TEMP_ARGS_SIZE 32
+ 
+ LIST_DEF(RpcAppInstanceList, RpcAppSystem*, M_PTR_OPLIST)
+ 
+@@ -145,11 +145,11 @@ static void rpc_system_app_start_process(const PB_Main* request, void* context)
+ 
+         if(app_args && strcmp(app_args, "RPC") == 0) {
+             // If app is being started in RPC mode - pass RPC context via args string
+-            snprintf(app_args_temp, RPC_SYSTEM_APP_TEMP_ARGS_SIZE, "RPC %08lX", (uint32_t)rpc_app);
++            snprintf(app_args_temp, RPC_SYSTEM_APP_TEMP_ARGS_SIZE, "RPC %p", (void*)rpc_app);
+             app_args = app_args_temp;
+         } else if(app_args) {
+-            uint32_t forged_ctx;
+-            app_args_forged = (sscanf(app_args, "RPC %lX", &forged_ctx) == 1);
++            void* forged_ctx;
++            app_args_forged = (sscanf(app_args, "RPC %p", &forged_ctx) == 1);
+         }
+ 
+         if(app_args_forged) {
