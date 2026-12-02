@@ -93,7 +93,11 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
     if(index >= COUNT_OF(cp0_spi_devs)) return;
     SPI_TypeDef* dev = &cp0_spi_devs[index];
     if(!state) {
-        dev->cs_active = true;
+        if(!dev->cs_active) {
+            /* SPI0 also drives the LCD: keep panel flushes out until CS is released */
+            cp0_display_bus_begin();
+            dev->cs_active = true;
+        }
     } else if(dev->cs_active) {
         dev->cs_active = false;
         int fd = cp0_spi_fd(dev);
@@ -101,6 +105,7 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
             struct spi_ioc_transfer xfer = {.len = 0, .speed_hz = dev->speed_hz, .cs_change = 0};
             ioctl(fd, SPI_IOC_MESSAGE(1), &xfer);
         }
+        cp0_display_bus_end();
     }
 }
 
@@ -167,8 +172,16 @@ static void spi_handle_subghz_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusH
     spi_handle_event(h, e, &furi_hal_spi_preset_1edge_low_8m);
 }
 
+/* As on the Flipper, the ST25R3916 driver frames every access with CS itself:
+ * the NFC handle stays acquired for a whole session, so activating it must not
+ * select the chip. */
 static void spi_handle_nfc_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusHandleEvent e) {
-    spi_handle_event(h, e, &furi_hal_spi_preset_2edge_low_8m);
+    if(e == FuriHalSpiBusHandleEventActivate) {
+        SPI_TypeDef* dev = cp0_spi_dev_of(h);
+        if(dev) cp0_spi_apply_preset(dev, &furi_hal_spi_preset_2edge_low_8m);
+    } else {
+        spi_handle_event(h, e, &furi_hal_spi_preset_2edge_low_8m);
+    }
 }
 
 static void spi_handle_external_event(const FuriHalSpiBusHandle* h, FuriHalSpiBusHandleEvent e) {

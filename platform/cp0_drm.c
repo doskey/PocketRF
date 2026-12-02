@@ -10,6 +10,14 @@
  * reads with cp0_display_quiet_begin/end: no flush runs then, and the last one
  * ended at least CP0_DRM_QUIET_US earlier.
  *
+ * A radio chip's SPI transaction spans several spidev messages with its chip
+ * select held in between (cs_change). A flush sent in that gap clocks pixels
+ * into the selected chip: the ST25R3916 lost its oscillator setting and
+ * transmit commands that way. So flushes and radio transactions exclude each
+ * other (cp0_display_bus_begin/end): a transaction counts itself in bus_users
+ * while its chip is selected, a flush waits for none, and transactions that
+ * start while a flush is waiting let it go first.
+ *
  * On exit the saved CRTC (the fbdev console, i.e. the launcher's picture) is
  * put back. Any failure leaves the caller on plain fbdev. FILPPER_DRM=0
  * disables this path.
@@ -37,6 +45,7 @@
 
 #define CP0_DRM_MIN_FRAME_US 33000u /* at most ~30 flushes per second */
 #define CP0_DRM_QUIET_US     2000u /* RSSI settles this long after a flush */
+#define CP0_DRM_BUS_WAIT_US  1000000u /* give up waiting for the other side after this */
 
 static struct {
     int fd;
@@ -63,6 +72,9 @@ static struct {
 
     pthread_mutex_t rf_lock; /* held during a flush, or by the radio */
     uint64_t last_flush_end_us;
+    int bus_users; /* radio chips selected right now */
+    bool flush_waiting; /* a flush waits for bus_users to reach 0 */
+    bool flushing;
 } drm = {.fd = -1};
 
 static uint64_t now_us(void) {
@@ -195,6 +207,69 @@ static void drm_release_buffer(void) {
     }
 }
 
+/* Flush side of the bus gate (see the top of the file). Sequentially
+ * consistent: a radio user increments bus_users before it checks flushing,
+ * and a flush sets flushing before it checks bus_users, so one of the two
+ * always sees the other. */
+static void drm_bus_gate_close(void) {
+    const uint64_t start = now_us();
+    __atomic_store_n(&drm.flush_waiting, true, __ATOMIC_SEQ_CST);
+    for(;;) {
+        while(__atomic_load_n(&drm.bus_users, __ATOMIC_SEQ_CST) > 0 &&
+              now_us() - start < CP0_DRM_BUS_WAIT_US) {
+            cp0_sleep_us(100);
+        }
+        __atomic_store_n(&drm.flushing, true, __ATOMIC_SEQ_CST);
+        if(__atomic_load_n(&drm.bus_users, __ATOMIC_SEQ_CST) == 0) break;
+        if(now_us() - start >= CP0_DRM_BUS_WAIT_US) {
+            static bool reported;
+            if(!reported) FURI_LOG_W(TAG, "SPI chip select held over 1 s, flushing anyway");
+            reported = true;
+            break;
+        }
+        __atomic_store_n(&drm.flushing, false, __ATOMIC_SEQ_CST);
+    }
+}
+
+static void drm_bus_gate_open(void) {
+    __atomic_store_n(&drm.flushing, false, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&drm.flush_waiting, false, __ATOMIC_SEQ_CST);
+}
+
+static void drm_bus_wait(void) {
+    /* a task must not sleep in the kernel: the scheduler would stall */
+    if(cp0_port_is_task) {
+        furi_delay_tick(1);
+    } else {
+        cp0_sleep_us(200);
+    }
+}
+
+/* Radio side: called when a chip's CS goes low, before the first message. */
+static void drm_bus_begin(void) {
+    const uint64_t start = now_us();
+    for(;;) {
+        while((__atomic_load_n(&drm.flushing, __ATOMIC_SEQ_CST) ||
+               __atomic_load_n(&drm.flush_waiting, __ATOMIC_SEQ_CST)) &&
+              now_us() - start < CP0_DRM_BUS_WAIT_US) {
+            drm_bus_wait();
+        }
+        __atomic_add_fetch(&drm.bus_users, 1, __ATOMIC_SEQ_CST);
+        if(!__atomic_load_n(&drm.flushing, __ATOMIC_SEQ_CST)) break;
+        if(now_us() - start >= CP0_DRM_BUS_WAIT_US) break;
+        __atomic_sub_fetch(&drm.bus_users, 1, __ATOMIC_SEQ_CST);
+    }
+}
+
+/* Radio side: called after the message that releases CS. */
+static void drm_bus_end(void) {
+    int users = __atomic_load_n(&drm.bus_users, __ATOMIC_SEQ_CST);
+    while(users > 0 && !__atomic_compare_exchange_n(
+                           &drm.bus_users, &users, users - 1, false, __ATOMIC_SEQ_CST,
+                           __ATOMIC_SEQ_CST)) {
+    }
+}
+
 /* Copy damaged rows into the scanout buffer and send them to the panel. */
 static void drm_flush(const uint16_t* frame) {
     unsigned w = drm.width < CP0_LCD_WIDTH ? drm.width : CP0_LCD_WIDTH;
@@ -231,8 +306,10 @@ static void drm_flush(const uint16_t* frame) {
         until.tv_nsec -= 1000000000L;
     }
     bool locked = pthread_mutex_timedlock(&drm.rf_lock, &until) == 0;
+    drm_bus_gate_close();
     drm_ioctl(DRM_IOCTL_MODE_DIRTYFB, &dirty);
     __atomic_store_n(&drm.last_flush_end_us, now_us(), __ATOMIC_RELEASE);
+    drm_bus_gate_open();
     if(locked) pthread_mutex_unlock(&drm.rf_lock);
 }
 
@@ -411,6 +488,7 @@ bool cp0_drm_open(const char* fb_path) {
         return false;
     }
     cp0_display_set_quiet_hooks(drm_quiet_begin, drm_quiet_end);
+    cp0_display_set_bus_hooks(drm_bus_begin, drm_bus_end);
     FURI_LOG_I(
         TAG, "DRM output %s %ux%u, crtc %lu", path, drm.width, drm.height, (unsigned long)drm.crtc_id);
     return true;
@@ -428,6 +506,7 @@ void cp0_drm_present(const uint16_t* rgb565) {
 /* No furi calls: also used on the crash/exit path. */
 void cp0_drm_close(void) {
     if(drm.fd < 0) return;
+    cp0_display_set_bus_hooks(NULL, NULL);
     bool joined = true;
     if(drm.thread_started) {
         /* Bounded throughout: this also runs from a fatal signal, maybe in a

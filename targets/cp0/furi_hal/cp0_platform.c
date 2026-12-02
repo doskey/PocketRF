@@ -224,6 +224,24 @@ void cp0_display_quiet_end(void) {
     if(hook) hook();
 }
 
+static void (*volatile cp0_bus_begin_hook)(void);
+static void (*volatile cp0_bus_end_hook)(void);
+
+void cp0_display_set_bus_hooks(void (*begin)(void), void (*end)(void)) {
+    cp0_bus_begin_hook = begin;
+    cp0_bus_end_hook = end;
+}
+
+void cp0_display_bus_begin(void) {
+    void (*hook)(void) = cp0_bus_begin_hook;
+    if(hook) hook();
+}
+
+void cp0_display_bus_end(void) {
+    void (*hook)(void) = cp0_bus_end_hook;
+    if(hook) hook();
+}
+
 static volatile bool cp0_irq_busy;
 static __thread bool cp0_irq_in_dispatch;
 

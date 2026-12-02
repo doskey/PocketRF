@@ -91,6 +91,15 @@ void cp0_display_quiet_begin(void);
 void cp0_display_quiet_end(void);
 void cp0_display_set_quiet_hooks(void (*begin)(void), void (*end)(void));
 
+/** A radio chip's SPI transaction is several spidev messages with its chip
+ *  select held in between. A panel flush sent meanwhile would clock pixels
+ *  into the selected chip, so the SPI layer brackets every chip-select-low
+ *  span with these, and the display backend may register hooks that keep its
+ *  flushes out of those spans. No-ops without hooks. */
+void cp0_display_bus_begin(void);
+void cp0_display_bus_end(void);
+void cp0_display_set_bus_hooks(void (*begin)(void), void (*end)(void));
+
 /** True on threads created by the FreeRTOS port (set in port.c). */
 extern __thread int cp0_port_is_task;
 /** Start the IRQ thread. */
