@@ -265,6 +265,33 @@ bool furi_hal_nfc_event_wait_for_specific_irq(
     return irq_received;
 }
 
+bool furi_hal_nfc_event_wait_tx_end(
+    const FuriHalSpiBusHandle* handle,
+    uint32_t timeout_ms,
+    uint32_t* seen_out) {
+    furi_check(furi_hal_nfc_event);
+    furi_check(furi_hal_nfc_event->thread);
+
+    /* Accumulate every interrupt the chip raises while the frame goes out, so
+     * a TXE latched together with another interrupt is never lost by the
+     * read-and-clear of furi_hal_nfc_get_irq. */
+    uint32_t seen = 0;
+    const uint32_t start = furi_get_tick();
+    for(;;) {
+        const uint32_t elapsed = furi_get_tick() - start;
+        if(elapsed >= timeout_ms) break;
+        uint32_t flag =
+            furi_hal_nfc_event_wait_flags(FuriHalNfcEventInternalTypeIrq, timeout_ms - elapsed);
+        if(!(flag & FuriHalNfcEventInternalTypeIrq)) break; /* timeout */
+        furi_thread_flags_clear(FuriHalNfcEventInternalTypeIrq);
+        seen |= furi_hal_nfc_get_irq(handle);
+        if(seen & ST25R3916_IRQ_MASK_TXE) break;
+    }
+    if(!(seen & ST25R3916_IRQ_MASK_TXE)) seen |= furi_hal_nfc_get_irq(handle);
+    if(seen_out) *seen_out = seen;
+    return (seen & ST25R3916_IRQ_MASK_TXE) != 0;
+}
+
 FuriHalNfcEvent furi_hal_nfc_poller_recover_events(void) {
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 

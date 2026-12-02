@@ -256,6 +256,32 @@ FuriHalNfcError furi_hal_nfc_iso14443a_listener_set_col_res_data(
     return error;
 }
 
+/* A frame that never reports TX end: show what the chip did. */
+static void furi_hal_nfc_listener_tx_timeout_dump(
+    const FuriHalSpiBusHandle* handle,
+    size_t tx_bits,
+    uint32_t seen) {
+    uint8_t op = 0, aux = 0, fifo1 = 0, fifo2 = 0, pta = 0, iso = 0;
+    st25r3916_read_reg(handle, ST25R3916_REG_OP_CONTROL, &op);
+    st25r3916_read_reg(handle, ST25R3916_REG_AUX_DISPLAY, &aux);
+    st25r3916_read_reg(handle, ST25R3916_REG_FIFO_STATUS1, &fifo1);
+    st25r3916_read_reg(handle, ST25R3916_REG_FIFO_STATUS2, &fifo2);
+    st25r3916_read_reg(handle, ST25R3916_REG_PASSIVE_TARGET_STATUS, &pta);
+    st25r3916_read_reg(handle, ST25R3916_REG_ISO14443A_NFC, &iso);
+    FURI_LOG_W(
+        TAG,
+        "Listener TX end missing: %u bits, irq seen %08X, op %02X, aux %02X, fifo1 %02X, "
+        "fifo2 %02X, pta %02X, iso %02X",
+        (unsigned)tx_bits,
+        (unsigned)seen,
+        op,
+        aux,
+        fifo1,
+        fifo2,
+        pta,
+        iso);
+}
+
 FuriHalNfcError furi_hal_nfc_iso4443a_listener_tx(
     const FuriHalSpiBusHandle* handle,
     const uint8_t* tx_data,
@@ -266,18 +292,13 @@ FuriHalNfcError furi_hal_nfc_iso4443a_listener_tx(
         error = furi_hal_nfc_common_fifo_tx(handle, tx_data, tx_bits);
         if(error != FuriHalNfcErrorNone) break;
 
-        /* CardputerZero: the IRQ edge reaches us up to a tick late, so a
-         * flag left over from the frame just received can wake the first
-         * wait before TX ends. Keep waiting until the 10 ms are over. */
-        const uint32_t start = furi_get_tick();
-        bool tx_end = false;
-        do {
-            const uint32_t elapsed = furi_get_tick() - start;
-            if(elapsed >= 10) break;
-            tx_end = furi_hal_nfc_event_wait_for_specific_irq(
-                handle, ST25R3916_IRQ_MASK_TXE, 10 - elapsed);
-        } while(!tx_end);
-        if(!tx_end) {
+        /* Wait for the transmit to finish, accumulating every chip interrupt
+         * so a TXE latched with another one is not lost (the IRQ edge can also
+         * reach us a tick late, so a leftover flag from the frame just received
+         * must not end the wait early). */
+        uint32_t seen = 0;
+        if(!furi_hal_nfc_event_wait_tx_end(handle, 10, &seen)) {
+            furi_hal_nfc_listener_tx_timeout_dump(handle, tx_bits, seen);
             error = FuriHalNfcErrorCommunicationTimeout;
             break;
         }
