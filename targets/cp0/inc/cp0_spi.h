@@ -37,6 +37,14 @@ extern "C" {
  * mode command, and while its chip select stays high, the chip takes MOSI as
  * the modulator input; selecting it again ends the mode.
  *
+ * In that mode the chip also reads SCLK, and only modulates while it is
+ * high. The SPI controller would pull it low in the middle of every bit, so
+ * the pin is held high for the stream: it is switched to a GPIO output
+ * through /dev/gpiomem and given back to SPI0 right after. The controller
+ * still shifts MOSI out meanwhile. Without /dev/gpiomem SCLK toggles as
+ * usual, which halves every modulation pulse (about one frame in nine then
+ * fails at the reader); that is logged once.
+ *
  * The caller holds the handle (furi_hal_spi_acquire) and has no transaction
  * open on it. Make `stream` at least CP0_SPI_GAPLESS_MIN_SIZE bytes and a
  * multiple of CP0_SPI_GAPLESS_ALIGN when its timing matters.

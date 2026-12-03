@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #define TAG "FuriHalSpi"
@@ -110,6 +111,65 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
     }
 }
 
+/* BCM283x GPIO registers through /dev/gpiomem, for holding SCLK (GPIO11)
+ * high while cp0_spi_tx_unselected() streams. */
+#define CP0_GPIO_GPFSEL1         (0x04U / 4U)
+#define CP0_GPIO_GPSET0          (0x1CU / 4U)
+#define CP0_GPIO_MOSI_FSEL_SHIFT (0U) /* GPIO10 */
+#define CP0_GPIO_SCLK            (11U)
+#define CP0_GPIO_SCLK_FSEL_SHIFT (3U)
+#define CP0_GPIO_FSEL_MASK       (7U)
+#define CP0_GPIO_FSEL_OUT        (1U)
+#define CP0_GPIO_FSEL_ALT0       (4U) /* SPI0 */
+
+static volatile uint32_t* cp0_spi_gpio;
+static bool cp0_spi_gpio_tried;
+
+static uint32_t cp0_spi_gpio_fsel(uint32_t fsel, uint32_t shift) {
+    return (fsel >> shift) & CP0_GPIO_FSEL_MASK;
+}
+
+static void cp0_spi_sclk_set_function(volatile uint32_t* regs, uint32_t function) {
+    const uint32_t fsel = regs[CP0_GPIO_GPFSEL1];
+    regs[CP0_GPIO_GPFSEL1] = (fsel & ~(CP0_GPIO_FSEL_MASK << CP0_GPIO_SCLK_FSEL_SHIFT)) |
+                             (function << CP0_GPIO_SCLK_FSEL_SHIFT);
+}
+
+/* Map the registers once. MOSI and SCLK must both be SPI0 pins, else this is
+ * not the expected chip; SCLK left a GPIO output means an earlier run stopped
+ * while holding it, so it is given back to SPI0. */
+static volatile uint32_t* cp0_spi_gpio_regs(void) {
+    if(cp0_spi_gpio_tried) return cp0_spi_gpio;
+    cp0_spi_gpio_tried = true;
+    const int fd = open("/dev/gpiomem", O_RDWR | O_SYNC | O_CLOEXEC);
+    if(fd < 0) {
+        FURI_LOG_W(TAG, "SCLK cannot be held: /dev/gpiomem: %s", strerror(errno));
+        return NULL;
+    }
+    void* map = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if(map == MAP_FAILED) {
+        FURI_LOG_W(TAG, "SCLK cannot be held: mmap: %s", strerror(errno));
+        return NULL;
+    }
+    volatile uint32_t* regs = map;
+    uint32_t fsel = regs[CP0_GPIO_GPFSEL1];
+    if(cp0_spi_gpio_fsel(fsel, CP0_GPIO_MOSI_FSEL_SHIFT) == CP0_GPIO_FSEL_ALT0 &&
+       cp0_spi_gpio_fsel(fsel, CP0_GPIO_SCLK_FSEL_SHIFT) == CP0_GPIO_FSEL_OUT) {
+        FURI_LOG_W(TAG, "SCLK was left a GPIO output, giving it back to SPI0");
+        cp0_spi_sclk_set_function(regs, CP0_GPIO_FSEL_ALT0);
+        fsel = regs[CP0_GPIO_GPFSEL1];
+    }
+    if(cp0_spi_gpio_fsel(fsel, CP0_GPIO_MOSI_FSEL_SHIFT) != CP0_GPIO_FSEL_ALT0 ||
+       cp0_spi_gpio_fsel(fsel, CP0_GPIO_SCLK_FSEL_SHIFT) != CP0_GPIO_FSEL_ALT0) {
+        FURI_LOG_W(TAG, "SCLK cannot be held: GPFSEL1 0x%08lx", (unsigned long)fsel);
+        munmap(map, 4096);
+        return NULL;
+    }
+    cp0_spi_gpio = regs;
+    return cp0_spi_gpio;
+}
+
 /* The stream goes out with SPI_NO_CS set on the device for one message: the
  * kernel then leaves the CS GPIO alone, so it stays high. Changing the mode
  * runs spi_setup(), which only ever deasserts CS.
@@ -120,7 +180,10 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
  * stream returns, delaying the closing command by a few hundred microseconds.
  * For the ST25R3916 that keeps the chip in transparent mode, deaf, while the
  * reader already sends its next command. The bus gate is taken outside: it
- * may have to wait for a panel flush. */
+ * may have to wait for a panel flush.
+ *
+ * SCLK is held high only around the stream: the chip select of every device
+ * on SPI0 is high then, so no chip sees the pin change. */
 bool cp0_spi_tx_unselected(
     const FuriHalSpiBusHandle* handle,
     uint8_t before,
@@ -139,6 +202,7 @@ bool cp0_spi_tx_unselected(
     const char* failed = NULL;
     int failed_errno = 0;
     bool restore_failed = false;
+    volatile uint32_t* const gpio = cp0_spi_gpio_regs();
     cp0_display_bus_begin();
     FURI_CRITICAL_ENTER();
 
@@ -165,10 +229,15 @@ bool cp0_spi_tx_unselected(
                 .speed_hz = speed_hz,
                 .bits_per_word = 8,
             };
+            if(gpio) {
+                gpio[CP0_GPIO_GPSET0] = 1U << CP0_GPIO_SCLK;
+                cp0_spi_sclk_set_function(gpio, CP0_GPIO_FSEL_OUT);
+            }
             if(ioctl(fd, SPI_IOC_MESSAGE(1), &xfer) < 0) {
                 failed = "stream";
                 failed_errno = errno;
             }
+            if(gpio) cp0_spi_sclk_set_function(gpio, CP0_GPIO_FSEL_ALT0);
             mode = dev->mode;
             if(ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
                 restore_failed = true;
@@ -350,6 +419,8 @@ void furi_hal_spi_config_deinit_early(void) {
 }
 
 void furi_hal_spi_config_init(void) {
+    /* map the GPIO registers now: gives SCLK back to SPI0 if a run stopped holding it */
+    cp0_spi_gpio_regs();
     furi_hal_spi_bus_init(&furi_hal_spi_bus_r);
     furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_subghz);
     furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_nfc);
