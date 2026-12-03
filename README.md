@@ -100,13 +100,14 @@ only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
 
 - NFC: card reading works for every supported protocol. In emulation the chip
   answers anticollision itself, so the card's UID always emulates. MIFARE
-  Classic emulation does not pass a reader yet: each answer after selection
-  (authentication, block reads) must arrive within the reader's wait time (the
-  Flipper's reader allows 60000/fc, about 4.4 ms). The answer path here (a
-  1 ms IRQ poll inside the FreeRTOS layer, several SPI transfers on the bus the
-  LCD shares) is likely too slow for that; it is being measured, and a faster
-  path is being worked on. The ISO15693 listener needs transparent mode and is
-  stubbed.
+  Classic emulation passes a Flipper's read (16 of 16 sectors on a 1K card).
+  Its encrypted answers carry custom parity bits, which the chip cannot frame
+  in card mode, so they go out in the chip's transparent mode, as on the
+  Flipper: the ISO14443A waveform is clocked out of SPI0 at fc/8 with the chip
+  deselected. The chip only modulates while SCLK is high, so SCLK is held high
+  for the waveform through `/dev/gpiomem`; without access to it, about one
+  answer in nine fails at the reader. The ISO15693 listener needs transparent
+  mode and is stubbed.
 - Sub-GHz: TX timing comes from a realtime thread on Linux, so jitter is in
   the tens of microseconds. Fine for common OOK/2-FSK remotes.
 - iButton: Dallas key emulation answers resets from a 1 ms poll and may be
