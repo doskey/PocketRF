@@ -22,7 +22,18 @@
  * signals the edge (it polls the pin every 1 ms tick), so other tasks run in
  * the gaps and the flag wakes the worker ahead of them.
  * Readers switch their field off and on between attempts (the Flipper does
- * after every failed block read), so field-off only shortens the window. */
+ * after every failed block read), so field-off only shortens the window.
+ *
+ * In poller mode the same 1 ms poll would add up to a millisecond to every
+ * chip event of every frame: reads get slower, and the time between two
+ * frames varies by about that much. The MIFARE Classic nested attack relies
+ * on that time being steady (the card's nonce generator takes a step every
+ * 9.4 us, and the attack predicts the next nonce from the gap). So after each
+ * TX command the worker watches the IRQ pin until the frame is answered or
+ * FURI_HAL_NFC_EVENT_POLLER_SPIN_US has passed (enough for the usual frame
+ * wait times), then blocks as before. After FURI_HAL_NFC_EVENT_POLLER_FAIR_US
+ * of watching without blocking it blocks for a tick, so that the GUI and the
+ * other tasks still get to run during a long read. */
 #include <furi_hal_nfc_i.h>
 #include <furi_hal_resources.h>
 #include <cp0_nfc.h>
@@ -41,6 +52,10 @@
  * reader's next command being due (the Flipper sends it within about 1 ms of
  * our answer). */
 #define FURI_HAL_NFC_EVENT_SPIN_US (3000U)
+/* Poller mode: watch the IRQ pin this long after a TX command, and block for
+ * a tick after this much watching in a row. */
+#define FURI_HAL_NFC_EVENT_POLLER_SPIN_US (6000U)
+#define FURI_HAL_NFC_EVENT_POLLER_FAIR_US (20000U)
 
 FuriHalNfcEventInternal* furi_hal_nfc_event = NULL;
 
@@ -52,6 +67,12 @@ static struct {
     uint64_t active_until_us;
     uint64_t last_event_us; /* last chip interrupt */
 } furi_hal_nfc_event_fast;
+
+static struct {
+    bool active; /* poller mode */
+    uint64_t tx_us; /* last TX command */
+    uint64_t watched_us; /* pin watching since the worker last blocked */
+} furi_hal_nfc_event_poller;
 
 static void furi_hal_nfc_event_hold_display(bool hold) {
     if(furi_hal_nfc_event_fast.held == hold) return;
@@ -89,6 +110,16 @@ void furi_hal_nfc_event_init(void) {
     furi_hal_nfc_event = malloc(sizeof(FuriHalNfcEventInternal));
 }
 
+void furi_hal_nfc_event_set_poller(bool poller) {
+    furi_hal_nfc_event_poller.active = poller;
+    furi_hal_nfc_event_poller.tx_us = 0;
+    furi_hal_nfc_event_poller.watched_us = 0;
+}
+
+void furi_hal_nfc_event_poller_tx(void) {
+    if(furi_hal_nfc_event_poller.active) furi_hal_nfc_event_poller.tx_us = cp0_time_us();
+}
+
 FuriHalNfcError furi_hal_nfc_event_start(void) {
     furi_check(furi_hal_nfc_event);
 
@@ -103,6 +134,7 @@ FuriHalNfcError furi_hal_nfc_event_stop(void) {
 
     furi_hal_nfc_event->thread = NULL;
     furi_hal_nfc_event_set_listener(false);
+    furi_hal_nfc_event_set_poller(false);
 
     return FuriHalNfcErrorNone;
 }
@@ -165,6 +197,34 @@ static uint32_t furi_hal_nfc_event_spin_flags(
     }
 }
 
+static bool furi_hal_nfc_event_poller_watching(uint64_t now) {
+    return furi_hal_nfc_event_poller.active && furi_hal_nfc_event_poller.tx_us &&
+           now - furi_hal_nfc_event_poller.tx_us < FURI_HAL_NFC_EVENT_POLLER_SPIN_US;
+}
+
+/* Poller mode, a frame in flight: watch the pin and the timers until
+ * something is pending, the time is up or the frame's window has passed (see
+ * the top of the file). Returns the flags taken, or 0. */
+static uint32_t
+    furi_hal_nfc_event_poller_spin_flags(uint32_t flags, bool forever, uint64_t deadline_us) {
+    uint64_t last = cp0_time_us();
+    for(;;) {
+        uint32_t got = furi_hal_nfc_event_take_flags(flags, false);
+        const uint64_t now = cp0_time_us();
+        furi_hal_nfc_event_poller.watched_us += now - last;
+        last = now;
+        if(got) return got;
+        if(!forever && now >= deadline_us) return 0;
+        if(!furi_hal_nfc_event_poller_watching(now)) return 0;
+        if(furi_hal_nfc_event_poller.watched_us >= FURI_HAL_NFC_EVENT_POLLER_FAIR_US) {
+            furi_hal_nfc_event_poller.watched_us = 0;
+            got = furi_thread_flags_wait(flags, FuriFlagWaitAny, 1);
+            last = cp0_time_us();
+            if(!(got & FuriFlagError)) return got;
+        }
+    }
+}
+
 /* Wait for any of `flags`. Returns the flags taken, or 0 on timeout.
  * An IRQ found by looking at the pin is returned as FuriHalNfcEventInternalTypeIrq. */
 static uint32_t furi_hal_nfc_event_wait_flags(uint32_t flags, uint32_t timeout_ms) {
@@ -174,6 +234,13 @@ static uint32_t furi_hal_nfc_event_wait_flags(uint32_t flags, uint32_t timeout_m
     const uint64_t deadline_us = start_us + (uint64_t)timeout_ms * 1000U;
 
     for(;;) {
+        if(furi_hal_nfc_event_poller_watching(cp0_time_us())) {
+            uint32_t got = furi_hal_nfc_event_poller_spin_flags(flags, forever, deadline_us);
+            if(got) return got;
+            if(!forever && cp0_time_us() >= deadline_us) return 0;
+            continue; /* the frame's window has passed: back to sliced waits */
+        }
+
         if(furi_hal_nfc_event_fast_active()) {
             uint32_t got = furi_hal_nfc_event_spin_flags(flags, forever, start_us, deadline_us);
             if(got) return got;
@@ -187,6 +254,7 @@ static uint32_t furi_hal_nfc_event_wait_flags(uint32_t flags, uint32_t timeout_m
             slice = elapsed >= timeout_ms ? 0 : MIN(slice, timeout_ms - elapsed);
         }
 
+        furi_hal_nfc_event_poller.watched_us = 0;
         uint32_t got = furi_thread_flags_wait(flags, FuriFlagWaitAny, slice);
         if(!(got & FuriFlagError)) return got;
 

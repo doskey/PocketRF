@@ -40,6 +40,17 @@ void furi_hal_nfc_timers_poll(void);
  */
 void furi_hal_nfc_event_set_listener(bool listener);
 
+/** Enter or leave poller mode for the event waits.
+ *
+ * In poller mode, after each TX command the event waits watch the IRQ pin
+ * directly until the frame is answered or its wait time is over, instead of
+ * waiting for the 1 ms IRQ poll.
+ */
+void furi_hal_nfc_event_set_poller(bool poller);
+
+/** Note that a poller frame has just been handed to the chip. */
+void furi_hal_nfc_event_poller_tx(void);
+
 #ifdef __cplusplus
 }
 #endif

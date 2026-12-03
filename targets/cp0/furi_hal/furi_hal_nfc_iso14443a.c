@@ -6,6 +6,7 @@
 
 #include <digital_signal/presets/nfc/iso14443_3a_signal.h>
 #include <cp0_spi.h>
+#include <cp0_nfc.h>
 
 #include <string.h>
 
@@ -158,6 +159,7 @@ FuriHalNfcError furi_hal_nfc_iso14443a_poller_trx_short_frame(FuriHalNfcaShortFr
     } else {
         st25r3916_direct_cmd(handle, ST25R3916_CMD_TRANSMIT_WUPA);
     }
+    furi_hal_nfc_event_poller_tx();
 
     return error;
 }
@@ -210,6 +212,7 @@ FuriHalNfcError
 
     st25r3916_write_fifo(handle, tx_data, tx_bits);
     st25r3916_direct_cmd(handle, ST25R3916_CMD_TRANSMIT_WITHOUT_CRC);
+    furi_hal_nfc_event_poller_tx();
     return err;
 }
 
