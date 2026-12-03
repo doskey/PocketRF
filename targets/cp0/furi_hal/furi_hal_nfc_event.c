@@ -134,7 +134,9 @@ FuriHalNfcError furi_hal_nfc_event_stop(void) {
 
     furi_hal_nfc_event->thread = NULL;
     furi_hal_nfc_event_set_listener(false);
-    furi_hal_nfc_event_set_poller(false);
+    /* Poller mode stays on: a poller resets the field (low power mode, which
+     * ends up here) in the middle of a session. set_mode/reset_mode end it. */
+    furi_hal_nfc_event_poller.tx_us = 0;
 
     return FuriHalNfcErrorNone;
 }
