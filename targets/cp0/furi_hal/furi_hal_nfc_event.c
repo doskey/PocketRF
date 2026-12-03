@@ -18,9 +18,9 @@
  * reader's next command is due. It does so at its own priority (the NFC
  * worker runs at Highest): watching at a low priority let any other ready
  * task run first, and some answers then went out 16-19 ms late, so the
- * Flipper skipped those blocks. After that window
- * it blocks until Cp0Irq signals the edge (it polls the pin every 1 ms tick),
- * so other tasks run in the gaps and the flag wakes the worker ahead of them.
+ * Flipper skipped those blocks. After that window it blocks until Cp0Irq
+ * signals the edge (it polls the pin every 1 ms tick), so other tasks run in
+ * the gaps and the flag wakes the worker ahead of them.
  * Readers switch their field off and on between attempts (the Flipper does
  * after every failed block read), so field-off only shortens the window. */
 #include <furi_hal_nfc_i.h>
