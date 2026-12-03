@@ -12,13 +12,17 @@
  * milliseconds for each answer (the Flipper reading a MIFARE Classic card:
  * 60000/fc, about 4.4 ms), and the answer needs several SPI transfers on top.
  * So while a reader is around (any chip event in the last second, until its
- * field has been gone for a while) the waiting thread watches the IRQ pin
- * itself, at the lowest task priority so that every other task still runs
- * first, and the display defers its flushes, which would hold SPI0 for
- * milliseconds. Readers switch their field off and on between attempts (the
- * Flipper does after every failed block read), so field-off only shortens
- * the window: a flush or a slow wait in that gap made the next AUTH answer
- * 16-18 ms late, and the Flipper skips the block. */
+ * field has been gone for a while) the display defers its flushes, which
+ * would hold SPI0 for milliseconds, and the waiting thread watches the IRQ
+ * pin itself for FURI_HAL_NFC_EVENT_SPIN_US after each event, when the
+ * reader's next command is due. It does so at its own priority (the NFC
+ * worker runs at Highest): watching at a low priority let any other ready
+ * task run first, and some answers then went out 16-19 ms late, so the
+ * Flipper skipped those blocks. After that window
+ * it blocks until Cp0Irq signals the edge (it polls the pin every 1 ms tick),
+ * so other tasks run in the gaps and the flag wakes the worker ahead of them.
+ * Readers switch their field off and on between attempts (the Flipper does
+ * after every failed block read), so field-off only shortens the window. */
 #include <furi_hal_nfc_i.h>
 #include <furi_hal_resources.h>
 #include <cp0_nfc.h>
@@ -28,13 +32,15 @@
 
 #define FURI_HAL_NFC_EVENT_SLICE_MS (10U)
 
-/* Watch the IRQ pin this long after the last chip event in listener mode,
- * and this long after the reader's field went off. */
+/* In listener mode, count the reader as around (display held, fast waits)
+ * this long after the last chip event, and this long after its field went
+ * off. */
 #define FURI_HAL_NFC_EVENT_ACTIVE_US (1000000U)
 #define FURI_HAL_NFC_EVENT_FIELD_OFF_US (300000U)
-/* Above the FreeRTOS idle task (whose hook sleeps 1 ms in the kernel), below
- * every furi thread. */
-#define FURI_HAL_NFC_EVENT_SPIN_PRIORITY ((FuriThreadPriority)1)
+/* Watch the IRQ pin this long after a wait starts or a chip event, the
+ * reader's next command being due (the Flipper sends it within about 1 ms of
+ * our answer). */
+#define FURI_HAL_NFC_EVENT_SPIN_US (3000U)
 
 FuriHalNfcEventInternal* furi_hal_nfc_event = NULL;
 
@@ -44,6 +50,7 @@ static struct {
     bool listener; /* listener mode: watch the pin while a reader is around */
     bool held; /* display flushes deferred */
     uint64_t active_until_us;
+    uint64_t last_event_us; /* last chip interrupt */
 } furi_hal_nfc_event_fast;
 
 static void furi_hal_nfc_event_hold_display(bool hold) {
@@ -68,6 +75,7 @@ void furi_hal_nfc_event_set_listener(bool listener) {
 /* Called with the status of each chip interrupt. */
 static void furi_hal_nfc_event_fast_update(uint32_t irq) {
     if(!furi_hal_nfc_event_fast.listener || irq == 0) return;
+    furi_hal_nfc_event_fast.last_event_us = cp0_time_us();
     /* A reader that resets its field quickly can latch field-off and
      * field-on together: the field is back then. */
     if((irq & ST25R3916_IRQ_MASK_EOF) && !(irq & ST25R3916_IRQ_MASK_EON)) {
@@ -135,23 +143,26 @@ static uint32_t furi_hal_nfc_event_take_flags(uint32_t flags, bool count_missed)
     return got;
 }
 
-/* Listener with a reader around: watch the pin until something is pending,
- * the time is up or the reader has gone. Returns the flags taken, or 0. */
-static uint32_t furi_hal_nfc_event_spin_flags(uint32_t flags, bool forever, uint64_t deadline_us) {
-    uint32_t got = furi_hal_nfc_event_take_flags(flags, false);
-    if(got) return got;
-
-    const FuriThreadPriority priority = furi_thread_get_current_priority();
-    furi_thread_set_current_priority(FURI_HAL_NFC_EVENT_SPIN_PRIORITY);
+/* Listener with a reader around: until something is pending, the time is up
+ * or the reader has gone, watch the pin while the reader's next command is
+ * due, and otherwise wait for Cp0Irq a tick at a time (see the top of the
+ * file). Returns the flags taken, or 0. */
+static uint32_t furi_hal_nfc_event_spin_flags(
+    uint32_t flags,
+    bool forever,
+    uint64_t start_us,
+    uint64_t deadline_us) {
     for(;;) {
-        got = furi_hal_nfc_event_take_flags(flags, false);
-        if(got) break;
+        uint32_t got = furi_hal_nfc_event_take_flags(flags, false);
+        if(got) return got;
         const uint64_t now = cp0_time_us();
-        if(!forever && now >= deadline_us) break;
-        if(now >= furi_hal_nfc_event_fast.active_until_us) break;
+        if(!forever && now >= deadline_us) return 0;
+        if(now >= furi_hal_nfc_event_fast.active_until_us) return 0;
+        const uint64_t since = MAX(start_us, furi_hal_nfc_event_fast.last_event_us);
+        if(now - since < FURI_HAL_NFC_EVENT_SPIN_US) continue;
+        got = furi_thread_flags_wait(flags, FuriFlagWaitAny, 1);
+        if(!(got & FuriFlagError)) return got;
     }
-    furi_thread_set_current_priority(priority);
-    return got;
 }
 
 /* Wait for any of `flags`. Returns the flags taken, or 0 on timeout.
@@ -159,11 +170,12 @@ static uint32_t furi_hal_nfc_event_spin_flags(uint32_t flags, bool forever, uint
 static uint32_t furi_hal_nfc_event_wait_flags(uint32_t flags, uint32_t timeout_ms) {
     const bool forever = timeout_ms == FURI_HAL_NFC_EVENT_WAIT_FOREVER;
     const uint32_t start = furi_get_tick();
-    const uint64_t deadline_us = cp0_time_us() + (uint64_t)timeout_ms * 1000U;
+    const uint64_t start_us = cp0_time_us();
+    const uint64_t deadline_us = start_us + (uint64_t)timeout_ms * 1000U;
 
     for(;;) {
         if(furi_hal_nfc_event_fast_active()) {
-            uint32_t got = furi_hal_nfc_event_spin_flags(flags, forever, deadline_us);
+            uint32_t got = furi_hal_nfc_event_spin_flags(flags, forever, start_us, deadline_us);
             if(got) return got;
             if(!forever && cp0_time_us() >= deadline_us) return 0;
             continue; /* the reader went away: back to sliced waits */
