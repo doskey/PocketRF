@@ -1,4 +1,4 @@
-/* Host entry point for the unmodified firmware MinUnit Furi suite. */
+/* Host entry point for the firmware MinUnit Furi suite. */
 #include <furi.h>
 #include <minunit_vars.h>
 #include <stdlib.h>
@@ -6,11 +6,20 @@
 
 int run_minunit_test_furi(void);
 
-int get_minunit_run(void) { return minunit_run; }
-int get_minunit_assert(void) { return minunit_assert; }
-int get_minunit_status(void) { return minunit_status; }
-void minunit_print_progress(void) {}
-void minunit_print_fail(const char* error) { fprintf(stderr, "FAIL %s\n", error); }
+int get_minunit_run(void) {
+    return minunit_run;
+}
+int get_minunit_assert(void) {
+    return minunit_assert;
+}
+int get_minunit_status(void) {
+    return minunit_status;
+}
+void minunit_print_progress(void) {
+}
+void minunit_print_fail(const char* error) {
+    fprintf(stderr, "FAIL %s\n", error);
+}
 void minunit_printf_warning(const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -41,10 +50,17 @@ static int32_t run(void* arg) {
     cpu = time_ms(CLOCK_PROCESS_CPUTIME_ID) - cpu;
     wall = time_ms(CLOCK_MONOTONIC) - wall;
     getrusage(RUSAGE_SELF, &after);
-    fprintf(stderr, "furi_official tests=%d assertions=%d failures=%d "
-            "wall_ms=%.3f cpu_ms=%.3f voluntary=%ld involuntary=%ld\n",
-            minunit_run, minunit_assert, failures, wall, cpu,
-            after.ru_nvcsw - before.ru_nvcsw, after.ru_nivcsw - before.ru_nivcsw);
+    fprintf(
+        stderr,
+        "furi_official tests=%d assertions=%d failures=%d "
+        "wall_ms=%.3f cpu_ms=%.3f voluntary=%ld involuntary=%ld\n",
+        minunit_run,
+        minunit_assert,
+        failures,
+        wall,
+        cpu,
+        after.ru_nvcsw - before.ru_nvcsw,
+        after.ru_nivcsw - before.ru_nivcsw);
     exit(failures || minunit_run != 9 || !minunit_assert ? EXIT_FAILURE : EXIT_SUCCESS);
 }
 
