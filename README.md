@@ -56,10 +56,21 @@ A cross build takes the arm64 libraries from `CARDPUTER_SYSROOT=<BSP sysroot>`
 or `FILPPER_DEPS_ROOT=<dir>`; with neither, `packaging/fetch_arm64_deps.sh`
 unpacks the Ubuntu 24.04 arm64 dev packages into `build-deps-arm64/`.
 
-Tests: `ctest --test-dir build` runs the furi smoke test and the BLE test
+Use `ctest --test-dir build` for the upstream Furi suite, smoke and
+concurrency tests, and the BLE test
 (`tests/ble/run.sh`: a mock BlueZ on a private D-Bus bus plays a phone, does
 an RPC ping over the serial service, then switches to the Bluetooth remote
 app and checks HID key reports).
+
+The application always uses FreeRTOS. To compare its Furi core with the
+experimental Linux implementation on a Linux host, build both test runners.
+
+    cmake -B build-furi -G Ninja -DFILPPER_FURI_ONLY=ON -DFILPPER_TEST_LINUX_FURI=ON
+    cmake --build build-furi
+    ctest --test-dir build-furi --output-on-failure
+
+See the [Furi prototype and test results](tests/furi/README.md) for scope,
+host adaptations, comparison commands and measurements.
 
 ## Environment variables
 
