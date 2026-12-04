@@ -1,4 +1,4 @@
-"""Run the same binaries in alternating order. Write one CSV row per backend/run."""
+"""Compare Furi backends or two builds of Linux Furi, alternating the order."""
 import argparse
 import csv
 from pathlib import Path
@@ -22,23 +22,32 @@ def metrics(output, label):
     return dict(field.split("=") for field in line.split()[1:])
 
 
-def sample(build, index, backend):
-    suffix = "_linux" if backend == "linux" else ""
+def sample(build, index, backend, workload):
+    suffix = "" if backend == "freertos" else "_linux"
     suite = metrics(run(build / ("furi_official" + suffix)), "furi_official")
     if (suite["tests"], suite["assertions"], suite["failures"]) != ("9", "712", "0"):
         raise RuntimeError(f"unexpected suite result: {suite}")
     run(build / ("furi_smoke" + suffix))
-    probe = run(build / ("furi_contracts" + suffix), "--measure")
+    option, samples = {
+        "burst": ("--measure", 2000),
+        "sustained": ("--sustained", 200000),
+        "sparse": ("--sparse", 500),
+    }[workload]
+    probe = run(build / ("furi_contracts" + suffix), option)
     idle = metrics(probe, "idle")
     echo = metrics(probe, "echo")
-    if echo["samples"] != "2000" or "furi_contracts PASS" not in probe:
+    batch = metrics(probe, "batch")
+    if (int(echo["samples"]) != samples or int(batch["rounds"]) != samples + 100
+            or "furi_contracts PASS" not in probe):
         raise RuntimeError(probe)
     return {
         "round": index,
         "backend": backend,
+        "workload": workload,
         **suite,
         **{"idle_" + key: value for key, value in idle.items()},
         **{"echo_" + key: value for key, value in echo.items()},
+        **{"batch_" + key: value for key, value in batch.items()},
     }
 
 
@@ -46,16 +55,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("--rounds", type=int, default=20)
+    parser.add_argument("--baseline-build", type=Path,
+                        help="Linux baseline built with the same test sources")
+    parser.add_argument("--workload", choices=["burst", "sustained", "sparse"], default="burst")
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("--rounds must be positive")
-    rows = {"freertos": [], "linux": []}
+    builds = {"baseline": args.baseline_build} if args.baseline_build else {"freertos": args.build}
+    builds["linux"] = args.build
+    rows = {name: [] for name in builds}
     writer = None
     for i in range(1, args.rounds + 1):
-        order = ("freertos", "linux") if i % 2 else ("linux", "freertos")
+        order = list(builds) if i % 2 else list(reversed(builds))
         for name in order:
             print(f"{i}/{args.rounds} {name}", file=sys.stderr)
-            row = sample(args.build.resolve(), i, name)
+            row = sample(builds[name].resolve(), i, name, args.workload)
             if writer is None:
                 writer = csv.DictWriter(sys.stdout, fieldnames=list(row), lineterminator="\n")
                 writer.writeheader()
@@ -66,9 +80,23 @@ def main():
     for name, data in rows.items():
         print(f"{name} medians", file=sys.stderr)
         for key in ("wall_ms", "cpu_ms", "idle_cpu_ms", "idle_switches",
-                    "echo_p50_us", "echo_p99_us"):
+                    "echo_p50_us", "echo_p99_us", "batch_wall_ms", "batch_cpu_ms",
+                    "batch_switches"):
             median = statistics.median(float(row[key]) for row in data)
-            print(f"  {key} {median:.3f}", file=sys.stderr)
+            print(f"  {key} {median:.4f}", file=sys.stderr)
+
+    reference, current = rows.values()
+    for key in ("echo_p50_us", "echo_p99_us", "batch_wall_ms", "batch_cpu_ms"):
+        a = [float(row[key]) for row in reference]
+        b = [float(row[key]) for row in current]
+        if min(b) <= 0:
+            print(f"{key} below measurement resolution", file=sys.stderr)
+            continue
+        ratios = [x / y for x, y in zip(a, b)]
+        print(f"{key} ratio of medians {statistics.median(a) / statistics.median(b):.2f}x, "
+              f"median of paired ratios {statistics.median(ratios):.2f}x, "
+              f"at least 100x in {sum(r >= 100 for r in ratios)}/{args.rounds} pairs",
+              file=sys.stderr)
 
 
 if __name__ == "__main__":

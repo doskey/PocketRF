@@ -1,4 +1,4 @@
-/* All observable primitives have Object as their first member. The event
+/* The primitives in this file have Object as their first member. The event
  * loop takes the subscription lock before querying a level: never notify
  * while holding the object's lock. Owners must join users before destruction. */
 #include "wait.h"
@@ -157,82 +157,6 @@ static bool semaphore_level(void* ptr, FuriEventLoopEvent e) {
 }
 
 const FuriEventLoopContract furi_semaphore_event_loop_contract = {get_link, semaphore_level};
-
-struct FuriMessageQueue {
-    Object obj;
-    uint32_t capacity, width, head, count;
-    uint8_t data[];
-};
-
-FuriMessageQueue* furi_message_queue_alloc(uint32_t n, uint32_t size) {
-    furi_check(n && size && n <= (SIZE_MAX - sizeof(FuriMessageQueue)) / size);
-    FuriMessageQueue* q = object_alloc(sizeof(*q) + (size_t)n * size);
-    q->capacity = n;
-    q->width = size;
-    return q;
-}
-
-void furi_message_queue_free(FuriMessageQueue* q) {
-    object_free(q);
-}
-
-FuriStatus furi_message_queue_put(FuriMessageQueue* q, const void* msg, uint32_t timeout) {
-    uint64_t until = linux_deadline(timeout);
-    lock(&q->obj);
-    while(q->count == q->capacity) {
-        if(!wait_again(&q->obj.wait, until)) return expired(&q->obj, timeout);
-    }
-    size_t pos = ((size_t)q->head + q->count) % q->capacity;
-    memcpy(q->data + pos * q->width, msg, q->width);
-    ++q->count;
-    changed(&q->obj, FuriEventLoopEventIn);
-    return FuriStatusOk;
-}
-
-FuriStatus furi_message_queue_get(FuriMessageQueue* q, void* msg, uint32_t timeout) {
-    uint64_t until = linux_deadline(timeout);
-    lock(&q->obj);
-    while(!q->count) {
-        if(!wait_again(&q->obj.wait, until)) return expired(&q->obj, timeout);
-    }
-    memcpy(msg, q->data + (size_t)q->head * q->width, q->width);
-    q->head = (q->head + 1) % q->capacity;
-    --q->count;
-    changed(&q->obj, FuriEventLoopEventOut);
-    return FuriStatusOk;
-}
-
-uint32_t furi_message_queue_get_count(FuriMessageQueue* q) {
-    lock(&q->obj);
-    uint32_t n = q->count;
-    unlock(&q->obj);
-    return n;
-}
-
-uint32_t furi_message_queue_get_space(FuriMessageQueue* q) {
-    return q->capacity - furi_message_queue_get_count(q);
-}
-
-uint32_t furi_message_queue_get_capacity(FuriMessageQueue* q) {
-    return q->capacity;
-}
-uint32_t furi_message_queue_get_message_size(FuriMessageQueue* q) {
-    return q->width;
-}
-
-FuriStatus furi_message_queue_reset(FuriMessageQueue* q) {
-    lock(&q->obj);
-    q->count = q->head = 0;
-    changed(&q->obj, FuriEventLoopEventOut);
-    return FuriStatusOk;
-}
-
-static bool queue_level(void* ptr, FuriEventLoopEvent e) {
-    return (e & FuriEventLoopEventIn) ? furi_message_queue_get_count(ptr) :
-                                        furi_message_queue_get_space(ptr);
-}
-
-const FuriEventLoopContract furi_message_queue_event_loop_contract = {get_link, queue_level};
 
 struct FuriStreamBuffer {
     Object obj;

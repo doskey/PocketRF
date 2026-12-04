@@ -7,6 +7,8 @@
 #include <time.h>
 
 static bool measure;
+static bool sparse;
+static unsigned samples = 2000;
 
 static void flags_and_locks(void) {
     FuriMutex* m = furi_mutex_alloc(FuriMutexTypeRecursive);
@@ -133,19 +135,24 @@ static int compare(const void* a, const void* b) {
 }
 
 static void queue_echo(void) {
-    enum {
-        Warmup = 100,
-        Samples = 2000
-    };
+    enum { Warmup = 100 };
     Echo e = {
         furi_message_queue_alloc(1, sizeof(unsigned)),
         furi_message_queue_alloc(1, sizeof(unsigned)),
-        measure ? Warmup + Samples : Warmup};
-    uint64_t* times = measure ? malloc(sizeof(uint64_t) * Samples) : NULL;
+        measure ? Warmup + samples : Warmup};
+    uint64_t* times = measure ? malloc(sizeof(uint64_t) * samples) : NULL;
     FuriThread* t = furi_thread_alloc_ex("echo", 2048, echo, &e);
+    struct rusage before, after;
+    uint64_t cpu = 0, wall = 0;
+    if(measure) {
+        getrusage(RUSAGE_SELF, &before);
+        cpu = clock_ns(CLOCK_PROCESS_CPUTIME_ID);
+        wall = clock_ns(CLOCK_MONOTONIC);
+    }
     furi_thread_start(t);
     for(unsigned i = 0; i < e.rounds; i++) {
         unsigned n;
+        if(sparse) furi_delay_ms(1);
         uint64_t start = clock_ns(CLOCK_MONOTONIC);
         furi_check(furi_message_queue_put(e.tx, &i, 2000) == FuriStatusOk);
         furi_check(furi_message_queue_get(e.rx, &n, 2000) == FuriStatusOk);
@@ -153,18 +160,30 @@ static void queue_echo(void) {
         if(i >= Warmup) times[i - Warmup] = clock_ns(CLOCK_MONOTONIC) - start;
     }
     furi_check(furi_thread_join(t));
+    if(measure) {
+        wall = clock_ns(CLOCK_MONOTONIC) - wall;
+        cpu = clock_ns(CLOCK_PROCESS_CPUTIME_ID) - cpu;
+        getrusage(RUSAGE_SELF, &after);
+        fprintf(
+            stderr,
+            "batch rounds=%u wall_ms=%.3f cpu_ms=%.3f switches=%ld\n",
+            e.rounds,
+            wall / 1e6,
+            cpu / 1e6,
+            after.ru_nvcsw - before.ru_nvcsw + after.ru_nivcsw - before.ru_nivcsw);
+    }
     furi_thread_free(t);
     furi_message_queue_free(e.tx);
     furi_message_queue_free(e.rx);
     if(measure) {
-        qsort(times, Samples, sizeof(*times), compare);
+        qsort(times, samples, sizeof(*times), compare);
         fprintf(
             stderr,
-            "echo samples=%d p50_us=%.3f p99_us=%.3f max_us=%.3f\n",
-            Samples,
-            times[Samples / 2 - 1] / 1e3,
-            times[Samples * 99 / 100 - 1] / 1e3,
-            times[Samples - 1] / 1e3);
+            "echo samples=%u p50_us=%.3f p99_us=%.3f max_us=%.3f\n",
+            samples,
+            times[samples / 2 - 1] / 1e3,
+            times[samples * 99 / 100 - 1] / 1e3,
+            times[samples - 1] / 1e3);
     }
     free(times);
 }
@@ -185,7 +204,15 @@ static int32_t scrub(void* arg) {
 }
 
 int main(int argc, char** argv) {
-    measure = argc == 2 && !strcmp(argv[1], "--measure");
+    if(argc > 1) {
+        if(argc != 2) return 2;
+        measure = true;
+        if(!strcmp(argv[1], "--sustained")) samples = 200000;
+        else if(!strcmp(argv[1], "--sparse")) {
+            sparse = true;
+            samples = 500;
+        } else if(strcmp(argv[1], "--measure")) return 2;
+    }
     furi_init();
     furi_thread_start(furi_thread_alloc_ex("Scrub", 4096, scrub, NULL));
     furi_thread_start(furi_thread_alloc_ex("Contracts", 8192, run, NULL));
