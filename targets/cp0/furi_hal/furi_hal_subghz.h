@@ -51,6 +51,9 @@ const GpioPin* furi_hal_subghz_get_data_gpio(void);
  */
 void furi_hal_subghz_init(void);
 
+/** True when the power-on test passed and the device is idle. */
+bool cp0_subghz_ready(void);
+
 /** Send device to sleep mode
  */
 void furi_hal_subghz_sleep(void);

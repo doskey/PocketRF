@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--apps", required=True, help="comma separated app ids / packages")
     ap.add_argument("--skip", default="", help="comma separated app ids to leave out")
     ap.add_argument("--autorun", default="")
+    ap.add_argument("--no-plugins", action="store_true")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -101,7 +102,7 @@ def main():
         (
             a
             for a in mgr.known_apps.values()
-            if a.apptype == FlipperAppType.PLUGIN
+            if not args.no_plugins and a.apptype == FlipperAppType.PLUGIN
             and a.requires
             and a.requires[0] in app_ids
             and a.appid not in skip

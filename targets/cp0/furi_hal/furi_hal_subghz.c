@@ -138,6 +138,10 @@ void furi_hal_subghz_init(void) {
     }
 }
 
+bool cp0_subghz_ready(void) {
+    return furi_hal_subghz.state == SubGhzStateIdle;
+}
+
 void furi_hal_subghz_sleep(void) {
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
 

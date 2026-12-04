@@ -1,0 +1,21 @@
+App(
+    appid="c0_nfc",
+    name="NFC Test",
+    apptype=FlipperAppType.APP,
+    entry_point="c0_nfc_test",
+    icon="A_NFC_14",
+    stack_size=4096,
+    order=10,
+    sources=["interop.c"],
+)
+
+App(
+    appid="c0_meter",
+    name="Sub-GHz RX",
+    apptype=FlipperAppType.APP,
+    entry_point="c0_meter_test",
+    icon="A_Sub1ghz_14",
+    stack_size=4096,
+    order=20,
+    sources=["interop.c"],
+)

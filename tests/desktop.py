@@ -47,8 +47,10 @@ def environment(resources, root):
     return env
 
 
-def check(binary, resources, runtime, root):
+def check(binary, resources, runtime, root, lcd_first=False):
     env = environment(resources, root)
+    # Without Bluetooth settings the LCD panel is the first item.
+    open_panel = OPEN.replace("press down\n", "") if lcd_first else OPEN
 
     def run(script, launches):
         (root / "input.txt").write_text(script)
@@ -62,7 +64,7 @@ def check(binary, resources, runtime, root):
                 and log.count("App returned: 0") == launches, log)
         require(frame(root, "desktop") != frame(root, "menu"), "Menu did not open")
 
-    run(OPEN + "shot before.pgm\npress left\nshot changed.pgm\n" + BACK
+    run(open_panel + "shot before.pgm\npress left\nshot changed.pgm\n" + BACK
         + "press ok\nwait 350\nshot reopened.pgm\n" + CLOSE, 2)
     before, changed = frame(root, "before"), frame(root, "changed")
     require(before[:16 * 128] != changed[:16 * 128], "LCD contrast did not change")
@@ -73,11 +75,11 @@ def check(binary, resources, runtime, root):
     require(any((sd / "dolphin").iterdir()), "Missing desktop resources")
 
     # Same home, new process. Verify the value the UI actually loaded from disk.
-    run(OPEN + "shot restored.pgm\n" + CLOSE, 1)
+    run(open_panel + "shot restored.pgm\n" + CLOSE, 1)
     require(frame(root, "restored") == changed, "Contrast lost after restart")
     print(f"{runtime} desktop, loader, settings and restart passed")
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
-        check(*sys.argv[1:], Path(temp))
+        check(*sys.argv[1:4], Path(temp), lcd_first=sys.argv[4:] == ["--lcd-first"])

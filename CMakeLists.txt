@@ -112,6 +112,10 @@ target_link_libraries(furi PUBLIC freertos)
 
 option(FILPPER_TEST_LINUX_FURI "Build the Linux Furi core tests alongside FreeRTOS" OFF)
 option(FILPPER_APP_LINUX_FURI "Use Linux native Furi in the full filpper application" OFF)
+option(FILPPER_C0_INTEROP "Build the native C0 public-tag and receive-only diagnostics" OFF)
+if(FILPPER_C0_INTEROP AND (NOT FILPPER_APP_LINUX_FURI OR FILPPER_FURI_ONLY))
+    message(FATAL_ERROR "C0 interop requires the Linux application build")
+endif()
 if(FILPPER_TEST_LINUX_FURI OR FILPPER_APP_LINUX_FURI)
     include(cmake/furi_linux.cmake)
 endif()
@@ -234,6 +238,16 @@ file(GLOB NANOPB_SRC ${UP}/lib/nanopb/pb_*.c)
 list(APPEND FLIPPER_PROTO_LIBS_SRC ${NANOPB_SRC})
 # Replaced by CardputerZero code under targets/cp0
 list(FILTER FLIPPER_PROTO_LIBS_SRC EXCLUDE REGEX "${FILPPER_LIB_EXCLUDE}")
+if(FILPPER_C0_INTEROP)
+    list(FILTER FLIPPER_PROTO_LIBS_SRC EXCLUDE REGEX
+        "/lib/(mjs|ibutton|one_wire|subghz|nfc/protocols)/")
+    file(GLOB TYPE_A_SRC ${UP}/lib/nfc/protocols/iso14443_3a/*.c
+        ${UP}/lib/nfc/protocols/mf_ultralight/mf_ultralight_listener*.c)
+    list(APPEND FLIPPER_PROTO_LIBS_SRC ${TYPE_A_SRC}
+        ${UP}/lib/nfc/protocols/mf_ultralight/mf_ultralight.c
+        ${UP}/lib/nfc/protocols/nfc_protocol.c
+        ${UP}/lib/subghz/devices/cc1101_configs.c)
+endif()
 
 find_program(PROTOC protoc REQUIRED)
 file(GLOB PROTO_FILES ${UP}/assets/protobuf/*.proto)
@@ -260,9 +274,17 @@ set(FILPPER_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid
     "Comma separated Flipper app ids/packages to build in")
 set(FILPPER_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
     "App ids left out (no hardware / not applicable on CardputerZero)")
+set(APP_EXTRA_ARGS)
+set(API_SYMBOLS ${UP}/targets/f7/api_symbols.csv)
+if(FILPPER_C0_INTEROP)
+    set(FILPPER_APPS "desktop,loader,archive,cli_vcp,power,dialogs,settings_apps,c0_nfc,c0_meter")
+    set(FILPPER_SKIP_APPS "updater_app,updater_start")
+    set(APP_EXTRA_ARGS --appdir ${CP0}/interop --no-plugins)
+    set(API_SYMBOLS /dev/null)
+endif()
 execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_apps.py
-        --upstream ${UP} --appdir ${UP}/applications
+        --upstream ${UP} --appdir ${UP}/applications ${APP_EXTRA_ARGS}
         "--apps=${FILPPER_APPS}" "--skip=${FILPPER_SKIP_APPS}" --out ${GEN}
     RESULT_VARIABLE GEN_RESULT)
 if(NOT GEN_RESULT EQUAL 0)
@@ -338,8 +360,8 @@ add_custom_command(
 add_custom_command(
     OUTPUT ${GEN}/api_table.c
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_api_table.py
-        ${UP}/targets/f7/api_symbols.csv ${GEN}/api_table.c
-    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/gen_api_table.py ${UP}/targets/f7/api_symbols.csv
+        ${API_SYMBOLS} ${GEN}/api_table.c
+    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/gen_api_table.py ${API_SYMBOLS}
     COMMENT "JS FFI symbol table")
 list(APPEND DOLPHIN_SRC ${GEN}/api_table.c)
 add_custom_target(filpper_generated DEPENDS ${FILPPER_ICON_SOURCES} ${DOLPHIN_SRC} ${PROTO_GEN_SRC})
@@ -416,9 +438,13 @@ install(TARGETS filpper RUNTIME DESTINATION bin)
 
 # Exercise the same executable and resources that ship with the app.
 add_dependencies(filpper filpper_resources)
+set(DESKTOP_TEST_ARGS)
+if(FILPPER_C0_INTEROP)
+    set(DESKTOP_TEST_ARGS --lcd-first)
+endif()
 add_test(NAME app_desktop COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_SOURCE_DIR}/tests/desktop.py $<TARGET_FILE:filpper> ${FILPPER_RES_DIR}
-    $<IF:$<BOOL:${FILPPER_APP_LINUX_FURI}>,Linux,FreeRTOS>)
+    $<IF:$<BOOL:${FILPPER_APP_LINUX_FURI}>,Linux,FreeRTOS> ${DESKTOP_TEST_ARGS})
 set_tests_properties(app_desktop PROPERTIES LABELS "app" TIMEOUT 60)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
@@ -426,7 +452,7 @@ add_executable(bluez_mock tests/bluez_mock.c)
 target_include_directories(bluez_mock PRIVATE ${DBUS_INCLUDE_DIRS})
 target_link_libraries(bluez_mock PRIVATE ${DBUS_LIBRARIES})
 find_program(DBUS_DAEMON dbus-daemon)
-if(DBUS_DAEMON)
+if(DBUS_DAEMON AND NOT FILPPER_C0_INTEROP)
     add_test(NAME ble_mock COMMAND ${CMAKE_SOURCE_DIR}/tests/ble/run.sh ${CMAKE_BINARY_DIR})
     set_tests_properties(ble_mock PROPERTIES LABELS "app" TIMEOUT 45)
 endif()
