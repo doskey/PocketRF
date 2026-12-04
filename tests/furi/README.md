@@ -1,6 +1,6 @@
 # Linux 原生 Furi 原型与 FreeRTOS 基线
 
-2026-12-04 在同一台 arm64 Linux 虚拟机上，两种实现都通过了官方 Furi 套件。空闲时原生版的上下文切换明显减少。队列往返延迟的改善小得多，不能根据套件总耗时推算真机应用速度。
+2026-12-04 在同一台 arm64 Linux 虚拟机上，两种实现都通过了官方 Furi 套件。本文保留首版原型的数据。后续原生队列的性能、CPU 开销和复现方法见[队列优化实测](queue.md)。
 
 正式程序和安装包继续使用 FreeRTOS。原生库只链接到名称以 `_linux` 结尾的测试程序，默认不构建。
 
@@ -16,7 +16,7 @@ ctest --test-dir build-furi --output-on-failure
 python3 tests/furi/compare.py build-furi --rounds 20 > build-furi/pairs.csv
 ```
 
-省略 `FILPPER_TEST_LINUX_FURI=ON` 可以只测试现有实现。保留两个选项时，CTest 应列出 6 项。对照脚本每轮变换执行顺序，逐个启动独立进程，遇到超时、失败或断言数量变化就退出。CSV 写入标准输出，进度和中位数写入标准错误。
+在新的构建目录里省略 `FILPPER_TEST_LINUX_FURI=ON` 可以只测试现有实现。保留两个选项时，CTest 应列出 7 项，包括新增的原生队列并发测试。对照脚本每轮变换执行顺序，逐个启动独立进程，遇到超时、失败或断言数量变化就退出。CSV 写入标准输出，进度和中位数写入标准错误。
 
 ## 同一套测试如何接入
 
@@ -31,7 +31,7 @@ python3 tests/furi/compare.py build-furi --rounds 20 > build-furi/pairs.csv
 
 官方事件循环和测试直接调用 FreeRTOS 的第 2 号通知槽。原生版通过私有头文件将它映射到位掩码和 `eventfd`，包括测试中故意遗留的通知。符号表检查确认原生测试程序没有 FreeRTOS 调度器或 `setitimer`。
 
-## 对照结果
+## 首版原型对照结果
 
 实现提交为 `b9a102d`，固件子模块为 `9e810dc3`。环境为 Apple Silicon 上的 QEMU/HVF，4 个虚拟 CPU，Debian 12 arm64，Linux 6.1.0-57-cloud-arm64，glibc 2.36，GCC 12.2，RelWithDebInfo，Furi 调试断言开启。运行期间没有连接 CardputerZero。
 
@@ -51,21 +51,21 @@ python3 tests/furi/compare.py build-furi --rounds 20 > build-furi/pairs.csv
 
 空闲测量在计时器服务已启动、外设和图形界面未启动时进行。上下文切换数取自 `getrusage`，无法据此计算设备唤醒次数或功耗。原生版空闲等待也有超时偏差。队列测试使用两条容量为 1 的队列，每轮预热 100 次，测量 2,000 次请求与应答。P99 是每轮第 99 百分位的中位数。以上结果不衡量外设响应、NFC 时序或最坏情况延迟。
 
-## 额外验证
+## 首版原型额外验证
 
 - 调试断言开启和 Release 关闭调试断言时，两套后端均通过全部 6 项 CTest。
 - 原生端的 3 项测试分别在 ASan + UBSan、TSan 下连续通过 5 轮。FreeRTOS 官方套件单独通过 ASan + UBSan。没有对 FreeRTOS 信号调度器做 TSan 验收。
 - 在虚拟机副本中临时反转框架自检断言，两端都报告 1 个失败并返回退出码 1。还原后重跑通过。
 - 默认完整程序编译通过，4 项测试全部通过，包括模拟蓝牙。Debian 12 的完整构建额外使用了 libdrm 头文件路径别名、提供 `strlcpy/strlcat` 的 libbsd，以及从子模块编译的 heatshrink 工具。核心测试无需这些依赖。
 
-原生检查命令如下。
+以下命令也包含当前版本新增的队列测试。
 
 ```sh
 for sanitizer in address,undefined thread; do
     b="build-furi-${sanitizer%%,*}"
     cmake -G Ninja -B "$b" -DFILPPER_FURI_ONLY=ON -DFILPPER_TEST_LINUX_FURI=ON \
         -DCMAKE_C_FLAGS="-fno-omit-frame-pointer -fsanitize=$sanitizer"
-    cmake --build "$b" --target furi_official_linux furi_smoke_linux furi_contracts_linux
+    cmake --build "$b" --target furi_official_linux furi_smoke_linux furi_contracts_linux furi_queue_linux
     UBSAN_OPTIONS=halt_on_error=1 TSAN_OPTIONS=halt_on_error=1 \
         ctest --test-dir "$b" -R '_linux$' --repeat until-fail:5 --output-on-failure
 done

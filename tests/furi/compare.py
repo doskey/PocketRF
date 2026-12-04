@@ -18,8 +18,11 @@ def run(binary, *args):
 
 
 def metrics(output, label):
-    line, = (line for line in output.splitlines() if line.startswith(label + " "))
-    return dict(field.split("=") for field in line.split()[1:])
+    lines = [line for line in output.splitlines() if line.startswith(label + " ")]
+    if len(lines) != 1:
+        raise RuntimeError(f"Expected one {label} record. Rebuild both versions with the "
+                           f"current tests/furi/contracts.c.\n{output}")
+    return dict(field.split("=") for field in lines[0].split()[1:])
 
 
 def sample(build, index, backend, workload):
