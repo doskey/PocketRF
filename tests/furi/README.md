@@ -2,7 +2,7 @@
 
 2026-12-04 在同一台 arm64 Linux 虚拟机上，两种实现都通过了官方 Furi 套件。本文保留首版原型的数据。后续原生队列的性能、CPU 开销和复现方法见[队列优化实测](queue.md)。
 
-正式程序和安装包继续使用 FreeRTOS。原生库只链接到名称以 `_linux` 结尾的测试程序，默认不构建。
+项目中 C0 指 Cardputer Zero，F0 指 Flipper Zero。默认构建和安装包继续使用 FreeRTOS。原型分支上的 `linux-app` 预设已经把原生 Furi 接到完整程序，见[运行记录、截图和命令](app.md)。
 
 ## 日常开发
 
@@ -17,7 +17,7 @@ cmake --build --preset linux-furi
 ctest --preset linux-furi
 ```
 
-构建和测试预设只选中原生端的官方套件、smoke、附加检查和队列并发测试。输出目录为 `build-linux-furi`。修改代码后重跑最后两条命令即可。
+这个预设只选中原生端的官方套件、smoke、附加检查、队列并发和线程生命周期测试。输出目录为 `build-linux-furi`。修改代码后重跑最后两条命令即可。
 
 ## 复现双后端对照
 
@@ -29,7 +29,7 @@ ctest --test-dir build-furi --output-on-failure
 python3 tests/furi/compare.py build-furi --rounds 20 > build-furi/pairs.csv
 ```
 
-在新的构建目录里省略 `FILPPER_TEST_LINUX_FURI=ON` 可以只测试现有实现。保留两个选项时，CTest 应列出 7 项，包括新增的原生队列并发测试。对照脚本每轮变换执行顺序，逐个启动独立进程，遇到超时、失败或断言数量变化就退出。CSV 写入标准输出，进度和中位数写入标准错误。
+在新的构建目录里省略 `FILPPER_TEST_LINUX_FURI=ON` 可以只测试 FreeRTOS。保留两个选项时，CTest 应列出 8 项。对照脚本每轮变换执行顺序，逐个启动独立进程，遇到超时、失败或断言数量变化就退出。CSV 写入标准输出，进度和中位数写入标准错误。
 
 ## 同一套测试如何接入
 
@@ -71,14 +71,14 @@ python3 tests/furi/compare.py build-furi --rounds 20 > build-furi/pairs.csv
 - 在虚拟机副本中临时反转框架自检断言，两端都报告 1 个失败并返回退出码 1。还原后重跑通过。
 - 默认完整程序编译通过，4 项测试全部通过，包括模拟蓝牙。Debian 12 的完整构建额外使用了 libdrm 头文件路径别名、提供 `strlcpy/strlcat` 的 libbsd，以及从子模块编译的 heatshrink 工具。核心测试无需这些依赖。
 
-以下命令也包含当前版本新增的队列测试。
+以下命令也包含当前版本新增的队列和生命周期测试。
 
 ```sh
 for sanitizer in address,undefined thread; do
     b="build-furi-${sanitizer%%,*}"
     cmake -G Ninja -B "$b" -DFILPPER_FURI_ONLY=ON -DFILPPER_TEST_LINUX_FURI=ON \
         -DCMAKE_C_FLAGS="-fno-omit-frame-pointer -fsanitize=$sanitizer"
-    cmake --build "$b" --target furi_official_linux furi_smoke_linux furi_contracts_linux furi_queue_linux
+    cmake --build "$b" --target furi_official_linux furi_smoke_linux furi_contracts_linux furi_queue_linux furi_lifecycle_linux
     UBSAN_OPTIONS=halt_on_error=1 TSAN_OPTIONS=halt_on_error=1 \
         ctest --test-dir "$b" -R '_linux$' --repeat until-fail:5 --output-on-failure
 done
@@ -88,6 +88,6 @@ done
 
 原生版使用 pthread、线程本地存储、条件变量、单调时钟和 `eventfd/ppoll`。复用官方事件循环、服务注册、发布订阅、日志与字符串代码。普通计时器有独立服务线程，释放时等待正在执行的回调结束。
 
-- 线程优先级只记录为元数据。没有模拟优先级继承、任意挂起线程、全局暂停调度、硬件中断和完整服务线程生命周期。
+- 线程优先级只记录为元数据。支持服务线程和线程自行挂起，未模拟优先级继承、任意挂起其他线程、全局暂停调度和硬件中断。
 - 临界区只协调使用同一把锁的代码。跨线程共享数据需要单独审查。普通计时器同步修改调度表、合并错过的周期，与 FreeRTOS 命令队列的细节有差异。
-- 官方测试只覆盖部分 Furi 行为。尚未把原生库接到桌面、HAL 事件分发或真实设备。当前结果不足以切换正式应用的后端。
+- 官方测试只覆盖部分 Furi 行为。桌面和 HAL 事件分发已经接入原生版，C0 真机仍需单独验证。

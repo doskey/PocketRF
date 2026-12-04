@@ -1,11 +1,12 @@
 # FilpperApp
 
-An all-in-one port of the official Flipper Zero firmware applications to the
-M5Stack CardputerZero (Raspberry Pi CM0, aarch64 Linux). Not affiliated with
-Flipper Devices; "Flipper" is their trademark. Licensed GPLv3 like upstream.
+An all-in-one port of the official Flipper Zero (F0) firmware applications to
+M5Stack Cardputer Zero (C0, Raspberry Pi CM0, aarch64 Linux). This project is
+independent of Flipper Devices. "Flipper" is their trademark. Licensed GPLv3 like upstream.
 
-The firmware's `furi` runtime runs on the FreeRTOS POSIX port inside a single
-Linux process. `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
+The build selects either the FreeRTOS POSIX port or a native Linux Furi
+prototype. The application runs in a single Linux process.
+`targets/cp0/furi_hal` implements the hardware abstraction layer
 (spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
 termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 framebuffer.
 
@@ -41,10 +42,17 @@ in `~/.filpper/sd` of the user who started it.
 
 ## Build
 
-Host (x86_64 or the device itself):
+Install the host dependencies on Debian 12. The icon generator needs the
+`heatshrink2` Python module or the `heatshrink` command. The commands below
+build the latter from the pinned submodule.
 
     git submodule update --init --recursive
-    sudo apt install cmake ninja-build protobuf-compiler python3-pil libasound2-dev libdbus-1-dev
+    sudo apt install build-essential cmake ninja-build pkg-config protobuf-compiler python3-protobuf python3-pil python3-colorlog libasound2-dev libdbus-1-dev dbus-daemon libdrm-dev libbsd-dev
+    make -C upstream/lib/heatshrink heatshrink
+    export PATH="$PWD/upstream/lib/heatshrink:$PATH"
+
+The default application build and package use FreeRTOS.
+
     cmake -B build -G Ninja && cmake --build build
 
 Package (`dist/filpperapp_<version>_<arch>.deb`):
@@ -62,9 +70,18 @@ concurrency tests, and the BLE test
 an RPC ping over the serial service, then switches to the Bluetooth remote
 app and checks HID key reports).
 
-The application uses FreeRTOS. Tag `v0.1.0-freertos` marks the baseline on
-`main`. For native Furi development on Linux, the following presets build
-and run just the four Linux core tests.
+Tag `v0.1.0-freertos` marks the baseline on `main`. The `linux-app` preset
+builds `build-linux-app/filpper` with native Linux Furi and the regular
+application registry and resources. The test preset also runs the core
+suites for both backends, the desktop integration test and the BLE mock.
+
+    cmake --preset linux-app
+    cmake --build --preset linux-app
+    ctest --preset linux-app
+
+See the [full application test report](tests/furi/app.md) for screenshots
+and platform limits. For faster iteration on the Linux core alone, use
+the following presets.
 
     cmake --preset linux-furi
     cmake --build --preset linux-furi
