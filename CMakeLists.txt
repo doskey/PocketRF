@@ -21,6 +21,7 @@ set(UP ${CMAKE_SOURCE_DIR}/upstream)
 set(CP0 ${CMAKE_SOURCE_DIR}/targets/cp0)
 
 option(FILPPER_DEBUG "Enable furi_assert and debug logging" ON)
+option(FILPPER_FURI_ONLY "Build only Furi and its host tests (no devices or app assets)" OFF)
 
 if(NOT EXISTS ${UP}/furi/furi.h)
     message(FATAL_ERROR "upstream submodule missing: git submodule update --init upstream")
@@ -108,6 +109,12 @@ list(FILTER FURI_CORE_SRC EXCLUDE REGEX "/(check|memmgr|memmgr_heap)\\.c$")
 add_library(furi STATIC ${FURI_CORE_SRC} ${UP}/furi/furi.c ${CP0}/furi_override/check.c ${CP0}/furi_override/memmgr.c ${CP0}/furi_override/freertos_hooks.c
     ${CP0}/print/printf_tiny.c ${CP0}/print/wrappers.c)
 target_link_libraries(furi PUBLIC freertos)
+
+enable_testing()
+include(cmake/furi_tests.cmake)
+if(FILPPER_FURI_ONLY)
+    return()
+endif()
 
 # Version info (lib/toolbox/version.c reads version.inc.h)
 execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR} rev-parse --short=8 HEAD
@@ -378,7 +385,6 @@ if(SDL2_FOUND)
 endif()
 install(TARGETS filpper RUNTIME DESTINATION bin)
 
-enable_testing()
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)
 target_include_directories(bluez_mock PRIVATE ${DBUS_INCLUDE_DIRS})
@@ -387,6 +393,3 @@ find_program(DBUS_DAEMON dbus-daemon)
 if(DBUS_DAEMON)
     add_test(NAME ble_mock COMMAND ${CMAKE_SOURCE_DIR}/tests/ble/run.sh ${CMAKE_BINARY_DIR})
 endif()
-add_executable(furi_smoke tests/furi_smoke.c)
-target_link_libraries(furi_smoke PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group)
-add_test(NAME furi_smoke COMMAND furi_smoke)
