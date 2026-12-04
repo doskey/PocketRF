@@ -1,0 +1,319 @@
+RUN furi_contracts
+furi_contracts PASS
+OK furi_contracts
+RUN furi_contracts_linux
+furi_contracts PASS
+OK furi_contracts_linux
+RUN furi_lifecycle_linux
+OK furi_lifecycle_linux
+RUN furi_official
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=1616.487 cpu_ms=1679.954 voluntary=82647 involuntary=3
+OK furi_official
+RUN furi_official_linux
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=243.300 cpu_ms=571.420 voluntary=236 involuntary=77416
+OK furi_official_linux
+RUN furi_queue_linux
+OK furi_queue_linux
+RUN furi_smoke
+furi_smoke: sum=10 delay100=101 ticks
+OK furi_smoke
+RUN furi_smoke_linux
+furi_smoke: sum=10 delay100=100 ticks
+OK furi_smoke_linux
+ALL_OK
+RUN furi_contracts
+furi_contracts PASS
+OK furi_contracts
+RUN furi_contracts_linux
+furi_contracts PASS
+OK furi_contracts_linux
+RUN furi_lifecycle_linux
+OK furi_lifecycle_linux
+RUN furi_official
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=1754.455 cpu_ms=1825.486 voluntary=82846 involuntary=2
+OK furi_official
+RUN furi_official_linux
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=241.359 cpu_ms=565.948 voluntary=248 involuntary=76369
+OK furi_official_linux
+RUN furi_queue_linux
+OK furi_queue_linux
+RUN furi_smoke
+furi_smoke: sum=10 delay100=101 ticks
+OK furi_smoke
+RUN furi_smoke_linux
+furi_smoke: sum=10 delay100=100 ticks
+OK furi_smoke_linux
+ALL_OK
+RUN furi_contracts
+furi_contracts PASS
+OK furi_contracts
+RUN furi_contracts_linux
+furi_contracts PASS
+OK furi_contracts_linux
+RUN furi_lifecycle_linux
+OK furi_lifecycle_linux
+RUN furi_official
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=1630.495 cpu_ms=1693.085 voluntary=82647 involuntary=8
+OK furi_official
+RUN furi_official_linux
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=241.045 cpu_ms=555.616 voluntary=282 involuntary=76141
+OK furi_official_linux
+RUN furi_queue_linux
+OK furi_queue_linux
+RUN furi_smoke
+furi_smoke: sum=10 delay100=101 ticks
+OK furi_smoke
+RUN furi_smoke_linux
+furi_smoke: sum=10 delay100=100 ticks
+OK furi_smoke_linux
+ALL_OK
+RUN furi_contracts
+furi_contracts PASS
+OK furi_contracts
+RUN furi_contracts_linux
+furi_contracts PASS
+OK furi_contracts_linux
+RUN furi_lifecycle_linux
+OK furi_lifecycle_linux
+RUN furi_official
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=1645.464 cpu_ms=1708.538 voluntary=82711 involuntary=7
+OK furi_official
+RUN furi_official_linux
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=240.528 cpu_ms=571.259 voluntary=289 involuntary=78383
+OK furi_official_linux
+RUN furi_queue_linux
+OK furi_queue_linux
+RUN furi_smoke
+furi_smoke: sum=10 delay100=101 ticks
+OK furi_smoke
+RUN furi_smoke_linux
+furi_smoke: sum=10 delay100=100 ticks
+OK furi_smoke_linux
+ALL_OK
+RUN furi_contracts
+furi_contracts PASS
+OK furi_contracts
+RUN furi_contracts_linux
+furi_contracts PASS
+OK furi_contracts_linux
+RUN furi_lifecycle_linux
+OK furi_lifecycle_linux
+RUN furi_official
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=1625.468 cpu_ms=1687.394 voluntary=82647 involuntary=8
+OK furi_official
+RUN furi_official_linux
+test_check()
+mu_test_furi_create_open()
+mu_test_furi_pubsub()
+mu_test_furi_memmgr()
+mu_test_furi_event_loop()
+mu_test_furi_event_loop_self_unsubscribe()
+mu_test_stdio()
+mu_test_errno_saving()
+mu_test_furi_primitives()
+furi_official tests=9 assertions=712 failures=0 wall_ms=241.993 cpu_ms=575.277 voluntary=243 involuntary=78197
+OK furi_official_linux
+RUN furi_queue_linux
+OK furi_queue_linux
+RUN furi_smoke
+furi_smoke: sum=10 delay100=101 ticks
+OK furi_smoke
+RUN furi_smoke_linux
+furi_smoke: sum=10 delay100=100 ticks
+OK furi_smoke_linux
+ALL_OK
+
+PASS queue 1
+PASS queue 2
+PASS queue 3
+PASS queue 4
+PASS queue 5
+PASS queue 6
+PASS queue 7
+PASS queue 8
+PASS queue 9
+PASS queue 10
+PASS queue 11
+PASS queue 12
+PASS queue 13
+PASS queue 14
+PASS queue 15
+PASS queue 16
+PASS queue 17
+PASS queue 18
+PASS queue 19
+PASS queue 20
+PASS queue 21
+PASS queue 22
+PASS queue 23
+PASS queue 24
+PASS queue 25
+PASS queue 26
+PASS queue 27
+PASS queue 28
+PASS queue 29
+PASS queue 30
+PASS queue 31
+PASS queue 32
+PASS queue 33
+PASS queue 34
+PASS queue 35
+PASS queue 36
+PASS queue 37
+PASS queue 38
+PASS queue 39
+PASS queue 40
+PASS queue 41
+PASS queue 42
+PASS queue 43
+PASS queue 44
+PASS queue 45
+PASS queue 46
+PASS queue 47
+PASS queue 48
+PASS queue 49
+PASS queue 50
+PASS queue 51
+PASS queue 52
+PASS queue 53
+PASS queue 54
+PASS queue 55
+PASS queue 56
+PASS queue 57
+PASS queue 58
+PASS queue 59
+PASS queue 60
+PASS queue 61
+PASS queue 62
+PASS queue 63
+PASS queue 64
+PASS queue 65
+PASS queue 66
+PASS queue 67
+PASS queue 68
+PASS queue 69
+PASS queue 70
+PASS queue 71
+PASS queue 72
+PASS queue 73
+PASS queue 74
+PASS queue 75
+PASS queue 76
+PASS queue 77
+PASS queue 78
+PASS queue 79
+PASS queue 80
+PASS queue 81
+PASS queue 82
+PASS queue 83
+PASS queue 84
+PASS queue 85
+PASS queue 86
+PASS queue 87
+PASS queue 88
+PASS queue 89
+PASS queue 90
+PASS queue 91
+PASS queue 92
+PASS queue 93
+PASS queue 94
+PASS queue 95
+PASS queue 96
+PASS queue 97
+PASS queue 98
+PASS queue 99
+PASS queue 100
+PASS single 1
+PASS single 2
+PASS single 3
+PASS single 4
+PASS single 5
+PASS single 6
+PASS single 7
+PASS single 8
+PASS single 9
+PASS single 10
+49388
+throttled=0x0
+QUEUE_OK
