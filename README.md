@@ -10,6 +10,17 @@ prototype. The application runs in a single Linux process.
 (spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
 termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 framebuffer.
 
+## C0 native package on Apple Silicon
+
+The [Mac build and installation guide](packaging/c0_native/README.md) covers
+the ARM64 Debian package with selected official F0 apps, public NFC tags,
+receive-only Sub-GHz and 28 built-in plugins. The build applies the project's
+patches to a temporary copy of the pinned firmware and leaves `upstream/`
+unchanged.
+
+See the [C0 queue benchmarks](tests/furi/results/c0-2026-12-05/README.md)
+and [hardware test results for the separate diagnostic app](tests/furi/results/c0-2026-12-05/interop.md).
+
 ## Hardware
 
 | Feature | Hardware | Backend |
