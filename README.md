@@ -62,8 +62,15 @@ concurrency tests, and the BLE test
 an RPC ping over the serial service, then switches to the Bluetooth remote
 app and checks HID key reports).
 
-The application always uses FreeRTOS. To compare its Furi core with the
-experimental Linux implementation on a Linux host, build both test runners.
+The application uses FreeRTOS. Tag `v0.1.0-freertos` marks the baseline on
+`main`. For native Furi development on Linux, the following presets build
+and run just the four Linux core tests.
+
+    cmake --preset linux-furi
+    cmake --build --preset linux-furi
+    ctest --preset linux-furi
+
+To compare both implementations, build both sets of tests.
 
     cmake -B build-furi -G Ninja -DFILPPER_FURI_ONLY=ON -DFILPPER_TEST_LINUX_FURI=ON
     cmake --build build-furi

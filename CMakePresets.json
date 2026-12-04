@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "linux-furi",
+      "displayName": "Linux native Furi development",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-linux-furi",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "FILPPER_DEBUG": "ON",
+        "FILPPER_FURI_ONLY": "ON",
+        "FILPPER_TEST_LINUX_FURI": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-furi",
+      "configurePreset": "linux-furi",
+      "targets": [
+        "furi_official_linux",
+        "furi_smoke_linux",
+        "furi_contracts_linux",
+        "furi_queue_linux"
+      ]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-furi",
+      "configurePreset": "linux-furi",
+      "filter": { "include": { "name": "^furi_.*_linux$" } },
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    }
+  ]
+}

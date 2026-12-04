@@ -4,9 +4,22 @@
 
 正式程序和安装包继续使用 FreeRTOS。原生库只链接到名称以 `_linux` 结尾的测试程序，默认不构建。
 
-## 复现
+## 日常开发
+
+主分支的注释标签 `v0.1.0-freertos` 指向 `c11a82b`，包含硬件移植和官方测试。Linux 原生 Furi 的开发分支是 `codex/linux-furi-prototype`。
 
 在 Linux 上从仓库根目录运行。需要 Git、GCC/G++、CMake 3.20 以上、Ninja、Python 3 和支持 `pthread_cond_clockwait`、`mallinfo2` 的 glibc。核心测试无需外设、root 权限、蓝牙服务或应用资源。与项目的常规构建一样，CMake 会在本地子模块工作区应用仓库补丁。建议使用干净副本。
+
+```sh
+git submodule update --init --recursive
+cmake --preset linux-furi
+cmake --build --preset linux-furi
+ctest --preset linux-furi
+```
+
+构建和测试预设只选中原生端的官方套件、smoke、附加检查和队列并发测试。输出目录为 `build-linux-furi`。修改代码后重跑最后两条命令即可。
+
+## 复现双后端对照
 
 ```sh
 git submodule update --init --recursive
