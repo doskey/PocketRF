@@ -1,0 +1,45 @@
+The desktop freezes a copy before an app launch. Copy the actual encoded
+frame size and check the length when loading frames from storage.
+
+--- a/applications/services/desktop/animations/animation_storage.c
++++ b/applications/services/desktop/animations/animation_storage.c
+@@ -298,7 +298,7 @@
+
+         if(storage_common_stat(storage, furi_string_get_cstr(filename), &file_info) != FSE_OK)
+             break;
+-        if(file_info.size > max_filesize) {
++        if(!file_info.size || file_info.size > max_filesize) {
+             FURI_LOG_E(
+                 TAG,
+                 "Filesize %llu, max: %zu (width %u, height %u)",
+@@ -320,6 +320,14 @@
+             break;
+         }
+         storage_file_close(file);
++        const uint8_t* frame = icon->frames[i];
++        if(frame[0]) {
++            if(file_info.size < 4 ||
++               file_info.size != 4u + frame[2] + ((size_t)frame[3] << 8))
++                break;
++        } else if(file_info.size != max_filesize) {
++            break;
++        }
+         frames_ok = true;
+     }
+
+--- a/applications/services/desktop/animations/views/bubble_animation_view.c
++++ b/applications/services/desktop/animations/views/bubble_animation_view.c
+@@ -271,8 +271,11 @@
+      * for compressed header
+      */
+     size_t max_bitmap_size = ROUND_UP_TO(icon_orig->width, 8) * icon_orig->height + 1;
+-    FURI_CONST_ASSIGN_PTR(icon_clone->frames[0], malloc(max_bitmap_size));
+-    memcpy((void*)icon_clone->frames[0], icon_orig->frames[0], max_bitmap_size);
++    const uint8_t* frame = icon_orig->frames[0];
++    size_t size = frame[0] ? 4u + frame[2] + ((size_t)frame[3] << 8) : max_bitmap_size;
++    furi_check(size <= max_bitmap_size);
++    FURI_CONST_ASSIGN_PTR(icon_clone->frames[0], malloc(size));
++    memcpy((void*)icon_clone->frames[0], frame, size);
+     FURI_CONST_ASSIGN(icon_clone->frame_count, 1);
+
+     return icon_clone;

@@ -1,6 +1,6 @@
 #pragma once
 #define GIT_COMMIT      "@FILPPER_GIT_COMMIT@"
-#define GIT_BRANCH      "main"
+#define GIT_BRANCH      "@FILPPER_GIT_BRANCH@"
 #define BUILD_DATE      "@FILPPER_BUILD_DATE@"
 #define VERSION         "FilpperApp @FILPPER_VERSION@ (Flipper 1.5.1)"
 #define TARGET          7

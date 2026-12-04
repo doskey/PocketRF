@@ -1,0 +1,79 @@
+Serialize RPC callback configuration and use atomic fields shared by
+the application, Bluetooth service and GUI. Publish the profile once,
+in the service that owns it.
+
+--- a/applications/services/bt/bt_service/bt_i.h
++++ b/applications/services/bt/bt_service/bt_i.h
+@@ -70,9 +70,9 @@
+     uint16_t max_packet_size;
+     BtSettings bt_settings;
+     BtKeysStorage* keys_storage;
+-    BtStatus status;
+-    bool beacon_active;
+-    FuriHalBleProfileBase* current_profile;
++    _Atomic BtStatus status;
++    _Atomic bool beacon_active;
++    _Atomic(FuriHalBleProfileBase*) current_profile;
+     FuriMessageQueue* message_queue;
+     NotificationApp* notification;
+     Gui* gui;
+--- a/applications/services/bt/bt_service/bt_api.c
++++ b/applications/services/bt/bt_service/bt_api.c
+@@ -22,13 +22,11 @@
+     // Wait for unlock
+     api_lock_wait_unlock_and_free(message.lock);
+
+-    bt->current_profile = profile_instance;
+     return profile_instance;
+ }
+
+ bool bt_profile_restore_default(Bt* bt) {
+-    bt->current_profile = bt_profile_start(bt, ble_profile_serial, NULL);
+-    return bt->current_profile != NULL;
++    return bt_profile_start(bt, ble_profile_serial, NULL) != NULL;
+ }
+
+ void bt_disconnect(Bt* bt) {
+--- a/applications/services/bt/bt_service/bt.c
++++ b/applications/services/bt/bt_service/bt.c
+@@ -273,12 +273,12 @@
+             bt->rpc_session = rpc_session_open(bt->rpc, RpcOwnerBle);
+             if(bt->rpc_session) {
+                 FURI_LOG_I(TAG, "Open RPC connection");
++                rpc_session_set_context(bt->rpc_session, bt);
+                 rpc_session_set_send_bytes_callback(bt->rpc_session, bt_rpc_send_bytes_callback);
++                ble_profile_serial_set_event_callback(
++                    bt->current_profile, RPC_BUFFER_SIZE, bt_serial_event_callback, bt);
+                 rpc_session_set_buffer_is_empty_callback(
+                     bt->rpc_session, bt_serial_buffer_is_empty_callback);
+-                rpc_session_set_context(bt->rpc_session, bt);
+-                ble_profile_serial_set_event_callback(
+-                    bt->current_profile, RPC_BUFFER_SIZE, bt_serial_event_callback, bt);
+                 ble_profile_serial_set_rpc_active(
+                     bt->current_profile, FuriHalBtSerialRpcStatusActive);
+             } else {
+--- a/applications/services/gui/view_dispatcher_i.h
++++ b/applications/services/gui/view_dispatcher_i.h
+@@ -23,7 +23,7 @@
+     ViewPort* view_port;
+     ViewDict_t views;
+
+-    View* current_view;
++    _Atomic(View*) current_view;
+
+     View* ongoing_input_view;
+     uint8_t ongoing_input;
+--- a/applications/services/rpc/rpc.c
++++ b/applications/services/rpc/rpc.c
+@@ -201,9 +201,11 @@
+         bytes_received += furi_stream_buffer_receive(
+             session->stream, buf + bytes_received, count - bytes_received, 0);
+         if(furi_stream_buffer_is_empty(session->stream)) {
++            furi_mutex_acquire(session->callbacks_mutex, FuriWaitForever);
+             if(session->buffer_is_empty_callback) {
+                 session->buffer_is_empty_callback(session->context);
+             }
++            furi_mutex_release(session->callbacks_mutex);
+         }
+         if(session->decode_error) {
+             /* never go out till RPC_EVENT_DISCONNECT come */

@@ -2,6 +2,18 @@
   "version": 2,
   "configurePresets": [
     {
+      "name": "linux-app",
+      "displayName": "Full application with Linux native Furi",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-linux-app",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "FILPPER_DEBUG": "ON",
+        "FILPPER_FURI_ONLY": "OFF",
+        "FILPPER_APP_LINUX_FURI": "ON"
+      }
+    },
+    {
       "name": "linux-furi",
       "displayName": "Linux native Furi development",
       "generator": "Ninja",
@@ -16,17 +28,28 @@
   ],
   "buildPresets": [
     {
+      "name": "linux-app",
+      "configurePreset": "linux-app"
+    },
+    {
       "name": "linux-furi",
       "configurePreset": "linux-furi",
       "targets": [
         "furi_official_linux",
         "furi_smoke_linux",
         "furi_contracts_linux",
-        "furi_queue_linux"
+        "furi_queue_linux",
+        "furi_lifecycle_linux"
       ]
     }
   ],
   "testPresets": [
+    {
+      "name": "linux-app",
+      "configurePreset": "linux-app",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
     {
       "name": "linux-furi",
       "configurePreset": "linux-furi",

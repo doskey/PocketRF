@@ -44,6 +44,11 @@ int main(int argc, char** argv) {
 
     furi_init();
     furi_log_add_handler((FuriLogHandler){.callback = cp0_log_to_stderr, .context = NULL});
+#ifdef CP0_LINUX_FURI
+    FURI_LOG_I(TAG, "Furi runtime: Linux");
+#else
+    FURI_LOG_I(TAG, "Furi runtime: FreeRTOS");
+#endif
     furi_hal_init_early();
     cp0_io_start();
 

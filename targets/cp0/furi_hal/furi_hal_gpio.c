@@ -33,14 +33,14 @@ GPIO_TypeDef cp0_gpio_chip_buttons = {.kind = Cp0GpioKindButton, .name = "button
 GPIO_TypeDef cp0_gpio_chip_spi_cs = {.kind = Cp0GpioKindSpiCs, .name = "spi-cs"};
 
 typedef struct {
-    int fd; /* line request fd, -1 when not requested */
+    _Atomic int fd; /* line request fd, -1 when not requested */
     GpioMode mode;
     GpioPull pull;
     bool output_value;
-    GpioExtiCallback callback;
+    _Atomic GpioExtiCallback callback;
     void* context;
-    bool int_enabled;
-    Cp0GpioCaptureCallback capture;
+    _Atomic bool int_enabled;
+    _Atomic Cp0GpioCaptureCallback capture;
     void* capture_context;
     uint32_t capture_timeout_us;
     uint64_t capture_last_ns;
@@ -51,26 +51,19 @@ typedef struct {
     bool capture_pending;
 } Cp0SocLine;
 
-static Cp0SocLine soc_lines[CP0_SOC_LINES];
+static Cp0SocLine soc_lines[CP0_SOC_LINES] = {
+    [0 ... CP0_SOC_LINES - 1] = {.fd = -1},
+};
 static int soc_chip_fd = -2; /* -2: not opened yet, -1: unavailable */
-static bool soc_lines_initialized = false;
 
-static volatile bool button_state[InputKeyMAX];
+static _Atomic bool button_state[InputKeyMAX];
 typedef struct {
-    GpioExtiCallback callback;
+    _Atomic GpioExtiCallback callback;
     void* context;
-    bool ready;
+    _Atomic bool ready;
 } Cp0ButtonIrq;
 
 static Cp0ButtonIrq button_int[InputKeyMAX];
-
-static void soc_lines_init(void) {
-    if(soc_lines_initialized) return;
-    for(size_t i = 0; i < CP0_SOC_LINES; i++) {
-        soc_lines[i].fd = -1;
-    }
-    soc_lines_initialized = true;
-}
 
 static int soc_chip(void) {
     if(soc_chip_fd == -2) {
@@ -92,7 +85,6 @@ static void soc_release(Cp0SocLine* line) {
 }
 
 static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
-    soc_lines_init();
     furi_check(offset < CP0_SOC_LINES);
     Cp0SocLine* line = &soc_lines[offset];
     soc_release(line);
@@ -164,7 +156,6 @@ static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
 }
 
 static void soc_write(uint16_t offset, bool state) {
-    soc_lines_init();
     if(offset >= CP0_SOC_LINES) return;
     Cp0SocLine* line = &soc_lines[offset];
     line->output_value = state;
@@ -174,7 +165,6 @@ static void soc_write(uint16_t offset, bool state) {
 }
 
 static bool soc_read(uint16_t offset) {
-    soc_lines_init();
     if(offset >= CP0_SOC_LINES) return false;
     Cp0SocLine* line = &soc_lines[offset];
     if(line->fd < 0) return line->output_value;
@@ -214,16 +204,17 @@ void furi_hal_gpio_add_int_callback(const GpioPin* gpio, GpioExtiCallback cb, vo
     furi_check(cb);
     if(gpio->port->kind == Cp0GpioKindButton) {
         furi_check(gpio->pin < InputKeyMAX);
+        FURI_CRITICAL_ENTER();
         furi_check(button_int[gpio->pin].callback == NULL);
         button_int[gpio->pin].callback = cb;
         button_int[gpio->pin].context = ctx;
         button_int[gpio->pin].ready = true;
+        FURI_CRITICAL_EXIT();
     } else if(gpio->port->kind == Cp0GpioKindSoc) {
-        soc_lines_init();
         Cp0SocLine* line = &soc_lines[gpio->pin];
         furi_check(line->callback == NULL);
-        line->callback = cb;
         line->context = ctx;
+        line->callback = cb;
         line->int_enabled = true;
     }
 }
@@ -249,12 +240,14 @@ void furi_hal_gpio_disable_int_callback(const GpioPin* gpio) {
 void furi_hal_gpio_remove_int_callback(const GpioPin* gpio) {
     furi_check(gpio);
     if(gpio->port->kind == Cp0GpioKindButton) {
+        FURI_CRITICAL_ENTER();
         button_int[gpio->pin].callback = NULL;
         button_int[gpio->pin].context = NULL;
         button_int[gpio->pin].ready = false;
+        FURI_CRITICAL_EXIT();
     } else if(gpio->port->kind == Cp0GpioKindSoc) {
         soc_lines[gpio->pin].int_enabled = false;
-        __atomic_store_n(&soc_lines[gpio->pin].callback, NULL, __ATOMIC_RELEASE);
+        soc_lines[gpio->pin].callback = NULL;
         cp0_irq_sync();
         soc_lines[gpio->pin].context = NULL;
     }
@@ -292,7 +285,9 @@ void cp0_gpio_button_set(uint8_t button, bool pressed) {
     if(button_state[button] == pressed) return;
     button_state[button] = pressed;
     Cp0ButtonIrq* irq = &button_int[button];
+    FURI_CRITICAL_ENTER();
     if(irq->callback && irq->ready) irq->callback(irq->context);
+    FURI_CRITICAL_EXIT();
 }
 
 static uint64_t monotonic_ns(void) {
@@ -309,7 +304,6 @@ bool cp0_gpio_capture_start(
     void* context) {
     furi_check(pin && callback);
     if(pin->port->kind != Cp0GpioKindSoc || soc_chip() < 0) return false;
-    soc_lines_init();
     Cp0SocLine* line = &soc_lines[pin->pin];
     soc_release(line);
     line->capture = NULL;
@@ -341,15 +335,14 @@ bool cp0_gpio_capture_start(
     line->capture_timed_out = true;
     line->capture_filter_ns = 0;
     line->capture_pending = false;
-    __atomic_store_n(&line->capture, callback, __ATOMIC_RELEASE);
+    line->capture = callback;
     return true;
 }
 
 void cp0_gpio_capture_stop(const GpioPin* pin) {
     if(pin->port->kind != Cp0GpioKindSoc) return;
-    soc_lines_init();
     Cp0SocLine* line = &soc_lines[pin->pin];
-    __atomic_store_n(&line->capture, NULL, __ATOMIC_RELEASE);
+    line->capture = NULL;
     cp0_irq_sync(); /* a capture pass may still be using the callback and fd */
     soc_release(line);
     line->mode = GpioModeAnalog;
@@ -357,13 +350,11 @@ void cp0_gpio_capture_stop(const GpioPin* pin) {
 
 void cp0_gpio_capture_set_timeout(const GpioPin* pin, uint32_t timeout_us) {
     if(pin->port->kind != Cp0GpioKindSoc) return;
-    soc_lines_init();
     soc_lines[pin->pin].capture_timeout_us = timeout_us;
 }
 
 void cp0_gpio_capture_set_filter(const GpioPin* pin, uint32_t filter_us) {
     if(pin->port->kind != Cp0GpioKindSoc) return;
-    soc_lines_init();
     soc_lines[pin->pin].capture_filter_ns = (uint64_t)filter_us * 1000u;
 }
 
@@ -400,7 +391,7 @@ static void capture_edge_filtered(Cp0SocLine* line, Cp0GpioCaptureCallback cb, b
 }
 
 static void capture_poll(Cp0SocLine* line) {
-    Cp0GpioCaptureCallback cb = __atomic_load_n(&line->capture, __ATOMIC_ACQUIRE);
+    Cp0GpioCaptureCallback cb = line->capture;
     if(!cb || line->fd < 0) return;
     struct gpio_v2_line_event events[64];
     for(;;) {
@@ -437,7 +428,6 @@ static void capture_poll(Cp0SocLine* line) {
 
 int cp0_gpio_line_fd(const GpioPin* pin) {
     if(pin->port->kind != Cp0GpioKindSoc) return -1;
-    soc_lines_init();
     return soc_lines[pin->pin].fd;
 }
 
@@ -455,7 +445,6 @@ bool cp0_gpio_line_get(int fd) {
 }
 
 void cp0_gpio_poll(void) {
-    if(!soc_lines_initialized) return;
     for(size_t i = 0; i < CP0_SOC_LINES; i++) {
         Cp0SocLine* line = &soc_lines[i];
         if(line->capture) {
@@ -466,7 +455,7 @@ void cp0_gpio_poll(void) {
         struct gpio_v2_line_event events[16];
         ssize_t n = read(line->fd, events, sizeof(events));
         for(ssize_t e = 0; n > 0 && e < n / (ssize_t)sizeof(events[0]); e++) {
-            GpioExtiCallback cb = __atomic_load_n(&line->callback, __ATOMIC_ACQUIRE);
+            GpioExtiCallback cb = line->callback;
             if(!cb || !line->int_enabled) break;
             cb(line->context);
         }

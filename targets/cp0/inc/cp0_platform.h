@@ -108,7 +108,11 @@ void cp0_display_hold(bool hold);
 void cp0_display_set_hold_hook(void (*hook)(bool hold));
 
 /** True on threads created by the FreeRTOS port (set in port.c). */
+#ifdef CP0_LINUX_FURI
+#define cp0_port_is_task 0
+#else
 extern __thread int cp0_port_is_task;
+#endif
 /** Start the IRQ thread. */
 void cp0_irq_start(void);
 

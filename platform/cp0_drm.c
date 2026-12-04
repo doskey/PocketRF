@@ -36,9 +36,15 @@
 #include <cp0_platform.h>
 #include <furi.h>
 
+#if __has_include(<drm/drm.h>)
 #include <drm/drm.h>
 #include <drm/drm_fourcc.h>
 #include <drm/drm_mode.h>
+#else
+#include <libdrm/drm.h>
+#include <libdrm/drm_fourcc.h>
+#include <libdrm/drm_mode.h>
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>

@@ -31,6 +31,10 @@ export DBUS_SYSTEM_BUS_ADDRESS=$(head -1 "$OUT/addr")
 
 # Bluetooth on (bt settings SavedStruct: magic 0x19, version 0, enabled=1)
 export FILPPER_HOME=$OUT/home
+export FILPPER_SD="$FILPPER_HOME/sd" FILPPER_RESOURCES="$BUILD/resources"
+export FILPPER_CAP_POWER=0 FILPPER_NFC_OVERLAY=0 FILPPER_NO_RT=1
+export FILPPER_SPI_NFC=/dev/null FILPPER_SPI_SUBGHZ=/dev/null FILPPER_GPIOCHIP=/dev/null
+export FILPPER_AUDIO_DEVICE=null FILPPER_BT=1
 mkdir -p "$FILPPER_HOME/sd/.int"
 printf '\x19\x00\x01\x00\x00\x00\x00\x00\x01' > "$FILPPER_HOME/sd/.int/.bt.settings"
 sed "s|\$OUT|$OUT|g" "$HERE/script.txt" > "$OUT/script.txt"

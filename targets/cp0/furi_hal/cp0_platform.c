@@ -1,7 +1,6 @@
 #include <cp0_platform.h>
 #include <cp0_gpio.h>
-#include <FreeRTOS.h>
-#include <task.h>
+#include <furi.h>
 #include <cp0_usb_gadget.h>
 #include <cp0_cap.h>
 #include <errno.h>
@@ -180,16 +179,30 @@ void cp0_platform_restart(void) {
 
 #define CP0_IRQ_HOOKS 32
 
+#ifdef CP0_LINUX_FURI
+/* Removal must wait for callbacks that still own the old context.
+ * Recursion permits a hook to unregister itself. */
+static pthread_mutex_t irq_mutex = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+static void irq_lock(void) { pthread_mutex_lock(&irq_mutex); }
+static void irq_unlock(void) { pthread_mutex_unlock(&irq_mutex); }
+#else
+/* Never park a FreeRTOS task on a mutex held by a preempted task. */
+static void irq_lock(void) {}
+static void irq_unlock(void) {}
+#endif
+
 static struct {
     Cp0IrqHook hook;
     void* context;
 } cp0_irq_hooks[CP0_IRQ_HOOKS];
 
 void cp0_irq_hook_add(Cp0IrqHook hook, void* context) {
+    irq_lock();
     for(int i = 0; i < CP0_IRQ_HOOKS; i++) {
         if(!cp0_irq_hooks[i].hook) {
             cp0_irq_hooks[i].context = context;
             __atomic_store_n(&cp0_irq_hooks[i].hook, hook, __ATOMIC_RELEASE);
+            irq_unlock();
             return;
         }
     }
@@ -197,13 +210,17 @@ void cp0_irq_hook_add(Cp0IrqHook hook, void* context) {
 }
 
 void cp0_irq_hook_remove(Cp0IrqHook hook, void* context) {
+    irq_lock();
     for(int i = 0; i < CP0_IRQ_HOOKS; i++) {
         if(cp0_irq_hooks[i].hook == hook && cp0_irq_hooks[i].context == context) {
             __atomic_store_n(&cp0_irq_hooks[i].hook, NULL, __ATOMIC_RELEASE);
-            cp0_irq_sync();
-            return;
+            break;
         }
     }
+    irq_unlock();
+#ifndef CP0_LINUX_FURI
+    cp0_irq_sync();
+#endif
 }
 
 static void (*volatile cp0_quiet_begin_hook)(void);
@@ -253,28 +270,35 @@ void cp0_display_bus_end(void) {
     if(hook) hook();
 }
 
-static volatile bool cp0_irq_busy;
+static _Atomic bool cp0_irq_busy;
 static __thread bool cp0_irq_in_dispatch;
 
 void cp0_irq_dispatch(void) {
+    irq_lock();
     cp0_irq_busy = true;
     cp0_irq_in_dispatch = true;
     cp0_gpio_poll();
     cp0_irq_hooks_run();
     cp0_irq_in_dispatch = false;
     cp0_irq_busy = false;
+    irq_unlock();
 }
 
 void cp0_irq_sync(void) {
     if(cp0_irq_in_dispatch) return; /* unregistering from inside a callback */
+#ifdef CP0_LINUX_FURI
+    irq_lock();
+    irq_unlock();
+#else
     /* Bounded: a hook that blocks on something the caller holds must not hang us. */
     for(int i = 0; cp0_irq_busy && i < 100; i++) {
-        if(cp0_port_is_task && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
-            vTaskDelay(1); /* lets Cp0Irq (highest priority) finish its pass */
+        if(cp0_port_is_task && furi_kernel_is_running()) {
+            furi_delay_tick(1);
         } else {
             cp0_sleep_us(500);
         }
     }
+#endif
 }
 
 void cp0_irq_hooks_run(void) {

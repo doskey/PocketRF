@@ -1,0 +1,41 @@
+The GUI and timer service read and update animation state on different threads.
+
+--- a/applications/services/gui/icon_animation_i.h
++++ b/applications/services/gui/icon_animation_i.h
+@@ -12,8 +12,8 @@
+ struct IconAnimation {
+     const Icon* icon;
+-    uint8_t frame;
+-    bool animating;
++    _Atomic uint8_t frame;
++    _Atomic bool animating;
+     FuriTimer* timer;
+     IconAnimationCallback callback;
+     void* callback_context;
+ };
+--- a/applications/services/gui/icon_animation.c
++++ b/applications/services/gui/icon_animation.c
+@@ -2,6 +2,7 @@
+ #include "icon_i.h" // IWYU pragma: keep
+
+ #include <furi.h>
++#include <stdatomic.h>
+
+ IconAnimation* icon_animation_alloc(const Icon* icon) {
+     furi_check(icon);
+@@ -34,7 +35,7 @@
+ }
+
+ const uint8_t* icon_animation_get_data(const IconAnimation* instance) {
+-    return instance->icon->frames[instance->frame];
++    return instance->icon->frames[atomic_load(&instance->frame)];
+ }
+
+ void icon_animation_next_frame(IconAnimation* instance) {
+@@ -93,5 +94,5 @@
+ bool icon_animation_is_last_frame(const IconAnimation* instance) {
+     furi_check(instance);
+
+-    return instance->icon->frame_count - instance->frame <= 1;
++    return instance->icon->frame_count - atomic_load(&instance->frame) <= 1;
+ }

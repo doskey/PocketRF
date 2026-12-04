@@ -73,7 +73,16 @@ static int32_t timer_thread(void* arg) {
 static void init_service(void) {
     wait_init(&service);
     worker = furi_thread_alloc_ex("TimersSrv", 4096, timer_thread, NULL);
+    furi_thread_set_priority(worker, FuriThreadPriorityLow);
     furi_thread_start(worker);
+}
+
+void furi_timer_set_thread_priority(FuriTimerThreadPriority priority) {
+    pthread_once(&once, init_service);
+    furi_thread_set_priority(
+        worker,
+        priority == FuriTimerThreadPriorityElevated ? FuriThreadPriorityNormal :
+                                                      FuriThreadPriorityLow);
 }
 
 FuriTimer* furi_timer_alloc(FuriTimerCallback cb, FuriTimerType type, void* context) {

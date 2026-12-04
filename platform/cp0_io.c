@@ -70,9 +70,9 @@ static struct {
     const Cp0Theme* theme;
     FuriMutex* mutex;
     uint8_t frame[CP0_FLIPPER_FB_SIZE];
-    volatile bool dirty;
-    volatile uint32_t led; /* 0x00RRGGBB */
-    volatile bool quit;
+    _Atomic bool dirty;
+    _Atomic uint32_t led; /* 0x00RRGGBB */
+    _Atomic bool quit;
     FuriMessageQueue* chars;
     uint16_t lcd[CP0_LCD_WIDTH * CP0_LCD_HEIGHT];
 } cp0_io;

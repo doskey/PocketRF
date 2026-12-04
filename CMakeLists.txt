@@ -110,10 +110,33 @@ add_library(furi STATIC ${FURI_CORE_SRC} ${UP}/furi/furi.c ${CP0}/furi_override/
     ${CP0}/print/printf_tiny.c ${CP0}/print/wrappers.c)
 target_link_libraries(furi PUBLIC freertos)
 
+option(FILPPER_TEST_LINUX_FURI "Build the Linux Furi core tests alongside FreeRTOS" OFF)
+option(FILPPER_APP_LINUX_FURI "Use Linux native Furi in the full filpper application" OFF)
+if(FILPPER_TEST_LINUX_FURI OR FILPPER_APP_LINUX_FURI)
+    include(cmake/furi_linux.cmake)
+endif()
+
 enable_testing()
 include(cmake/furi_tests.cmake)
 if(FILPPER_FURI_ONLY)
     return()
+endif()
+
+if(FILPPER_APP_LINUX_FURI)
+    set(APP_RUNTIME furi_linux)
+else()
+    set(APP_RUNTIME furi freertos)
+endif()
+message(STATUS "filpper runtime: ${APP_RUNTIME}")
+
+# F0 uses strlcpy/strlcat. Older glibc hosts (including Debian 12)
+# provide these through libbsd.
+include(CheckFunctionExists)
+check_function_exists(strlcpy FILPPER_HAS_STRLCPY)
+if(NOT FILPPER_HAS_STRLCPY)
+    find_library(FILPPER_BSD bsd REQUIRED)
+    target_compile_options(filpper_options INTERFACE "SHELL:-include bsd/string.h")
+    target_link_libraries(filpper_options INTERFACE ${FILPPER_BSD})
 endif()
 
 # Version info (lib/toolbox/version.c reads version.inc.h)
@@ -122,6 +145,12 @@ execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR} rev-parse --short=8 HEAD
 if(NOT FILPPER_GIT_COMMIT)
     set(FILPPER_GIT_COMMIT "unknown")
 endif()
+execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR} symbolic-ref --short -q HEAD
+    OUTPUT_VARIABLE FILPPER_GIT_BRANCH OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT FILPPER_GIT_BRANCH)
+    set(FILPPER_GIT_BRANCH "unknown")
+endif()
+string(REPLACE "\"" "\\\"" FILPPER_GIT_BRANCH "${FILPPER_GIT_BRANCH}")
 string(TIMESTAMP FILPPER_BUILD_DATE "%d-%m-%Y")
 set(FILPPER_VERSION "0.1.0")
 configure_file(${CP0}/inc/version.inc.h.in ${CMAKE_BINARY_DIR}/generated/version.inc.h)
@@ -138,7 +167,7 @@ target_include_directories(filpper_options INTERFACE ${CMAKE_BINARY_DIR}/generat
 # CardputerZero furi_hal (Linux backends)
 file(GLOB CP0_HAL_SRC ${CP0}/furi_hal/*.c)
 add_library(cp0_hal STATIC ${CP0_HAL_SRC})
-target_link_libraries(cp0_hal PUBLIC furi)
+target_link_libraries(cp0_hal PUBLIC ${APP_RUNTIME})
 find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(ALSA QUIET alsa)
@@ -160,7 +189,7 @@ add_library(cp0_ble STATIC ${CP0_BLE_SRC}
     ${BG}/services/dev_info_service.c
     ${BG}/services/serial_service.c
     ${BG}/profiles/serial_profile.c)
-target_link_libraries(cp0_ble PUBLIC furi)
+target_link_libraries(cp0_ble PUBLIC ${APP_RUNTIME})
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(DBUS REQUIRED dbus-1)
 endif()
@@ -223,7 +252,7 @@ list(APPEND FLIPPER_PROTO_LIBS_SRC ${PROTO_GEN_SRC})
 
 add_library(flipper_libs STATIC ${FLIPPER_LIBS_SRC} ${FLIPPER_PROTO_LIBS_SRC})
 target_include_directories(flipper_libs PUBLIC ${HS})
-target_link_libraries(flipper_libs PUBLIC furi)
+target_link_libraries(flipper_libs PUBLIC ${APP_RUNTIME})
 
 # ---------------------------------------------------------------------------
 # Applications: registry + sources generated from upstream application.fam files
@@ -374,7 +403,7 @@ add_executable(filpper
 target_include_directories(filpper PRIVATE ${GEN} ${CMAKE_SOURCE_DIR}/platform ${FILPPER_APP_INCLUDES})
 target_compile_definitions(filpper PRIVATE ${FILPPER_APP_DEFINES}
     FILPPER_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/filpperapp/resources")
-target_link_libraries(filpper PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
+target_link_libraries(filpper PRIVATE -Wl,--start-group ${APP_RUNTIME} cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(SDL2 QUIET sdl2)
 endif()
@@ -385,6 +414,13 @@ if(SDL2_FOUND)
 endif()
 install(TARGETS filpper RUNTIME DESTINATION bin)
 
+# Exercise the same executable and resources that ship with the app.
+add_dependencies(filpper filpper_resources)
+add_test(NAME app_desktop COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_SOURCE_DIR}/tests/desktop.py $<TARGET_FILE:filpper> ${FILPPER_RES_DIR}
+    $<IF:$<BOOL:${FILPPER_APP_LINUX_FURI}>,Linux,FreeRTOS>)
+set_tests_properties(app_desktop PROPERTIES LABELS "app" TIMEOUT 60)
+
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)
 target_include_directories(bluez_mock PRIVATE ${DBUS_INCLUDE_DIRS})
@@ -392,4 +428,5 @@ target_link_libraries(bluez_mock PRIVATE ${DBUS_LIBRARIES})
 find_program(DBUS_DAEMON dbus-daemon)
 if(DBUS_DAEMON)
     add_test(NAME ble_mock COMMAND ${CMAKE_SOURCE_DIR}/tests/ble/run.sh ${CMAKE_BINARY_DIR})
+    set_tests_properties(ble_mock PROPERTIES LABELS "app" TIMEOUT 45)
 endif()

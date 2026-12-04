@@ -1,0 +1,80 @@
+Draw a local snapshot while the power service updates the battery status.
+
+--- a/applications/services/power/power_service/power.c
++++ b/applications/services/power/power_service/power.c
+@@ -17,15 +17,19 @@
+ static void power_draw_battery_callback(Canvas* canvas, void* context) {
+     furi_assert(context);
+     Power* power = context;
++    FURI_CRITICAL_ENTER();
++    const PowerInfo info = power->info;
++    const PowerState state = power->state;
++    FURI_CRITICAL_EXIT();
+     canvas_draw_icon(canvas, 0, 0, &I_Battery_26x8);
+
+-    if(power->info.gauge_is_ok) {
+-        canvas_draw_box(canvas, 2, 2, (power->info.charge + 4) / 5, 4);
+-
+-        if(power->info.voltage_battery_charge_limit < 4.2f) {
++    if(info.gauge_is_ok) {
++        canvas_draw_box(canvas, 2, 2, (info.charge + 4) / 5, 4);
++
++        if(info.voltage_battery_charge_limit < 4.2f) {
+             // Battery charge voltage limit is modified, indicate with cross pattern
+             canvas_invert_color(canvas);
+-            uint8_t battery_bar_width = (power->info.charge + 4) / 5;
++            uint8_t battery_bar_width = (info.charge + 4) / 5;
+             bool cross_odd = false;
+             // Start 1 further in from the battery bar's x position
+             for(uint8_t x = 3; x <= battery_bar_width; x++) {
+@@ -37,7 +41,7 @@
+             canvas_invert_color(canvas);
+         }
+
+-        if(power->state == PowerStateCharging) {
++        if(state == PowerStateCharging) {
+             canvas_set_bitmap_mode(canvas, 1);
+             canvas_set_color(canvas, ColorWhite);
+             // -1 used here to overflow u8 number and render is outside of the area
+@@ -81,8 +85,16 @@
+
+     const bool need_refresh = (power->info.charge != info.charge) ||
+                               (power->info.is_charging != info.is_charging);
++    FURI_CRITICAL_ENTER();
+     power->info = info;
++    FURI_CRITICAL_EXIT();
+     return need_refresh;
++}
++
++static void power_set_charging_state(Power* power, PowerState state) {
++    FURI_CRITICAL_ENTER();
++    power->state = state;
++    FURI_CRITICAL_EXIT();
+ }
+
+ static void power_check_charging_state(Power* power) {
+@@ -92,21 +104,21 @@
+         if((power->info.charge == 100) || (furi_hal_power_is_charging_done())) {
+             if(power->state != PowerStateCharged) {
+                 notification_internal_message(notification, &sequence_charged);
+-                power->state = PowerStateCharged;
++                power_set_charging_state(power, PowerStateCharged);
+                 power->event.type = PowerEventTypeFullyCharged;
+                 furi_pubsub_publish(power->event_pubsub, &power->event);
+             }
+
+         } else if(power->state != PowerStateCharging) {
+             notification_internal_message(notification, &sequence_charging);
+-            power->state = PowerStateCharging;
++            power_set_charging_state(power, PowerStateCharging);
+             power->event.type = PowerEventTypeStartCharging;
+             furi_pubsub_publish(power->event_pubsub, &power->event);
+         }
+
+     } else if(power->state != PowerStateNotCharging) {
+         notification_internal_message(notification, &sequence_not_charging);
+-        power->state = PowerStateNotCharging;
++        power_set_charging_state(power, PowerStateNotCharging);
+         power->event.type = PowerEventTypeStopCharging;
+         furi_pubsub_publish(power->event_pubsub, &power->event);
+     }
