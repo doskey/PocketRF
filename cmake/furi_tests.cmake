@@ -21,7 +21,8 @@ function(add_furi_tests backend suffix)
         tests/furi/official.c ${FURI_SUITE} ${UP}/lib/print/wrappers.c)
     target_include_directories(furi_official${suffix} PRIVATE ${UNIT_TESTS})
     add_executable(furi_smoke${suffix} tests/furi_smoke.c)
-    foreach(target furi_official${suffix} furi_smoke${suffix})
+    add_executable(furi_contracts${suffix} tests/furi/contracts.c)
+    foreach(target furi_official${suffix} furi_smoke${suffix} furi_contracts${suffix})
         target_link_libraries(${target} PRIVATE
             -Wl,--start-group ${backend} ${ARGN} furi_test_hal -Wl,--end-group m)
         target_link_options(${target} PRIVATE -Wl,--gc-sections)
@@ -31,3 +32,21 @@ function(add_furi_tests backend suffix)
 endfunction()
 
 add_furi_tests(furi "" freertos)
+
+# Side-by-side experiments only: the filpper executable always links furi.
+option(FILPPER_TEST_LINUX_FURI "Also build the Linux Furi prototype and run the same tests" OFF)
+if(FILPPER_TEST_LINUX_FURI)
+    set(LINUX_FURI ${CP0}/furi_linux)
+    set(CORE ${UP}/furi/core)
+    add_library(furi_linux STATIC
+        ${LINUX_FURI}/thread.c ${LINUX_FURI}/sync.c ${LINUX_FURI}/timer.c
+        ${CORE}/log.c ${CORE}/pubsub.c ${CORE}/record.c ${CORE}/string.c
+        ${CORE}/event_loop.c ${CORE}/event_loop_tick.c ${CORE}/event_loop_timer.c
+        ${CP0}/furi_override/check.c ${CP0}/furi_override/memmgr.c
+        ${CP0}/print/printf_tiny.c ${CP0}/print/wrappers.c)
+    target_compile_definitions(furi_linux PRIVATE CP0_LINUX_FURI)
+    target_include_directories(furi_linux BEFORE PRIVATE ${LINUX_FURI}/notify)
+    target_link_libraries(furi_linux PUBLIC filpper_options pthread)
+    add_furi_tests(furi_linux "_linux")
+    target_include_directories(furi_official_linux BEFORE PRIVATE ${LINUX_FURI}/notify)
+endif()

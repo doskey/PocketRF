@@ -6,8 +6,12 @@
  * restores the terminal/display via the registered hook, then aborts. */
 #include <core/check.h>
 #include <core/common_defines.h>
+#ifdef CP0_LINUX_FURI
+#include <core/thread.h>
+#else
 #include <FreeRTOS.h>
 #include <task.h>
+#endif
 #include <dlfcn.h>
 #include <execinfo.h>
 #include <signal.h>
@@ -32,11 +36,19 @@ static const char* cp0_check_resolve_message(const char* fallback) {
     return message;
 }
 
-static void cp0_check_report(const char* kind, const char* message) {
-    const char* name = NULL;
+static const char* cp0_task_name(void) {
+#ifdef CP0_LINUX_FURI
+    return furi_thread_get_name(furi_thread_get_current_id());
+#else
     if(xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
-        name = pcTaskGetName(NULL);
+        return pcTaskGetName(NULL);
     }
+    return NULL;
+#endif
+}
+
+static void cp0_check_report(const char* kind, const char* message) {
+    const char* name = cp0_task_name();
     fprintf(stderr, "\r\n\033[0;31m[%s] [%s] %s\033[0m\r\n", kind, name ? name : "main", message);
     void* frames[32];
     int count = backtrace(frames, 32);
@@ -61,8 +73,7 @@ FURI_NORETURN void __furi_halt_implementation(void) {
  * symbolized against the unstripped build (addr2line -e filpper <offset>). */
 static void cp0_fatal_signal(int sig, siginfo_t* info, void* uctx) {
     UNUSED(uctx);
-    const char* name = NULL;
-    if(xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) name = pcTaskGetName(NULL);
+    const char* name = cp0_task_name();
     Dl_info dl;
     void* base = dladdr((void*)cp0_fatal_signal, &dl) ? dl.dli_fbase : NULL;
     fprintf(

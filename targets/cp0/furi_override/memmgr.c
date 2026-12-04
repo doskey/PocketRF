@@ -8,7 +8,7 @@
 #include <core/memmgr.h>
 #include <core/memmgr_heap.h>
 #include <core/check.h>
-#include <FreeRTOS.h>
+#include <FreeRTOSConfig.h>
 #include <malloc.h>
 #include <stdint.h>
 #include <string.h>
