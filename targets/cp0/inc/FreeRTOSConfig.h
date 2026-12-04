@@ -7,7 +7,7 @@
 #define configSUPPORT_STATIC_ALLOCATION  1
 #define configSUPPORT_DYNAMIC_ALLOCATION 1
 #define configUSE_MALLOC_FAILED_HOOK     0
-#define configUSE_IDLE_HOOK              0
+#define configUSE_IDLE_HOOK              1
 #define configUSE_TICK_HOOK              0
 #define configCPU_CLOCK_HZ               (1000000000UL)
 #define configTICK_RATE_HZ_RAW           1000
@@ -16,7 +16,7 @@
 #define configUSE_16_BIT_TICKS           0
 #define configMAX_PRIORITIES             (32)
 /* POSIX port runs each task on its own pthread, stack size is only advisory. */
-#define configMINIMAL_STACK_SIZE         ((uint16_t)PTHREAD_STACK_MIN)
+#define configMINIMAL_STACK_SIZE         ((uint16_t)4096) /* unused by the port: tasks get 256 KiB pthread stacks; PTHREAD_STACK_MIN is 128 KiB on aarch64 and would truncate to 0 */
 #define configUSE_POSIX_ERRNO            0
 
 #define configTOTAL_HEAP_SIZE   ((size_t)(64 * 1024 * 1024))

@@ -1,6 +1,7 @@
 /* CardputerZero furi_hal bring-up order (mirrors targets/f7/furi_hal/furi_hal.c). */
 #include <furi_hal.h>
 #include <furi.h>
+#include <cp0_cap.h>
 
 #define TAG "FuriHal"
 
@@ -9,9 +10,11 @@ void furi_hal_init_early(void) {
     furi_hal_resources_init_early();
     furi_hal_rtc_init_early();
     furi_hal_i2c_init_early();
+    furi_hal_spi_config_init_early();
 }
 
 void furi_hal_deinit_early(void) {
+    furi_hal_spi_config_deinit_early();
     furi_hal_i2c_deinit_early();
     furi_hal_rtc_deinit_early();
     furi_hal_resources_deinit_early();
@@ -21,6 +24,12 @@ void furi_hal_init(void) {
     furi_hal_rtc_init();
     furi_hal_interrupt_init();
     furi_hal_i2c_init();
+    furi_hal_spi_config_init();
+    furi_hal_spi_dma_init();
+    furi_hal_random_init();
+    furi_hal_crypto_init();
+    furi_hal_adc_init();
+    furi_hal_serial_control_init();
     furi_hal_resources_init();
     furi_hal_version_init();
     furi_hal_region_init();
@@ -28,6 +37,12 @@ void furi_hal_init(void) {
     furi_hal_light_init();
     furi_hal_speaker_init();
     furi_hal_vibro_init();
+    furi_hal_ibutton_init();
+    furi_hal_bt_init();
+    furi_hal_usb_init();
+    cp0_cap_power_on();
+    furi_hal_subghz_init();
+    furi_hal_nfc_init();
     FURI_LOG_I(TAG, "Init OK");
 }
 

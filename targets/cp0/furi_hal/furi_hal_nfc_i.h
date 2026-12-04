@@ -120,6 +120,21 @@ bool furi_hal_nfc_event_wait_for_specific_irq(
     uint32_t timeout_ms);
 
 /**
+ * @brief Wait for the end of a listener transmission (TXE).
+ *
+ * Unlike furi_hal_nfc_event_wait_for_specific_irq, this ORs together every
+ * interrupt read during the wait, so a TXE latched with another interrupt is
+ * not lost, and returns the accumulated bits in *seen_out (may be NULL) for
+ * diagnosing a frame that never completes.
+ *
+ * @returns true if TXE was seen within timeout_ms.
+ */
+bool furi_hal_nfc_event_wait_tx_end(
+    const FuriHalSpiBusHandle* handle,
+    uint32_t timeout_ms,
+    uint32_t* seen_out);
+
+/**
  * @brief Wait for any event to occur.
  *
  * This function is common to all technologies.

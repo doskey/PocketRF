@@ -60,6 +60,7 @@ void cp0_io_start(void);
 
 /** True once a quit was requested (Ctrl+Q / Fn+Esc / window close). */
 bool cp0_io_quit_requested(void);
+void cp0_io_request_quit(void);
 
 /** Copy of the last frame in Flipper layout, for tests. */
 void cp0_io_last_frame(uint8_t out[CP0_FLIPPER_FB_SIZE]);
@@ -73,6 +74,10 @@ void cp0_io_set_led(uint8_t r, uint8_t g, uint8_t b);
 extern const Cp0IoBackend cp0_io_backend_fbdev;
 extern const Cp0IoBackend cp0_io_backend_sdl;
 extern const Cp0IoBackend cp0_io_backend_headless;
+
+/** FILPPER_SCRIPT player (see backend_headless.c), usable with any backend. */
+void cp0_script_open(void);
+void cp0_script_poll(void);
 
 #ifdef __cplusplus
 }

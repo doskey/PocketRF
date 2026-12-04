@@ -24,10 +24,23 @@ static int32_t init_task(void* context) {
     return 0;
 }
 
+static void cp0_on_signal(int sig) {
+    UNUSED(sig);
+    cp0_io_request_quit();
+}
+
 int main(int argc, char** argv) {
     cp0_platform_set_args(argc, argv);
     setvbuf(stderr, NULL, _IOLBF, 0);
     signal(SIGPIPE, SIG_IGN);
+    struct sigaction sa = {0};
+    sa.sa_handler = cp0_on_signal;
+    sa.sa_flags = SA_RESTART;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGHUP, &sa, NULL);
+    cp0_check_install_signal_handlers();
 
     furi_init();
     furi_log_add_handler((FuriLogHandler){.callback = cp0_log_to_stderr, .context = NULL});

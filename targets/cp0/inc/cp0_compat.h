@@ -42,3 +42,8 @@ int cp0_putchar(int ch);
 #define snprintf(...)  cp0_snprintf(__VA_ARGS__)
 #define vsnprintf(...) cp0_vsnprintf(__VA_ARGS__)
 #define puts(s)        cp0_puts(s)
+
+/* CMSIS byte reverse, used directly by some apps. */
+#ifndef __REV
+#define __REV(x) __builtin_bswap32(x)
+#endif

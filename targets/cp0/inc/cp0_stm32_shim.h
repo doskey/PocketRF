@@ -36,3 +36,16 @@ typedef struct {
 #define LL_GPIO_MODE_ALTERNATE 2u
 #define LL_GPIO_MODE_ANALOG    3u
 uint32_t LL_GPIO_GetPinMode(GPIO_TypeDef* port, uint32_t pin);
+
+/* Cortex-M DWT cycle counter, read-only emulation: every DWT->CYCCNT read
+ * samples the monotonic clock at 64 ticks per microsecond. */
+typedef struct {
+    uint32_t CYCCNT;
+} Cp0Dwt;
+uint32_t cp0_cycle_count(void);
+extern Cp0Dwt cp0_dwt_state;
+static inline Cp0Dwt* cp0_dwt(void) {
+    cp0_dwt_state.CYCCNT = cp0_cycle_count();
+    return &cp0_dwt_state;
+}
+#define DWT (cp0_dwt())

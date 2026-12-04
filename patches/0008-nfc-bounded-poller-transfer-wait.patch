@@ -1,0 +1,85 @@
+Bound the NFC poller transfer wait.
+
+nfc_poller_trx_state_machine() waits forever for the chip to end a frame or
+for the FWT timer. On the CardputerZero the chip interrupt is a polled GPIO
+edge and the timers are software deadlines, so a lost event hung the NFC
+worker; nfc_stop() then joined it forever and the app stopped responding
+(MIFARE Classic dictionary attack: Skip and Back did nothing).
+
+Each transfer now gets its frame wait time plus 250 ms. Past that, the HAL
+reads what the chip latched (and logs it once); if that doesn't finish the
+transfer, it ends as an FWT timeout. The guard-time wait in the poller start
+handler also waits for the timer itself instead of the first event.
+
+diff --git a/lib/nfc/nfc.c b/lib/nfc/nfc.c
+index e843ef70..1c402c42 100644
+--- a/lib/nfc/nfc.c
++++ b/lib/nfc/nfc.c
+@@ -3,6 +3,7 @@
+ #include "nfc.h"
+ 
+ #include <furi_hal_nfc.h>
++#include <cp0_nfc.h>
+ #include <furi/furi.h>
+ 
+ #define TAG "Nfc"
+@@ -170,8 +171,11 @@ bool nfc_worker_poller_start_handler(Nfc* instance) {
+     furi_hal_nfc_poller_field_on();
+     if(instance->guard_time_us) {
+         furi_hal_nfc_timer_block_tx_start_us(instance->guard_time_us);
+-        FuriHalNfcEvent event = furi_hal_nfc_poller_wait_event(FURI_HAL_NFC_EVENT_WAIT_FOREVER);
+-        furi_assert(event & FuriHalNfcEventTimerBlockTxExpired);
++        // A pending chip interrupt can wake us before the guard time is over
++        FuriHalNfcEvent event = 0;
++        do {
++            event = furi_hal_nfc_poller_wait_event(FURI_HAL_NFC_EVENT_WAIT_FOREVER);
++        } while(!(event & FuriHalNfcEventTimerBlockTxExpired));
+     }
+     instance->poller_state = NfcPollerStateReady;
+ 
+@@ -357,12 +361,44 @@ NfcError nfc_listener_tx(Nfc* instance, const BitBuffer* tx_buffer) {
+     return ret;
+ }
+ 
++/* CardputerZero: chip interrupts arrive as a polled GPIO edge and the protocol
++ * timers are software deadlines. If one of them never arrives, or the chip
++ * never ends a frame, an unbounded wait hangs the worker, and nfc_stop() and
++ * the app with it. Each transfer gets its frame wait time plus a margin. Then
++ * the HAL reads what the chip latched. If that doesn't finish the transfer
++ * either, it ends like an FWT expiry. */
++#define NFC_TRX_STALL_POLL_MS   (50U)
++#define NFC_TRX_STALL_MARGIN_MS (250U)
++
+ static NfcError nfc_poller_trx_state_machine(Nfc* instance, uint32_t fwt_fc) {
+     FuriHalNfcEvent event = 0;
+     NfcError error = NfcErrorNone;
++    const uint32_t stall_ticks = furi_ms_to_ticks(
++        fwt_fc / (FURI_HAL_NFC_CARRIER_HZ / 1000U) + NFC_TRX_STALL_MARGIN_MS);
++    uint32_t start = furi_get_tick();
++    bool recovered = false;
+ 
+     while(true) {
+-        event = furi_hal_nfc_poller_wait_event(FURI_HAL_NFC_EVENT_WAIT_FOREVER);
++        event = furi_hal_nfc_poller_wait_event(NFC_TRX_STALL_POLL_MS);
++        if(event & FuriHalNfcEventTimeout) {
++            if(furi_get_tick() - start < stall_ticks) continue;
++            event = recovered ? 0 : furi_hal_nfc_poller_recover_events();
++            recovered = true;
++            if(!event) {
++                FURI_LOG_W(
++                    TAG,
++                    "TRX stalled in state %d, fwt %lu fc",
++                    (int)instance->comm_state,
++                    (uint32_t)fwt_fc);
++                furi_hal_nfc_timer_fwt_stop();
++                furi_hal_nfc_timer_block_tx_stop();
++                furi_hal_nfc_trx_reset();
++                instance->comm_state = NfcCommStateReadyTx;
++                error = NfcErrorTimeout;
++                break;
++            }
++            start = furi_get_tick();
++        }
+         if(event & FuriHalNfcEventTimerBlockTxExpired) {
+             if(instance->comm_state == NfcCommStateWaitBlockTxTimer) {
+                 instance->comm_state = NfcCommStateReadyTx;

@@ -18,6 +18,7 @@
 #define SOC(line)    {.port = &cp0_gpio_chip_soc, .pin = (line)}
 #define BUTTON(key)  {.port = &cp0_gpio_chip_buttons, .pin = (key)}
 #define ABSENT       {.port = &cp0_gpio_chip_absent, .pin = 0}
+#define SPI_CS(dev)  {.port = &cp0_gpio_chip_spi_cs, .pin = (dev)}
 
 const GpioPin gpio_swdio = ABSENT;
 const GpioPin gpio_swclk = ABSENT;
@@ -28,13 +29,14 @@ const GpioPin gpio_ibutton = SOC(22); /* DIY 1-Wire probe on EXT pin 5 */
 const GpioPin gpio_cc1101_g0 = SOC(15);
 const GpioPin gpio_rf_sw_0 = SOC(14);
 
-const GpioPin gpio_subghz_cs = ABSENT; /* kernel CS: /dev/spidev0.1 */
+/* SPI chip selects belong to the kernel spidev devices (furi_hal_spi_config.c) */
+const GpioPin gpio_subghz_cs = SPI_CS(0);
 const GpioPin gpio_display_cs = ABSENT;
 const GpioPin gpio_display_rst_n = ABSENT;
 const GpioPin gpio_display_di = ABSENT;
 const GpioPin gpio_sdcard_cs = ABSENT;
 const GpioPin gpio_sdcard_cd = ABSENT;
-const GpioPin gpio_nfc_cs = SOC(22);
+const GpioPin gpio_nfc_cs = SPI_CS(1);
 
 const GpioPin gpio_button_up = BUTTON(InputKeyUp);
 const GpioPin gpio_button_down = BUTTON(InputKeyDown);
@@ -46,9 +48,10 @@ const GpioPin gpio_button_back = BUTTON(InputKeyBack);
 const GpioPin gpio_spi_d_miso = ABSENT;
 const GpioPin gpio_spi_d_mosi = ABSENT;
 const GpioPin gpio_spi_d_sck = ABSENT;
-const GpioPin gpio_spi_r_miso = SOC(9);
-const GpioPin gpio_spi_r_mosi = SOC(10);
-const GpioPin gpio_spi_r_sck = SOC(11);
+/* SPI0 data lines stay with the kernel driver; reading MISO gives "ready". */
+const GpioPin gpio_spi_r_miso = ABSENT;
+const GpioPin gpio_spi_r_mosi = ABSENT;
+const GpioPin gpio_spi_r_sck = ABSENT;
 
 const GpioPin gpio_ext_pc0 = SOC(3);
 const GpioPin gpio_ext_pc1 = SOC(2);

@@ -1,0 +1,47 @@
+diff --git a/lib/drivers/cc1101_regs.h b/lib/drivers/cc1101_regs.h
+index aaf9062a..a1d9b9df 100644
+--- a/lib/drivers/cc1101_regs.h
++++ b/lib/drivers/cc1101_regs.h
+@@ -186,12 +186,18 @@ typedef enum {
+     CC1101StateTXFIFO_UNDERFLOW = 0b111, /** TX FIFO has underflowed. Acknowledge with SFTX */
+ } CC1101State;
+ 
++/* The Flipper toolchain (arm-none-eabi) uses short enums, so an enum bit-field
++ * fits in one byte there. Elsewhere an enum bit-field gives the struct int
++ * alignment (sizeof 4) and register reads land in the wrong byte: keep the
++ * container a byte. */
+ typedef struct {
+     uint8_t FIFO_BYTES_AVAILABLE : 4;
+-    CC1101State STATE            : 3;
++    uint8_t STATE                : 3; /* CC1101State */
+     bool CHIP_RDYn               : 1;
+ } CC1101Status;
+ 
++_Static_assert(sizeof(CC1101Status) == 1, "CC1101Status must be one byte");
++
+ typedef union {
+     CC1101Status status;
+     uint8_t status_raw;
+diff --git a/lib/nfc/protocols/mf_ultralight/mf_ultralight.h b/lib/nfc/protocols/mf_ultralight/mf_ultralight.h
+index caf25cee..2d5b8d43 100644
+--- a/lib/nfc/protocols/mf_ultralight/mf_ultralight.h
++++ b/lib/nfc/protocols/mf_ultralight/mf_ultralight.h
+@@ -151,7 +151,8 @@ typedef struct FURI_PACKED {
+             bool strg_mod_en                   : 1;
+             bool rfui2                         : 1;
+             uint8_t mirror_byte                : 2;
+-            MfUltralightMirrorConf mirror_conf : 2;
++            uint8_t mirror_conf                : 2; /* MfUltralightMirrorConf; a byte
++                                                     * container, see cc1101_regs.h */
+         };
+     } mirror;
+     uint8_t rfui1;
+@@ -175,6 +176,8 @@ typedef struct FURI_PACKED {
+     uint8_t rfui3[2];
+ } MfUltralightConfigPages;
+ 
++_Static_assert(sizeof(MfUltralightConfigPages) == 16, "MfUltralightConfigPages must overlay 4 pages");
++
+ typedef struct {
+     Iso14443_3aData* iso14443_3a_data;
+     MfUltralightType type;

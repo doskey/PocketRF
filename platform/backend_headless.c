@@ -5,6 +5,7 @@
  *   hold <key> <ms>      long press
  *   type <text>          queue typed characters
  *   shot <file.pgm>      save the current 128x64 frame
+ *   mark <text>          log a marker line (to line up logs with the script)
  *   quit                 exit FilpperApp (exit code 0)
  */
 #include "cp0_io.h"
@@ -41,12 +42,18 @@ static Cp0Key headless_key(const char* name) {
     return Cp0KeyNone;
 }
 
-static bool headless_init(void) {
+/* The script player also runs next to the fbdev/SDL backends, so a test can
+ * drive the real device (screen, radio) without anyone pressing keys. */
+void cp0_script_open(void) {
     const char* path = getenv("FILPPER_SCRIPT");
-    if(path) {
+    if(path && !headless.script) {
         headless.script = fopen(path, "r");
         if(!headless.script) FURI_LOG_E(TAG, "cannot open script %s", path);
     }
+}
+
+static bool headless_init(void) {
+    cp0_script_open();
     return true;
 }
 
@@ -59,7 +66,7 @@ static void headless_present(const uint16_t* rgb565) {
     UNUSED(rgb565);
 }
 
-static void headless_poll(void) {
+void cp0_script_poll(void) {
     uint64_t now = cp0_time_us();
     if(headless.held != Cp0KeyNone) {
         if(now < headless.release_at_us) return;
@@ -99,6 +106,8 @@ static void headless_poll(void) {
         for(const char* p = line + 5; *p; p++) cp0_io_char((unsigned char)*p);
     } else if(strcmp(cmd, "shot") == 0 && sscanf(line, "%*s %199s", arg) == 1) {
         if(!cp0_io_save_pgm(arg)) FURI_LOG_E(TAG, "cannot write %s", arg);
+    } else if(strcmp(cmd, "mark") == 0) {
+        FURI_LOG_I(TAG, "MARK %s", line + 4);
     } else if(strcmp(cmd, "quit") == 0) {
         cp0_io_key(Cp0KeyQuit, true);
     } else {
@@ -111,5 +120,5 @@ const Cp0IoBackend cp0_io_backend_headless = {
     .init = headless_init,
     .deinit = headless_deinit,
     .present = headless_present,
-    .poll = headless_poll,
+    .poll = cp0_script_poll,
 };
