@@ -1,54 +1,45 @@
 /*
- * FreeRTOS Kernel (CardputerZero copy: see CP0 comments) V10.5.1
- * Copyright (C) 2020 Cambridge Consultants Ltd.
+ * FreeRTOS Kernel V10.5.1 port for the CardputerZero (Linux user space).
  *
  * SPDX-License-Identifier: MIT
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy of
- * this software and associated documentation files (the "Software"), to deal in
- * the Software without restriction, including without limitation the rights to
- * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
- * the Software, and to permit persons to whom the Software is furnished to do so,
- * subject to the following conditions:
+ * Based on the FreeRTOS POSIX port (Copyright 2020 Cambridge Consultants Ltd,
+ * MIT), kept as port_threads.c. That port gives every task its own pthread
+ * and switches tasks by waking one thread and putting another to sleep on a
+ * condition variable; critical sections block signals with pthread_sigmask().
+ * On the CardputerZero a task switch cost about 30 us and every critical
+ * section two system calls.
  *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
+ * Here all tasks run on one kernel thread, the one that starts the scheduler,
+ * each on its own stack, the way FreeRTOS runs on a microcontroller:
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
- * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
- * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
- * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
- * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ * - A task switch saves the callee-saved registers on the current task's
+ *   stack and loads another task's stack pointer (cp0_ctx_switch, below).
+ *   No system call, no kernel scheduler.
+ * - Interrupts are masked in software. uxCriticalNesting is the mask; the
+ *   tick signal arriving while it is set only marks the tick pending, and
+ *   leaving the outermost critical section runs it, like an interrupt that
+ *   fires when BASEPRI is lowered on the Cortex-M.
+ * - The tick is SIGALRM from a POSIX timer aimed at the scheduler's thread
+ *   only (SIGEV_THREAD_ID), so other pthreads of the process (HAL helpers,
+ *   libraries) never receive it, whatever their signal mask.
+ * - The tick handler runs on the interrupted task's stack and may switch to
+ *   another task from inside the handler. The interrupted task's signal frame
+ *   stays on its stack and returns normally (sigreturn) when the task is
+ *   switched back in. A system call the tick interrupted returns EINTR, as
+ *   with the POSIX port.
  *
- * https://www.FreeRTOS.org
- * https://github.com/FreeRTOS
+ * Every task still gets a 256 KiB stack (Flipper stack sizes are tuned for a
+ * Cortex-M), mapped with a guard page; the FreeRTOS-provided buffer only
+ * holds the port's per-task record.
  *
+ * Tasks share the kernel thread's C library state. errno is saved and
+ * restored across every switch. glibc's per-thread malloc cache is not safe
+ * to interrupt and resume in another task, so the allocator runs with the
+ * tick masked (cp0_alloc_guard.c). The same holds for any other C library
+ * state that is per thread: a FILE stream used by several tasks needs a Furi
+ * mutex around it, as it did with the POSIX port.
  */
-
-/*-----------------------------------------------------------
-* Implementation of functions defined in portable.h for the Posix port.
-*
-* Each task has a pthread which eases use of standard debuggers
-* (allowing backtraces of tasks etc). Threads for tasks that are not
-* running are blocked in sigwait().
-*
-* Task switch is done by resuming the thread for the next task by
-* signaling the condition variable and then waiting on a condition variable
-* with the current thread.
-*
-* The timer interrupt uses SIGALRM and care is taken to ensure that
-* the signal handler runs only on the thread for the current task.
-*
-* Use of part of the standard C library requires care as some
-* functions can take pthread mutexes internally which can result in
-* deadlocks as the FreeRTOS kernel can switch tasks while they're
-* holding a pthread mutex.
-*
-* stdio (printf() and friends) should be called from a single task
-* only or serialized with a FreeRTOS primitive such as a binary
-* semaphore or mutex.
-*----------------------------------------------------------*/
 #include "portmacro.h"
 
 #include <errno.h>
@@ -57,536 +48,558 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
 #include <sys/times.h>
 #include <time.h>
+#include <unistd.h>
 
-/* Scheduler includes. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "timers.h"
-#include "utils/wait_for_event.h"
-/*-----------------------------------------------------------*/
 
-#define SIG_RESUME    SIGUSR1
+#ifndef sigev_notify_thread_id
+#define sigev_notify_thread_id _sigev_un._tid
+#endif
 
-typedef struct THREAD
-{
-    pthread_t pthread;
+#define portTASK_STACK_SIZE (256u * 1024u)
+
+typedef struct THREAD {
+    void* pvSavedSp; /* cp0_ctx_switch frame */
+    void* pvStack; /* mmap'd region, guard page first */
+    size_t uxStackSize;
     pdTASK_CODE pxCode;
-    void * pvParams;
-    BaseType_t xDying;
-    struct event * ev;
+    void* pvParams;
+    UBaseType_t uxCriticalNesting;
 } Thread_t;
 
-/*
- * The additional per-thread data is stored at the beginning of the
- * task's stack.
- */
-static inline Thread_t * prvGetThreadFromTask( TaskHandle_t xTask )
-{
-    StackType_t * pxTopOfStack = *( StackType_t ** ) xTask;
-
-    return ( Thread_t * ) ( pxTopOfStack + 1 );
+/* The per-task record lives at the top of the FreeRTOS stack buffer. */
+static inline Thread_t* prvGetThreadFromTask(TaskHandle_t xTask) {
+    StackType_t* pxTopOfStack = *(StackType_t**)xTask;
+    return (Thread_t*)(pxTopOfStack + 1);
 }
 
+/* The software interrupt mask (see the top of the file). Only the scheduler
+ * thread touches it, from task code and from the tick handler. */
+static volatile UBaseType_t uxCriticalNesting = 1; /* masked until the first task runs */
+static volatile sig_atomic_t xTickPending;
+static volatile BaseType_t xSchedulerRunning;
+static Thread_t xMainContext; /* where xPortStartScheduler waits */
+static Thread_t* pxCurrentThread;
+static timer_t xTickTimer;
+static pid_t xSchedulerTid;
+
+__thread int cp0_port_is_task = 0;
+
+#define portCOMPILER_BARRIER() __atomic_signal_fence(__ATOMIC_SEQ_CST)
+
+/*-----------------------------------------------------------*/
+/* Context switch.
+ *
+ * void cp0_ctx_switch(void** ppvSaveSp, void* pvNewSp)
+ *   pushes the callee-saved registers, stores sp in *ppvSaveSp, loads
+ *   pvNewSp and pops the registers saved there.
+ * A new task's frame "returns" into cp0_ctx_start, which calls
+ * prvTaskEntry(Thread_t*) with the thread record from a callee-saved
+ * register. */
+
+static void prvTaskEntry(Thread_t* pxThread) __attribute__((__noreturn__, __used__));
+
+void cp0_ctx_switch(void** ppvSaveSp, void* pvNewSp);
+void cp0_ctx_start(void);
+
+#if defined(__aarch64__)
+/* x19-x30 and d8-d15: 20 words, 160 bytes */
+#define portCTX_FRAME_WORDS 20
+#define portCTX_LR_SLOT 11 /* x30 */
+#define portCTX_ARG_SLOT 0 /* x19 */
+__asm__(".text\n"
+        ".global cp0_ctx_switch\n"
+        ".type cp0_ctx_switch, %function\n"
+        "cp0_ctx_switch:\n"
+        "    sub sp, sp, #160\n"
+        "    stp x19, x20, [sp, #0]\n"
+        "    stp x21, x22, [sp, #16]\n"
+        "    stp x23, x24, [sp, #32]\n"
+        "    stp x25, x26, [sp, #48]\n"
+        "    stp x27, x28, [sp, #64]\n"
+        "    stp x29, x30, [sp, #80]\n"
+        "    stp d8, d9, [sp, #96]\n"
+        "    stp d10, d11, [sp, #112]\n"
+        "    stp d12, d13, [sp, #128]\n"
+        "    stp d14, d15, [sp, #144]\n"
+        "    mov x9, sp\n"
+        "    str x9, [x0]\n"
+        "    mov sp, x1\n"
+        "    ldp x19, x20, [sp, #0]\n"
+        "    ldp x21, x22, [sp, #16]\n"
+        "    ldp x23, x24, [sp, #32]\n"
+        "    ldp x25, x26, [sp, #48]\n"
+        "    ldp x27, x28, [sp, #64]\n"
+        "    ldp x29, x30, [sp, #80]\n"
+        "    ldp d8, d9, [sp, #96]\n"
+        "    ldp d10, d11, [sp, #112]\n"
+        "    ldp d12, d13, [sp, #128]\n"
+        "    ldp d14, d15, [sp, #144]\n"
+        "    add sp, sp, #160\n"
+        "    ret\n"
+        ".size cp0_ctx_switch, .-cp0_ctx_switch\n"
+        ".global cp0_ctx_start\n"
+        ".type cp0_ctx_start, %function\n"
+        "cp0_ctx_start:\n"
+        "    mov x29, #0\n"
+        "    mov x30, #0\n"
+        "    mov x0, x19\n"
+        "    bl prvTaskEntry\n"
+        "    brk #0\n"
+        ".size cp0_ctx_start, .-cp0_ctx_start\n");
+#elif defined(__x86_64__)
+/* mxcsr/x87 cw, r15, r14, r13, r12, rbx, rbp, return address: 8 words */
+#define portCTX_FRAME_WORDS 8
+#define portCTX_LR_SLOT 7
+#define portCTX_ARG_SLOT 5 /* rbx */
+__asm__(".text\n"
+        ".global cp0_ctx_switch\n"
+        ".type cp0_ctx_switch, @function\n"
+        "cp0_ctx_switch:\n"
+        "    pushq %rbp\n"
+        "    pushq %rbx\n"
+        "    pushq %r12\n"
+        "    pushq %r13\n"
+        "    pushq %r14\n"
+        "    pushq %r15\n"
+        "    subq $8, %rsp\n"
+        "    stmxcsr (%rsp)\n"
+        "    fnstcw 4(%rsp)\n"
+        "    movq %rsp, (%rdi)\n"
+        "    movq %rsi, %rsp\n"
+        "    ldmxcsr (%rsp)\n"
+        "    fldcw 4(%rsp)\n"
+        "    addq $8, %rsp\n"
+        "    popq %r15\n"
+        "    popq %r14\n"
+        "    popq %r13\n"
+        "    popq %r12\n"
+        "    popq %rbx\n"
+        "    popq %rbp\n"
+        "    ret\n"
+        ".size cp0_ctx_switch, .-cp0_ctx_switch\n"
+        ".global cp0_ctx_start\n"
+        ".type cp0_ctx_start, @function\n"
+        "cp0_ctx_start:\n"
+        "    xorl %ebp, %ebp\n"
+        "    movq %rbx, %rdi\n"
+        "    andq $-16, %rsp\n"
+        "    call prvTaskEntry\n"
+        "    ud2\n"
+        ".size cp0_ctx_start, .-cp0_ctx_start\n");
+#else
+#error "cp0 FreeRTOS port: no context switch for this architecture"
+#endif
+
 /*-----------------------------------------------------------*/
 
-static pthread_once_t hSigSetupThread = PTHREAD_ONCE_INIT;
-static sigset_t xAllSignals;
-static sigset_t xSchedulerOriginalSignalMask;
-static pthread_t hMainThread = ( pthread_t ) NULL;
-static volatile portBASE_TYPE uxCriticalNesting;
-/*-----------------------------------------------------------*/
-
-static portBASE_TYPE xSchedulerEnd = pdFALSE;
-/*-----------------------------------------------------------*/
-
-static void prvSetupSignalsAndSchedulerPolicy( void );
-static void prvSetupTimerInterrupt( void );
-static void * prvWaitForStart( void * pvParams );
-static void prvSwitchThread( Thread_t * xThreadToResume,
-                             Thread_t * xThreadToSuspend );
-static void prvSuspendSelf( Thread_t * thread );
-static void prvResumeThread( Thread_t * xThreadId );
-static void vPortSystemTickHandler( int sig );
-static void vPortStartFirstTask( void );
-static void prvPortYieldFromISR( void );
-/*-----------------------------------------------------------*/
-
-static void prvFatalError( const char * pcCall,
-                           int iErrno )
-{
-    fprintf( stderr, "%s: %s\n", pcCall, strerror( iErrno ) );
+static void prvFatalError(const char* pcCall, int iErrno) {
+    fprintf(stderr, "%s: %s\n", pcCall, strerror(iErrno));
     abort();
 }
 
-/*
- * See header file for description.
- */
-portSTACK_TYPE * pxPortInitialiseStack( portSTACK_TYPE * pxTopOfStack,
-                                        portSTACK_TYPE * pxEndOfStack,
-                                        pdTASK_CODE pxCode,
-                                        void * pvParameters )
-{
-    Thread_t * thread;
-    pthread_attr_t xThreadAttributes;
-    size_t ulStackSize;
-    int iRet;
+static void prvTickInterrupt(void);
 
-    ( void ) pthread_once( &hSigSetupThread, prvSetupSignalsAndSchedulerPolicy );
-
-    /*
-     * Store the additional thread data at the start of the stack.
-     */
-    thread = ( Thread_t * ) ( pxTopOfStack + 1 ) - 1;
-    pxTopOfStack = ( portSTACK_TYPE * ) thread - 1;
-    ulStackSize = ( pxTopOfStack + 1 - pxEndOfStack ) * sizeof( *pxTopOfStack );
-
-    thread->pxCode = pxCode;
-    thread->pvParams = pvParameters;
-    thread->xDying = pdFALSE;
-
-    pthread_attr_init( &xThreadAttributes );
-    /* CardputerZero: Flipper stack sizes are tuned for a Cortex-M (1-4 KiB) and
-     * are below PTHREAD_STACK_MIN on Linux. Give every task a regular pthread
-     * stack (256 KiB) and leave the FreeRTOS-provided buffer unused. */
-    ( void ) pxEndOfStack;
-    ( void ) ulStackSize;
-    iRet = pthread_attr_setstacksize( &xThreadAttributes, 256 * 1024 );
-    if( iRet != 0 )
-    {
-        fprintf( stderr, "[WARN] pthread_attr_setstacksize failed: %d\n", iRet );
+/* Run what was held pending while interrupts were masked. Called with
+ * uxCriticalNesting == 0; returns with it 0. */
+static void prvRunPending(void) {
+    while(xTickPending && xSchedulerRunning) {
+        uxCriticalNesting = 1;
+        portCOMPILER_BARRIER();
+        xTickPending = 0;
+        prvTickInterrupt();
+        portCOMPILER_BARRIER();
+        uxCriticalNesting = 0;
+        portCOMPILER_BARRIER();
     }
+}
 
-    thread->ev = event_create();
+/* Switch from pxFrom (the running task) to the task FreeRTOS selected. */
+static void prvSwitchTo(Thread_t* pxTo) {
+    Thread_t* pxFrom = pxCurrentThread;
+    if(pxFrom == pxTo) return;
+    int iSavedErrno = errno;
+    pxFrom->uxCriticalNesting = uxCriticalNesting;
+    pxCurrentThread = pxTo;
+    portCOMPILER_BARRIER();
+    cp0_ctx_switch(&pxFrom->pvSavedSp, pxTo->pvSavedSp);
+    /* back in pxFrom */
+    portCOMPILER_BARRIER();
+    uxCriticalNesting = pxFrom->uxCriticalNesting;
+    errno = iSavedErrno;
+}
 
-    vPortEnterCritical();
+static void prvSwitchToCurrentTask(void) {
+    prvSwitchTo(prvGetThreadFromTask(xTaskGetCurrentTaskHandle()));
+}
 
-    iRet = pthread_create( &thread->pthread, &xThreadAttributes,
-                           prvWaitForStart, thread );
+/*-----------------------------------------------------------*/
 
-    if( iRet != 0 )
-    {
-        prvFatalError( "pthread_create", iRet );
-    }
+portSTACK_TYPE* pxPortInitialiseStack(
+    portSTACK_TYPE* pxTopOfStack,
+    portSTACK_TYPE* pxEndOfStack,
+    pdTASK_CODE pxCode,
+    void* pvParameters) {
+    Thread_t* pxThread;
+    long lPage = sysconf(_SC_PAGESIZE);
+    size_t uxSize;
+    uint8_t* pucStack;
+    void** ppvFrame;
 
-    vPortExitCritical();
+    (void)pxEndOfStack;
+
+    /* The per-task record at the top of the FreeRTOS buffer. */
+    pxThread = (Thread_t*)(pxTopOfStack + 1) - 1;
+    pxTopOfStack = (portSTACK_TYPE*)pxThread - 1;
+    memset(pxThread, 0, sizeof(*pxThread));
+    pxThread->pxCode = pxCode;
+    pxThread->pvParams = pvParameters;
+
+    uxSize = portTASK_STACK_SIZE + (size_t)lPage;
+    pucStack = mmap(
+        NULL, uxSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_STACK, -1, 0);
+    if(pucStack == MAP_FAILED) prvFatalError("mmap", errno);
+    /* Guard page: an overflow faults instead of corrupting a neighbour. */
+    (void)mprotect(pucStack, (size_t)lPage, PROT_NONE);
+    pxThread->pvStack = pucStack;
+    pxThread->uxStackSize = uxSize;
+
+    /* Initial frame: cp0_ctx_switch pops it and returns into cp0_ctx_start. */
+    ppvFrame = (void**)(pucStack + uxSize) - 2 - portCTX_FRAME_WORDS;
+    ppvFrame = (void**)((uintptr_t)ppvFrame & ~(uintptr_t)15);
+    memset(ppvFrame, 0, portCTX_FRAME_WORDS * sizeof(void*));
+#if defined(__x86_64__)
+    ((uint32_t*)ppvFrame)[0] = 0x1f80; /* default MXCSR */
+    ((uint16_t*)ppvFrame)[2] = 0x037f; /* default x87 control word */
+#endif
+    ppvFrame[portCTX_ARG_SLOT] = pxThread;
+    ppvFrame[portCTX_LR_SLOT] = (void*)cp0_ctx_start;
+    pxThread->pvSavedSp = ppvFrame;
+    pxThread->uxCriticalNesting = 0;
 
     return pxTopOfStack;
 }
-/*-----------------------------------------------------------*/
 
-void vPortStartFirstTask( void )
-{
-    Thread_t * pxFirstThread = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
+static void prvTaskEntry(Thread_t* pxThread) {
+    /* Entered from a switch, with the critical nesting of the new task (0). */
+    uxCriticalNesting = 0;
+    portCOMPILER_BARRIER();
+    prvRunPending();
 
-    /* Start the first task. */
-    prvResumeThread( pxFirstThread );
+    pxThread->pxCode(pxThread->pvParams);
+
+    /* A task must not return: it calls vTaskDelete(NULL) instead. */
+    configASSERT(pdFALSE);
+    abort();
 }
+
 /*-----------------------------------------------------------*/
 
-/*
- * See header file for description.
- */
-portBASE_TYPE xPortStartScheduler( void )
-{
-    int iSignal;
-    sigset_t xSignals;
-
-    hMainThread = pthread_self();
-
-    /* Start the timer that generates the tick ISR(SIGALRM).
-     * Interrupts are disabled here already. */
-    prvSetupTimerInterrupt();
-
-    /*
-     * Block SIG_RESUME before starting any tasks so the main thread can sigwait on it.
-     * To sigwait on an unblocked signal is undefined.
-     * https://pubs.opengroup.org/onlinepubs/009604499/functions/sigwait.html
-     */
-    sigemptyset( &xSignals );
-    sigaddset( &xSignals, SIG_RESUME );
-    ( void ) pthread_sigmask( SIG_BLOCK, &xSignals, NULL );
-
-    /* Start the first task. */
-    vPortStartFirstTask();
-
-    /* Wait until signaled by vPortEndScheduler(). */
-    while( xSchedulerEnd != pdTRUE )
-    {
-        sigwait( &xSignals, &iSignal );
+static void prvTickHandler(int sig) {
+    (void)sig;
+    int iSavedErrno = errno;
+    if(uxCriticalNesting != 0 || !xSchedulerRunning) {
+        /* Masked: run it when the critical section ends. */
+        xTickPending = 1;
+    } else {
+        uxCriticalNesting = 1;
+        portCOMPILER_BARRIER();
+        prvTickInterrupt();
+        portCOMPILER_BARRIER();
+        uxCriticalNesting = 0;
+        portCOMPILER_BARRIER();
+        prvRunPending();
     }
-
-    /* Cancel the Idle task and free its resources */
-    #if ( INCLUDE_xTaskGetIdleTaskHandle == 1 )
-        vPortCancelThread( xTaskGetIdleTaskHandle() );
-    #endif
-
-    #if ( configUSE_TIMERS == 1 )
-        /* Cancel the Timer task and free its resources */
-        vPortCancelThread( xTimerGetTimerDaemonTaskHandle() );
-    #endif /* configUSE_TIMERS */
-
-    /* Restore original signal mask. */
-    ( void ) pthread_sigmask( SIG_SETMASK, &xSchedulerOriginalSignalMask, NULL );
-
-    return 0;
+    errno = iSavedErrno;
 }
-/*-----------------------------------------------------------*/
 
-void vPortEndScheduler( void )
-{
-    struct itimerval itimer;
-    struct sigaction sigtick;
-    Thread_t * xCurrentThread;
-
-    /* Stop the timer and ignore any pending SIGALRMs that would end
-     * up running on the main thread when it is resumed. */
-    itimer.it_value.tv_sec = 0;
-    itimer.it_value.tv_usec = 0;
-
-    itimer.it_interval.tv_sec = 0;
-    itimer.it_interval.tv_usec = 0;
-    ( void ) setitimer( ITIMER_REAL, &itimer, NULL );
-
-    sigtick.sa_flags = 0;
-    sigtick.sa_handler = SIG_IGN;
-    sigemptyset( &sigtick.sa_mask );
-    sigaction( SIGALRM, &sigtick, NULL );
-
-    /* Signal the scheduler to exit its loop. */
-    xSchedulerEnd = pdTRUE;
-    ( void ) pthread_kill( hMainThread, SIG_RESUME );
-
-    xCurrentThread = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
-    prvSuspendSelf( xCurrentThread );
-}
-/*-----------------------------------------------------------*/
-
-void vPortEnterCritical( void )
-{
-    if( uxCriticalNesting == 0 )
-    {
-        vPortDisableInterrupts();
-    }
-
-    uxCriticalNesting++;
-}
-/*-----------------------------------------------------------*/
-
-void vPortExitCritical( void )
-{
-    uxCriticalNesting--;
-
-    /* If we have reached 0 then re-enable the interrupts. */
-    if( uxCriticalNesting == 0 )
-    {
-        vPortEnableInterrupts();
-    }
-}
-/*-----------------------------------------------------------*/
-
-static void prvPortYieldFromISR( void )
-{
-    Thread_t * xThreadToSuspend;
-    Thread_t * xThreadToResume;
-
-    xThreadToSuspend = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
-
-    vTaskSwitchContext();
-
-    xThreadToResume = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
-
-    prvSwitchThread( xThreadToResume, xThreadToSuspend );
-}
-/*-----------------------------------------------------------*/
-
-void vPortYield( void )
-{
-    vPortEnterCritical();
-
-    prvPortYieldFromISR();
-
-    vPortExitCritical();
-}
-/*-----------------------------------------------------------*/
-
-void vPortDisableInterrupts( void )
-{
-    pthread_sigmask( SIG_BLOCK, &xAllSignals, NULL );
-}
-/*-----------------------------------------------------------*/
-
-void vPortEnableInterrupts( void )
-{
-    pthread_sigmask( SIG_UNBLOCK, &xAllSignals, NULL );
-}
-/*-----------------------------------------------------------*/
-
-portBASE_TYPE xPortSetInterruptMask( void )
-{
-    /* Interrupts are always disabled inside ISRs (signals
-     * handlers). */
-    return pdTRUE;
-}
-/*-----------------------------------------------------------*/
-
-void vPortClearInterruptMask( portBASE_TYPE xMask )
-{
-    ( void ) xMask;
-}
-/*-----------------------------------------------------------*/
-
-static uint64_t prvGetTimeNs( void )
-{
+static uint64_t prvGetTimeNs(void) {
     struct timespec t;
-
-    clock_gettime( CLOCK_MONOTONIC, &t );
-
-    return t.tv_sec * 1000000000ULL + t.tv_nsec;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
 }
 
 static uint64_t prvStartTimeNs;
 
-/* Ticks counted so far. SIGALRM does not queue: while the running task sits
- * in a long system call (an SPI transfer, say) several timer expiries
- * become one signal. The tick handler catches up to the clock so the tick
- * count keeps real time, as on the Flipper. */
+/* Ticks counted so far. Timer signals do not queue: while the running task
+ * sits in a long system call (an SPI transfer, say) several expiries become
+ * one signal. The tick catches up to the clock so the tick count keeps real
+ * time, as on the Flipper. */
 static uint64_t prvTickCount;
-#define portMAX_CATCH_UP_TICKS    50u
+#define portMAX_CATCH_UP_TICKS 50u
+#define portTICK_NS (1000000000ULL / configTICK_RATE_HZ)
 
-/*
- * Setup the systick timer to generate the tick interrupts at the required
- * frequency.
- */
-void prvSetupTimerInterrupt( void )
-{
-    struct itimerval itimer;
-    int iRet;
-
-    /* Initialise the structure with the current timer information. */
-    iRet = getitimer( ITIMER_REAL, &itimer );
-
-    if( iRet == -1 )
-    {
-        prvFatalError( "getitimer", errno );
-    }
-
-    /* Set the interval between timer events. */
-    itimer.it_interval.tv_sec = 0;
-    itimer.it_interval.tv_usec = portTICK_RATE_MICROSECONDS;
-
-    /* Set the current count-down. */
-    itimer.it_value.tv_sec = 0;
-    itimer.it_value.tv_usec = portTICK_RATE_MICROSECONDS;
-
-    /* Set-up the timer interrupt. */
-    iRet = setitimer( ITIMER_REAL, &itimer, NULL );
-
-    if( iRet == -1 )
-    {
-        prvFatalError( "setitimer", errno );
-    }
-
-    prvStartTimeNs = prvGetTimeNs();
-}
-/*-----------------------------------------------------------*/
-
-static void vPortSystemTickHandler( int sig )
-{
-    Thread_t * pxThreadToSuspend;
-    Thread_t * pxThreadToResume;
-
-    ( void ) sig;
-
-    uint64_t xExpectedTicks;
+/* The tick "interrupt" body. Runs with uxCriticalNesting == 1, on the stack of
+ * the task it interrupted, and may switch tasks before it returns. */
+static void prvTickInterrupt(void) {
+    uint64_t xExpectedTicks = (prvGetTimeNs() - prvStartTimeNs) / portTICK_NS;
+    BaseType_t xSwitch = pdFALSE;
     unsigned uxCaughtUp = 0;
 
-    uxCriticalNesting++; /* Signals are blocked in this signal handler. */
-
-    #if ( configUSE_PREEMPTION == 1 )
-        pxThreadToSuspend = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
-    #endif
-
-    /* Tick Increment, accounting for any lost signals or drift in
-     * the timer. */
-
-    xExpectedTicks = ( prvGetTimeNs() - prvStartTimeNs )
-                     / ( portTICK_RATE_MICROSECONDS * 1000ULL );
-    do
-    {
-        xTaskIncrementTick();
+    if(prvTickCount >= xExpectedTicks) return; /* early or duplicate signal */
+    do {
+        if(xTaskIncrementTick() != pdFALSE) xSwitch = pdTRUE;
         prvTickCount++;
-    } while( prvTickCount < xExpectedTicks && ++uxCaughtUp < portMAX_CATCH_UP_TICKS );
+    } while(prvTickCount < xExpectedTicks && ++uxCaughtUp < portMAX_CATCH_UP_TICKS);
+    if(prvTickCount < xExpectedTicks) prvTickCount = xExpectedTicks; /* give up on the rest */
 
-    #if ( configUSE_PREEMPTION == 1 )
-        /* Select Next Task. */
+#if(configUSE_PREEMPTION == 1)
+    if(xSwitch != pdFALSE) {
         vTaskSwitchContext();
-
-        pxThreadToResume = prvGetThreadFromTask( xTaskGetCurrentTaskHandle() );
-
-        prvSwitchThread( pxThreadToResume, pxThreadToSuspend );
-    #endif
-
-    uxCriticalNesting--;
-}
-/*-----------------------------------------------------------*/
-
-void vPortThreadDying( void * pxTaskToDelete,
-                       volatile BaseType_t * pxPendYield )
-{
-    Thread_t * pxThread = prvGetThreadFromTask( pxTaskToDelete );
-
-    ( void ) pxPendYield;
-
-    pxThread->xDying = pdTRUE;
-}
-
-void vPortCancelThread( void * pxTaskToDelete )
-{
-    Thread_t * pxThreadToCancel = prvGetThreadFromTask( pxTaskToDelete );
-
-    /*
-     * The thread has already been suspended so it can be safely cancelled.
-     */
-    pthread_cancel( pxThreadToCancel->pthread );
-    pthread_join( pxThreadToCancel->pthread, NULL );
-    event_delete( pxThreadToCancel->ev );
-}
-/*-----------------------------------------------------------*/
-
-__thread int cp0_port_is_task = 0;
-
-static void * prvWaitForStart( void * pvParams )
-{
-    Thread_t * pxThread = pvParams;
-
-    cp0_port_is_task = 1;
-
-    prvSuspendSelf( pxThread );
-
-    /* Resumed for the first time, unblocks all signals. */
-    uxCriticalNesting = 0;
-    vPortEnableInterrupts();
-
-    /* Call the task's entry point. */
-    pxThread->pxCode( pxThread->pvParams );
-
-    /* A function that implements a task must not exit or attempt to return to
-     * its caller as there is nothing to return to. If a task wants to exit it
-     * should instead call vTaskDelete( NULL ). Artificially force an assert()
-     * to be triggered if configASSERT() is defined, so application writers can
-     * catch the error. */
-    configASSERT( pdFALSE );
-
-    return NULL;
-}
-/*-----------------------------------------------------------*/
-
-static void prvSwitchThread( Thread_t * pxThreadToResume,
-                             Thread_t * pxThreadToSuspend )
-{
-    BaseType_t uxSavedCriticalNesting;
-
-    if( pxThreadToSuspend != pxThreadToResume )
-    {
-        /*
-         * Switch tasks.
-         *
-         * The critical section nesting is per-task, so save it on the
-         * stack of the current (suspending thread), restoring it when
-         * we switch back to this task.
-         */
-        uxSavedCriticalNesting = uxCriticalNesting;
-
-        prvResumeThread( pxThreadToResume );
-
-        if( pxThreadToSuspend->xDying == pdTRUE )
-        {
-            pthread_exit( NULL );
-        }
-
-        prvSuspendSelf( pxThreadToSuspend );
-
-        uxCriticalNesting = uxSavedCriticalNesting;
+        prvSwitchToCurrentTask();
     }
-}
-/*-----------------------------------------------------------*/
-
-static void prvSuspendSelf( Thread_t * thread )
-{
-    /*
-     * Suspend this thread by waiting for a pthread_cond_signal event.
-     *
-     * A suspended thread must not handle signals (interrupts) so
-     * all signals must be blocked by calling this from:
-     *
-     * - Inside a critical section (vPortEnterCritical() /
-     *   vPortExitCritical()).
-     *
-     * - From a signal handler that has all signals masked.
-     *
-     * - A thread with all signals blocked with pthread_sigmask().
-     */
-    event_wait( thread->ev );
+#else
+    (void)xSwitch;
+#endif
 }
 
-/*-----------------------------------------------------------*/
-
-static void prvResumeThread( Thread_t * xThreadId )
-{
-    if( pthread_self() != xThreadId->pthread )
-    {
-        event_signal( xThreadId->ev );
-    }
-}
-/*-----------------------------------------------------------*/
-
-static void prvSetupSignalsAndSchedulerPolicy( void )
-{
+static void prvSetupTickSignal(void) {
     struct sigaction sigtick;
-    int iRet;
+    memset(&sigtick, 0, sizeof(sigtick));
+    sigtick.sa_handler = prvTickHandler;
+    /* The handler may switch tasks and only come back much later: it must not
+     * leave the tick blocked in the kernel meanwhile. Reentry is excluded by
+     * the software mask instead. No SA_RESTART: a system call the tick
+     * interrupted returns EINTR, as with the POSIX port. */
+    sigtick.sa_flags = SA_NODEFER;
+    sigemptyset(&sigtick.sa_mask);
+    if(sigaction(SIGALRM, &sigtick, NULL) == -1) prvFatalError("sigaction", errno);
+}
 
-    hMainThread = pthread_self();
+static void prvSetupTimerInterrupt(void) {
+    struct sigevent sev;
+    struct itimerspec its;
+    sigset_t xAlarm;
 
-    /* Initialise common signal masks. */
-    sigfillset( &xAllSignals );
+    memset(&sev, 0, sizeof(sev));
+    sev.sigev_notify = SIGEV_THREAD_ID;
+    sev.sigev_signo = SIGALRM;
+    sev.sigev_notify_thread_id = xSchedulerTid;
+    if(timer_create(CLOCK_MONOTONIC, &sev, &xTickTimer) == -1)
+        prvFatalError("timer_create", errno);
 
-    /* Don't block SIGINT so this can be used to break into GDB while
-     * in a critical section. */
-    sigdelset( &xAllSignals, SIGINT );
+    prvStartTimeNs = prvGetTimeNs();
+    prvTickCount = 0;
+    its.it_interval.tv_sec = 0;
+    its.it_interval.tv_nsec = (long)portTICK_NS;
+    its.it_value = its.it_interval;
+    if(timer_settime(xTickTimer, 0, &its, NULL) == -1) prvFatalError("timer_settime", errno);
 
-    /*
-     * Block all signals in this thread so all new threads
-     * inherits this mask.
-     *
-     * When a thread is resumed for the first time, all signals
-     * will be unblocked.
-     */
-    ( void ) pthread_sigmask( SIG_SETMASK,
-                              &xAllSignals,
-                              &xSchedulerOriginalSignalMask );
+    /* The scheduler thread takes the tick; make sure it is not blocked. */
+    sigemptyset(&xAlarm);
+    sigaddset(&xAlarm, SIGALRM);
+    pthread_sigmask(SIG_UNBLOCK, &xAlarm, NULL);
+}
 
-    sigtick.sa_flags = 0;
-    sigtick.sa_handler = vPortSystemTickHandler;
-    sigfillset( &sigtick.sa_mask );
+/*-----------------------------------------------------------*/
 
-    iRet = sigaction( SIGALRM, &sigtick, NULL );
+portBASE_TYPE xPortStartScheduler(void) {
+    Thread_t* pxFirst;
 
-    if( iRet == -1 )
-    {
-        prvFatalError( "sigaction", errno );
+    xSchedulerTid = (pid_t)syscall(SYS_gettid);
+    cp0_port_is_task = 1;
+    prvSetupTickSignal();
+
+    pxCurrentThread = &xMainContext;
+    xMainContext.uxCriticalNesting = 1;
+    pxFirst = prvGetThreadFromTask(xTaskGetCurrentTaskHandle());
+
+    uxCriticalNesting = 1;
+    xSchedulerRunning = pdTRUE;
+    prvSetupTimerInterrupt();
+
+    /* Run the tasks. Comes back here from vPortEndScheduler(). */
+    prvSwitchTo(pxFirst);
+
+    cp0_port_is_task = 0;
+    return 0;
+}
+
+void vPortEndScheduler(void) {
+    struct itimerspec its;
+    memset(&its, 0, sizeof(its));
+    timer_settime(xTickTimer, 0, &its, NULL);
+    timer_delete(xTickTimer);
+    signal(SIGALRM, SIG_IGN);
+    xSchedulerRunning = pdFALSE;
+    uxCriticalNesting = 1;
+    prvSwitchTo(&xMainContext);
+}
+
+/*-----------------------------------------------------------*/
+
+/* Other pthreads of the process (HAL helpers) are not tasks and must not use
+ * FreeRTOS. Some still log through Furi on rare error paths; their critical
+ * sections then leave the scheduler thread's mask alone (as with the POSIX
+ * port, they are not excluded from the tasks either). */
+void vPortEnterCritical(void) {
+    if(!cp0_port_is_task) return;
+    uxCriticalNesting++;
+    portCOMPILER_BARRIER();
+}
+
+void vPortExitCritical(void) {
+    if(!cp0_port_is_task) return;
+    portCOMPILER_BARRIER();
+    if(--uxCriticalNesting == 0) {
+        portCOMPILER_BARRIER();
+        if(xTickPending) prvRunPending();
     }
 }
-/*-----------------------------------------------------------*/
 
-unsigned long ulPortGetRunTime( void )
-{
-    struct tms xTimes;
-
-    times( &xTimes );
-
-    return ( unsigned long ) xTimes.tms_utime;
+void vPortDisableInterrupts(void) {
+    vPortEnterCritical();
 }
+
+void vPortEnableInterrupts(void) {
+    vPortExitCritical();
+}
+
+portBASE_TYPE xPortSetInterruptMask(void) {
+    /* Only the tick is an interrupt here, and it runs masked. */
+    return pdTRUE;
+}
+
+void vPortClearInterruptMask(portBASE_TYPE xMask) {
+    (void)xMask;
+}
+
+void vPortYield(void) {
+    if(!cp0_port_is_task) {
+        /* not a task (see vPortEnterCritical): there is nothing to switch */
+        struct timespec ts = {.tv_sec = 0, .tv_nsec = 200000};
+        nanosleep(&ts, NULL);
+        return;
+    }
+    vPortEnterCritical();
+    vTaskSwitchContext();
+    prvSwitchToCurrentTask();
+    vPortExitCritical();
+}
+
+/* Masks the tick: for code that must not be interrupted half way and resumed
+ * in another task, such as the allocator. No-op off the scheduler thread. */
+void cp0_port_preempt_disable(void) {
+    vPortEnterCritical();
+}
+
+void cp0_port_preempt_enable(void) {
+    vPortExitCritical();
+}
+
+/* glibc's malloc keeps a per-thread cache that it updates without locks. All
+ * tasks share one thread here, so a task interrupted inside malloc and another
+ * task calling malloc would corrupt it: run the allocator with the tick
+ * masked. These definitions replace malloc for the whole process (glibc
+ * supports that); other threads go straight through. */
+#undef malloc
+#undef calloc
+extern void* __libc_malloc(size_t size);
+extern void __libc_free(void* ptr);
+extern void* __libc_calloc(size_t count, size_t size);
+extern void* __libc_realloc(void* ptr, size_t size);
+extern void* __libc_memalign(size_t alignment, size_t size);
+extern void* __libc_valloc(size_t size);
+extern void* __libc_pvalloc(size_t size);
+
+void* malloc(size_t size) {
+    cp0_port_preempt_disable();
+    void* p = __libc_malloc(size);
+    cp0_port_preempt_enable();
+    return p;
+}
+
+void free(void* ptr) {
+    if(!ptr) return;
+    cp0_port_preempt_disable();
+    __libc_free(ptr);
+    cp0_port_preempt_enable();
+}
+
+void* calloc(size_t count, size_t size) {
+    cp0_port_preempt_disable();
+    void* p = __libc_calloc(count, size);
+    cp0_port_preempt_enable();
+    return p;
+}
+
+void* realloc(void* ptr, size_t size) {
+    cp0_port_preempt_disable();
+    void* p = __libc_realloc(ptr, size);
+    cp0_port_preempt_enable();
+    return p;
+}
+
+void* reallocarray(void* ptr, size_t count, size_t size) {
+    size_t total;
+    if(__builtin_mul_overflow(count, size, &total)) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    return realloc(ptr, total);
+}
+
+void* memalign(size_t alignment, size_t size) {
+    cp0_port_preempt_disable();
+    void* p = __libc_memalign(alignment, size);
+    cp0_port_preempt_enable();
+    return p;
+}
+
+void* aligned_alloc(size_t alignment, size_t size) {
+    return memalign(alignment, size);
+}
+
+int posix_memalign(void** out, size_t alignment, size_t size) {
+    if(alignment % sizeof(void*) != 0 || (alignment & (alignment - 1)) != 0) return EINVAL;
+    int iSavedErrno = errno;
+    void* p = memalign(alignment, size);
+    errno = iSavedErrno;
+    if(!p) return ENOMEM;
+    *out = p;
+    return 0;
+}
+
+void* valloc(size_t size) {
+    cp0_port_preempt_disable();
+    void* p = __libc_valloc(size);
+    cp0_port_preempt_enable();
+    return p;
+}
+
+void* pvalloc(size_t size) {
+    cp0_port_preempt_disable();
+    void* p = __libc_pvalloc(size);
+    cp0_port_preempt_enable();
+    return p;
+}
+
 /*-----------------------------------------------------------*/
+
+void vPortThreadDying(void* pxTaskToDelete, volatile BaseType_t* pxPendYield) {
+    /* The task yields right after and is never switched back in; its stack
+     * goes in vPortCancelThread, called from another task. */
+    (void)pxTaskToDelete;
+    (void)pxPendYield;
+}
+
+void vPortCancelThread(void* pxTaskToDelete) {
+    Thread_t* pxThread = prvGetThreadFromTask(pxTaskToDelete);
+    configASSERT(pxThread != pxCurrentThread);
+    if(pxThread->pvStack) {
+        munmap(pxThread->pvStack, pxThread->uxStackSize);
+        pxThread->pvStack = NULL;
+    }
+}
+
+unsigned long ulPortGetRunTime(void) {
+    struct tms xTimes;
+    times(&xTimes);
+    return (unsigned long)xTimes.tms_utime;
+}

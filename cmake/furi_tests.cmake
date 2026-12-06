@@ -31,3 +31,8 @@ function(add_furi_tests backend suffix)
 endfunction()
 
 add_furi_tests(furi "" freertos)
+
+# Runtime micro-benchmarks (not a CTest: timings depend on the machine).
+add_executable(furi_bench tests/furi/bench.c)
+target_link_libraries(furi_bench PRIVATE -Wl,--start-group furi freertos furi_test_hal -Wl,--end-group m)
+target_link_options(furi_bench PRIVATE -Wl,--gc-sections)

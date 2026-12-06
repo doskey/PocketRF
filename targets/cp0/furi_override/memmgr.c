@@ -21,8 +21,15 @@ void* calloc(size_t nmemb, size_t size);
 static size_t cp0_heap_base = 0; /* in use before furi started */
 static atomic_size_t cp0_heap_min_free = SIZE_MAX;
 
+void cp0_port_preempt_disable(void);
+void cp0_port_preempt_enable(void);
+
 static size_t cp0_heap_in_use_now(void) {
+    /* walks the arenas under their locks: not to be interrupted by a task
+     * switch (see the FreeRTOS port) */
+    cp0_port_preempt_disable();
     struct mallinfo2 mi = mallinfo2();
+    cp0_port_preempt_enable();
     return mi.uordblks + mi.hblkhd;
 }
 
