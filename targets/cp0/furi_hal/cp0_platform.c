@@ -254,19 +254,24 @@ void cp0_display_bus_end(void) {
 }
 
 static volatile bool cp0_irq_busy;
-static __thread bool cp0_irq_in_dispatch;
+static void* volatile cp0_irq_dispatcher;
+
+void* cp0_self(void) {
+    if(cp0_port_is_task) return xTaskGetCurrentTaskHandle();
+    return (void*)pthread_self();
+}
 
 void cp0_irq_dispatch(void) {
     cp0_irq_busy = true;
-    cp0_irq_in_dispatch = true;
+    cp0_irq_dispatcher = cp0_self();
     cp0_gpio_poll();
     cp0_irq_hooks_run();
-    cp0_irq_in_dispatch = false;
+    cp0_irq_dispatcher = NULL;
     cp0_irq_busy = false;
 }
 
 void cp0_irq_sync(void) {
-    if(cp0_irq_in_dispatch) return; /* unregistering from inside a callback */
+    if(cp0_irq_dispatcher == cp0_self()) return; /* unregistering from inside a callback */
     /* Bounded: a hook that blocks on something the caller holds must not hang us. */
     for(int i = 0; cp0_irq_busy && i < 100; i++) {
         if(cp0_port_is_task && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {

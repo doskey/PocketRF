@@ -449,10 +449,11 @@ static void drm_hold(bool hold) {
     __atomic_store_n(&drm.hold, hold, __ATOMIC_RELEASE);
 }
 
-static __thread bool drm_quiet_held;
+/* Who holds the quiet span: a task (all tasks share one thread) or thread. */
+static void* volatile drm_quiet_owner;
 
 static void drm_quiet_begin(void) {
-    if(!drm.thread_started || drm_quiet_held) return;
+    if(!drm.thread_started || drm_quiet_owner == cp0_self()) return;
     /* Never block a furi task in a pthread mutex another task may hold (the
      * FreeRTOS port would keep running the blocked task): poll instead. */
     while(pthread_mutex_trylock(&drm.rf_lock) != 0) {
@@ -462,7 +463,7 @@ static void drm_quiet_begin(void) {
             cp0_sleep_us(500);
         }
     }
-    drm_quiet_held = true;
+    drm_quiet_owner = cp0_self();
     for(;;) {
         uint64_t since = now_us() - __atomic_load_n(&drm.last_flush_end_us, __ATOMIC_ACQUIRE);
         if(since >= CP0_DRM_QUIET_US) break;
@@ -476,8 +477,8 @@ static void drm_quiet_begin(void) {
 }
 
 static void drm_quiet_end(void) {
-    if(!drm_quiet_held) return;
-    drm_quiet_held = false;
+    if(drm_quiet_owner != cp0_self()) return;
+    drm_quiet_owner = NULL;
     pthread_mutex_unlock(&drm.rf_lock);
 }
 
