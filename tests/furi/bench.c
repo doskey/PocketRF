@@ -12,6 +12,8 @@
 #include <string.h>
 #include <time.h>
 #include <sys/resource.h>
+#include <FreeRTOS.h>
+#include <queue.h>
 
 #undef printf
 #define printf(...) fprintf(stderr, __VA_ARGS__)
@@ -298,6 +300,91 @@ static void bench_idle(void) {
         r1.ru_nivcsw - r0.ru_nivcsw);
 }
 
+/* ---- the same paths timed as whole loops (no clock reads inside) ---- */
+static void loop_report(const char* name, size_t n, uint64_t ns) {
+    printf("%s,%zu,loop_mean_us,%.4f\n", name, n, ns / 1000.0 / n);
+}
+
+static void bench_loops(size_t n) {
+    uint64_t t0;
+    q_ping = furi_message_queue_alloc(1, sizeof(uint32_t));
+    q_pong = furi_message_queue_alloc(1, sizeof(uint32_t));
+    pp_count = n;
+    FuriThread* t = furi_thread_alloc_ex("echo", 1024, queue_echo, NULL);
+    furi_thread_start(t);
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++) {
+        uint32_t v = i, r;
+        furi_message_queue_put(q_ping, &v, FuriWaitForever);
+        furi_message_queue_get(q_pong, &r, FuriWaitForever);
+    }
+    loop_report("loop_queue_roundtrip", n, now_ns() - t0);
+    furi_thread_join(t);
+    furi_thread_free(t);
+    furi_message_queue_free(q_ping);
+    furi_message_queue_free(q_pong);
+
+    yield_stop = false;
+    t = furi_thread_alloc_ex("yield", 1024, yielder, NULL);
+    furi_thread_start(t);
+    furi_thread_yield();
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++)
+        furi_thread_yield();
+    loop_report("loop_yield_roundtrip", n, now_ns() - t0);
+    yield_stop = true;
+    furi_thread_join(t);
+    furi_thread_free(t);
+
+    FuriMutex* m = furi_mutex_alloc(FuriMutexTypeNormal);
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++) {
+        furi_mutex_acquire(m, FuriWaitForever);
+        furi_mutex_release(m);
+    }
+    loop_report("loop_mutex_uncontended", n, now_ns() - t0);
+    furi_mutex_free(m);
+
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++) {
+        FURI_CRITICAL_ENTER();
+        FURI_CRITICAL_EXIT();
+    }
+    loop_report("loop_critical_section", n, now_ns() - t0);
+
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++) {
+        taskENTER_CRITICAL();
+        taskEXIT_CRITICAL();
+    }
+    loop_report("loop_freertos_critical", n, now_ns() - t0);
+
+    QueueHandle_t rq = xQueueCreate(4, sizeof(uint32_t));
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++) {
+        uint32_t v = i;
+        xQueueSend(rq, &v, 0);
+        xQueueReceive(rq, &v, 0);
+    }
+    loop_report("loop_freertos_queue_put_get", n, now_ns() - t0);
+    vQueueDelete(rq);
+
+    FuriMessageQueue* q = furi_message_queue_alloc(4, sizeof(uint32_t));
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++) {
+        uint32_t v = i;
+        furi_message_queue_put(q, &v, 0);
+        furi_message_queue_get(q, &v, 0);
+    }
+    loop_report("loop_furi_queue_put_get", n, now_ns() - t0);
+    furi_message_queue_free(q);
+
+    t0 = now_ns();
+    for(size_t i = 0; i < n; i++)
+        (void)now_ns();
+    loop_report("loop_clock_gettime", n, now_ns() - t0);
+}
+
 static int32_t run(void* ctx) {
     UNUSED(ctx);
     const char* s = getenv("FURI_BENCH_SCALE");
@@ -317,6 +404,7 @@ static int32_t run(void* ctx) {
     bench_preempt(n);
     bench_mutex(n);
     bench_delay(500);
+    bench_loops(n * 5);
     printf("total_wall_ms,%.1f,total_cpu_ms,%.1f\n", now_ns() / 1e6 - w0, cpu_ms() - c0);
     bench_idle();
     free(samples);
