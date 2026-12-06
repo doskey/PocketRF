@@ -53,7 +53,7 @@ static bool legacy_5v_on(void) {
     memset(&req, 0, sizeof(req));
     req.offsets[0] = 12;
     req.num_lines = 1;
-    strncpy(req.consumer, "filpper-ext5v", sizeof(req.consumer) - 1);
+    strncpy(req.consumer, "flipper-ext5v", sizeof(req.consumer) - 1);
     req.config.flags = GPIO_V2_LINE_FLAG_OUTPUT;
     req.config.num_attrs = 1;
     req.config.attrs[0].mask = 1;
@@ -71,10 +71,10 @@ static const char* const nfc_overlay_names[] = {"spi0-spidev2-gpio22-overlay", "
 static bool uart_pins_were_alt5;
 
 static void nfc_overlay(void) {
-    const char* dev = getenv("FILPPER_SPI_NFC");
+    const char* dev = getenv("FLIPPER_SPI_NFC");
     if(!dev) dev = "/dev/spidev0.2";
     if(access(dev, F_OK) == 0) return;
-    if(getenv("FILPPER_NFC_OVERLAY") && strcmp(getenv("FILPPER_NFC_OVERLAY"), "0") == 0) return;
+    if(getenv("FLIPPER_NFC_OVERLAY") && strcmp(getenv("FLIPPER_NFC_OVERLAY"), "0") == 0) return;
     if(access("/usr/bin/dtoverlay", X_OK) != 0) return;
     for(size_t n = 0; n < COUNT_OF(nfc_overlay_names) && access(dev, F_OK) != 0; n++) {
         char cmd[128];
@@ -109,7 +109,7 @@ static bool pins_are_alt5(void) {
 void cp0_cap_power_on(void) {
     if(cap_powered) return;
     cap_powered = true;
-    const char* env = getenv("FILPPER_CAP_POWER");
+    const char* env = getenv("FLIPPER_CAP_POWER");
     if(env && strcmp(env, "0") == 0) {
         cap_state = "external";
         return;

@@ -7,7 +7,7 @@
 #include <furi_hal_usb_hid.h>
 #include <cp0_usb_gadget.h>
 
-#define CP0_USB_SERIAL "filpper"
+#define CP0_USB_SERIAL "flipper"
 
 /* Each backend adds its functions to the gadget config, then starts after bind. */
 void cp0_usb_cdc_describe(Cp0GadgetConfig* config, uint8_t ports);

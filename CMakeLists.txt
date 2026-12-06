@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(FilpperApp C CXX)
+project(FlipperApp C CXX)
 
 # Upstream code relies on -Og/-O2 constant folding (e.g. strlen() of a literal
 # in a static initializer), so never build at -O0.
@@ -10,7 +10,7 @@ set(CMAKE_C_FLAGS_DEBUG "-Og -g")
 set(CMAKE_CXX_FLAGS_DEBUG "-Og -g")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-# FilpperApp: Flipper Zero firmware apps on M5Stack CardputerZero (Linux userspace).
+# FlipperApp: Flipper Zero firmware apps on M5Stack CardputerZero (Linux userspace).
 # Upstream Flipper firmware is pinned as the `upstream` submodule; CardputerZero
 # changes live in targets/cp0 (Linux HAL), patches/ (small upstream fixes) and
 # platform/ (display, keyboard, startup).
@@ -20,8 +20,8 @@ set(CMAKE_C_EXTENSIONS ON)
 set(UP ${CMAKE_SOURCE_DIR}/upstream)
 set(CP0 ${CMAKE_SOURCE_DIR}/targets/cp0)
 
-option(FILPPER_DEBUG "Enable furi_assert and debug logging" ON)
-option(FILPPER_FURI_ONLY "Build only Furi and its host tests (no devices or app assets)" OFF)
+option(FLIPPER_DEBUG "Enable furi_assert and debug logging" ON)
+option(FLIPPER_FURI_ONLY "Build only Furi and its host tests (no devices or app assets)" OFF)
 
 if(NOT EXISTS ${UP}/furi/furi.h)
     message(FATAL_ERROR "upstream submodule missing: git submodule update --init upstream")
@@ -32,7 +32,7 @@ if(NOT PATCH_RESULT EQUAL 0)
     message(FATAL_ERROR "failed to apply patches to upstream")
 endif()
 
-set(FILPPER_INCLUDES
+set(FLIPPER_INCLUDES
     ${CP0}/inc
     ${CP0}/furi_hal
     ${UP}/targets/furi_hal_include
@@ -81,18 +81,18 @@ set(FILPPER_INCLUDES
     ${UP}/lib/flipper_application
 )
 
-add_library(filpper_options INTERFACE)
-target_include_directories(filpper_options INTERFACE ${FILPPER_INCLUDES})
-target_compile_options(filpper_options INTERFACE
+add_library(flipper_options INTERFACE)
+target_include_directories(flipper_options INTERFACE ${FLIPPER_INCLUDES})
+target_compile_options(flipper_options INTERFACE
     "SHELL:-include ${CP0}/inc/cp0_compat.h"
     -Wall -Wno-format -Wno-unused-parameter -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast
     -fno-strict-aliasing -ffunction-sections -fdata-sections -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0)
-target_compile_definitions(filpper_options INTERFACE
+target_compile_definitions(flipper_options INTERFACE
     MBEDTLS_CONFIG_FILE="mbedtls_cfg.h" MICROTAR_DISABLE_API_CHECKS PB_ENABLE_MALLOC _GNU_SOURCE)
-if(FILPPER_DEBUG)
-    target_compile_definitions(filpper_options INTERFACE FURI_DEBUG)
+if(FLIPPER_DEBUG)
+    target_compile_definitions(flipper_options INTERFACE FURI_DEBUG)
 else()
-    target_compile_definitions(filpper_options INTERFACE FURI_NDEBUG)
+    target_compile_definitions(flipper_options INTERFACE FURI_NDEBUG)
 endif()
 
 # FreeRTOS kernel on the POSIX simulator port
@@ -101,7 +101,7 @@ add_library(freertos STATIC
     ${K}/tasks.c ${K}/queue.c ${K}/list.c ${K}/timers.c ${K}/event_groups.c ${K}/stream_buffer.c
     ${CP0}/freertos_port/port.c
     ${CP0}/freertos_port/utils/wait_for_event.c)
-target_link_libraries(freertos PUBLIC filpper_options pthread)
+target_link_libraries(freertos PUBLIC flipper_options pthread)
 
 # furi core (upstream, minus files replaced for Linux)
 file(GLOB FURI_CORE_SRC ${UP}/furi/core/*.c)
@@ -112,18 +112,18 @@ target_link_libraries(furi PUBLIC freertos)
 
 enable_testing()
 include(cmake/furi_tests.cmake)
-if(FILPPER_FURI_ONLY)
+if(FLIPPER_FURI_ONLY)
     return()
 endif()
 
 # Version info (lib/toolbox/version.c reads version.inc.h)
 execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR} rev-parse --short=8 HEAD
-    OUTPUT_VARIABLE FILPPER_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT FILPPER_GIT_COMMIT)
-    set(FILPPER_GIT_COMMIT "unknown")
+    OUTPUT_VARIABLE FLIPPER_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT FLIPPER_GIT_COMMIT)
+    set(FLIPPER_GIT_COMMIT "unknown")
 endif()
-string(TIMESTAMP FILPPER_BUILD_DATE "%d-%m-%Y")
-set(FILPPER_VERSION "0.1.0")
+string(TIMESTAMP FLIPPER_BUILD_DATE "%d-%m-%Y")
+set(FLIPPER_VERSION "0.1.0")
 configure_file(${CP0}/inc/version.inc.h.in ${CMAKE_BINARY_DIR}/generated/version.inc.h)
 
 # Protobuf (RPC) version, upstream takes it from the protobuf repo's git tag;
@@ -133,7 +133,7 @@ list(GET PROTO_HEADINGS 0 PROTO_HEAD)
 string(REGEX MATCH "([0-9]+)\\.([0-9]+)" _ ${PROTO_HEAD})
 file(WRITE ${CMAKE_BINARY_DIR}/generated/protobuf_version.h
     "#pragma once\n#define PROTOBUF_MAJOR_VERSION ${CMAKE_MATCH_1}\n#define PROTOBUF_MINOR_VERSION ${CMAKE_MATCH_2}\n")
-target_include_directories(filpper_options INTERFACE ${CMAKE_BINARY_DIR}/generated)
+target_include_directories(flipper_options INTERFACE ${CMAKE_BINARY_DIR}/generated)
 
 # CardputerZero furi_hal (Linux backends)
 file(GLOB CP0_HAL_SRC ${CP0}/furi_hal/*.c)
@@ -143,9 +143,9 @@ find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(ALSA QUIET alsa)
 endif()
-option(FILPPER_WITH_ALSA "Play the Flipper speaker through ALSA" ON)
-if(FILPPER_WITH_ALSA AND ALSA_FOUND)
-    target_compile_definitions(cp0_hal PRIVATE FILPPER_HAVE_ALSA)
+option(FLIPPER_WITH_ALSA "Play the Flipper speaker through ALSA" ON)
+if(FLIPPER_WITH_ALSA AND ALSA_FOUND)
+    target_compile_definitions(cp0_hal PRIVATE FLIPPER_HAVE_ALSA)
     target_include_directories(cp0_hal PRIVATE ${ALSA_INCLUDE_DIRS})
     target_link_libraries(cp0_hal PUBLIC ${ALSA_LIBRARIES})
 endif()
@@ -168,7 +168,7 @@ target_include_directories(cp0_ble PRIVATE ${DBUS_INCLUDE_DIRS})
 target_link_libraries(cp0_ble PUBLIC ${DBUS_LIBRARIES})
 
 # Upstream library files that are replaced by CardputerZero code
-set(FILPPER_LIB_EXCLUDE "/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$")
+set(FLIPPER_LIB_EXCLUDE "/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$")
 set(GEN ${CMAKE_BINARY_DIR}/generated)
 
 # Upstream support libraries (platform independent C)
@@ -204,7 +204,7 @@ list(APPEND FLIPPER_PROTO_LIBS_SRC ${UP}/lib/update_util/int_backup.c)
 file(GLOB NANOPB_SRC ${UP}/lib/nanopb/pb_*.c)
 list(APPEND FLIPPER_PROTO_LIBS_SRC ${NANOPB_SRC})
 # Replaced by CardputerZero code under targets/cp0
-list(FILTER FLIPPER_PROTO_LIBS_SRC EXCLUDE REGEX "${FILPPER_LIB_EXCLUDE}")
+list(FILTER FLIPPER_PROTO_LIBS_SRC EXCLUDE REGEX "${FLIPPER_LIB_EXCLUDE}")
 
 find_program(PROTOC protoc REQUIRED)
 file(GLOB PROTO_FILES ${UP}/assets/protobuf/*.proto)
@@ -227,14 +227,14 @@ target_link_libraries(flipper_libs PUBLIC furi)
 
 # ---------------------------------------------------------------------------
 # Applications: registry + sources generated from upstream application.fam files
-set(FILPPER_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake_game" CACHE STRING
+set(FLIPPER_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake_game" CACHE STRING
     "Comma separated Flipper app ids/packages to build in")
-set(FILPPER_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
+set(FLIPPER_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
     "App ids left out (no hardware / not applicable on CardputerZero)")
 execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_apps.py
         --upstream ${UP} --appdir ${UP}/applications
-        "--apps=${FILPPER_APPS}" "--skip=${FILPPER_SKIP_APPS}" --out ${GEN}
+        "--apps=${FLIPPER_APPS}" "--skip=${FLIPPER_SKIP_APPS}" --out ${GEN}
     RESULT_VARIABLE GEN_RESULT)
 if(NOT GEN_RESULT EQUAL 0)
     message(FATAL_ERROR "gen_apps.py failed")
@@ -243,7 +243,7 @@ include(${GEN}/apps.cmake)
 
 # Icons: firmware icon set, per-app icon bundles and menu icons of former .fap apps
 set(ASSETS_PY ${UP}/scripts/assets.py)
-function(filpper_icon_bundle src_dir name)
+function(flipper_icon_bundle src_dir name)
     set(isolated ${ARGN})
     file(GLOB_RECURSE icon_files CONFIGURE_DEPENDS ${src_dir}/*.png ${src_dir}/*.bm ${src_dir}/*.txt)
     add_custom_command(
@@ -253,24 +253,24 @@ function(filpper_icon_bundle src_dir name)
         DEPENDS ${ASSETS_PY} ${icon_files}
         COMMENT "Icons ${name}")
     if(NOT isolated)
-        set_property(GLOBAL APPEND PROPERTY FILPPER_ICON_SOURCES ${GEN}/${name}.c)
+        set_property(GLOBAL APPEND PROPERTY FLIPPER_ICON_SOURCES ${GEN}/${name}.c)
     endif()
 endfunction()
-filpper_icon_bundle(${UP}/assets/icons assets_icons)
-foreach(bundle ${FILPPER_APP_ICON_BUNDLES})
+flipper_icon_bundle(${UP}/assets/icons assets_icons)
+foreach(bundle ${FLIPPER_APP_ICON_BUNDLES})
     string(REPLACE "|" ";" parts ${bundle})
     list(GET parts 0 src)
     list(GET parts 1 name)
     list(LENGTH parts nparts)
     if(nparts GREATER 2)
-        filpper_icon_bundle(${src} ${name} isolated)
+        flipper_icon_bundle(${src} ${name} isolated)
     else()
-        filpper_icon_bundle(${src} ${name})
+        flipper_icon_bundle(${src} ${name})
     endif()
 endforeach()
 file(REMOVE_RECURSE ${GEN}/fap_icons_src)
 file(MAKE_DIRECTORY ${GEN}/fap_icons_src)
-foreach(icon ${FILPPER_FAP_ICONS})
+foreach(icon ${FLIPPER_FAP_ICONS})
     string(REPLACE "|" ";" parts ${icon})
     list(GET parts 0 png)
     list(GET parts 1 name)
@@ -278,8 +278,8 @@ foreach(icon ${FILPPER_FAP_ICONS})
     configure_file(${png} ${GEN}/fap_icons_src/${name}/frame_01.png COPYONLY)
     file(WRITE ${GEN}/fap_icons_src/${name}/frame_rate "1")
 endforeach()
-filpper_icon_bundle(${GEN}/fap_icons_src fap_icons)
-get_property(FILPPER_ICON_SOURCES GLOBAL PROPERTY FILPPER_ICON_SOURCES)
+flipper_icon_bundle(${GEN}/fap_icons_src fap_icons)
+get_property(FLIPPER_ICON_SOURCES GLOBAL PROPERTY FLIPPER_ICON_SOURCES)
 
 # Dolphin animations compiled into the binary (internal + blocking)
 set(DOLPHIN_SRC)
@@ -296,13 +296,13 @@ foreach(kind internal blocking)
 endforeach()
 
 # SD card resources (app resources + external animations), copied into the
-# user's /ext on first start. Installed to share/filpperapp/resources.
-set(FILPPER_RES_DIR ${CMAKE_BINARY_DIR}/resources)
+# user's /ext on first start. Installed to share/flipperapp/resources.
+set(FLIPPER_RES_DIR ${CMAKE_BINARY_DIR}/resources)
 add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/resources.stamp
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/make_resources.py
-        --upstream ${UP} --out ${FILPPER_RES_DIR} --stamp ${CMAKE_BINARY_DIR}/resources.stamp
-        ${FILPPER_APP_RESOURCES}
+        --upstream ${UP} --out ${FLIPPER_RES_DIR} --stamp ${CMAKE_BINARY_DIR}/resources.stamp
+        ${FLIPPER_APP_RESOURCES}
     DEPENDS ${CMAKE_SOURCE_DIR}/scripts/make_resources.py
     COMMENT "SD card resources")
 # JS FFI symbol table (firmware API allow-list)
@@ -313,9 +313,9 @@ add_custom_command(
     DEPENDS ${CMAKE_SOURCE_DIR}/scripts/gen_api_table.py ${UP}/targets/f7/api_symbols.csv
     COMMENT "JS FFI symbol table")
 list(APPEND DOLPHIN_SRC ${GEN}/api_table.c)
-add_custom_target(filpper_generated DEPENDS ${FILPPER_ICON_SOURCES} ${DOLPHIN_SRC} ${PROTO_GEN_SRC})
-add_custom_target(filpper_resources ALL DEPENDS ${CMAKE_BINARY_DIR}/resources.stamp)
-install(DIRECTORY ${FILPPER_RES_DIR}/ DESTINATION share/filpperapp/resources)
+add_custom_target(flipper_generated DEPENDS ${FLIPPER_ICON_SOURCES} ${DOLPHIN_SRC} ${PROTO_GEN_SRC})
+add_custom_target(flipper_resources ALL DEPENDS ${CMAKE_BINARY_DIR}/resources.stamp)
+install(DIRECTORY ${FLIPPER_RES_DIR}/ DESTINATION share/flipperapp/resources)
 
 # Platform: display/keyboard backends and startup
 set(PLATFORM_SRC
@@ -327,13 +327,13 @@ set(PLATFORM_SRC
     ${CMAKE_SOURCE_DIR}/platform/u8g2_glue_cp0.c)
 
 # Sources replaced or not applicable on Linux (fap loading is replaced by built-in apps)
-list(FILTER FILPPER_APP_SOURCES EXCLUDE REGEX "/firmware_api/|/storage/storages/storage_ext\\.c$|/bt/bt_cli\\.c$")
+list(FILTER FLIPPER_APP_SOURCES EXCLUDE REGEX "/firmware_api/|/storage/storages/storage_ext\\.c$|/bt/bt_cli\\.c$")
 file(GLOB APP_COMPAT_SRC ${CMAKE_SOURCE_DIR}/targets/cp0/app_compat/*.c)
 
 # Built-in plugins: one relocatable object per plugin with only its entry
 # point (and api_table exports) left global, like a separate .fal ELF.
-set(FILPPER_PLUGIN_OBJECTS)
-foreach(entry ${FILPPER_PLUGINS})
+set(FLIPPER_PLUGIN_OBJECTS)
+foreach(entry ${FLIPPER_PLUGINS})
     string(REPLACE "|" ";" parts ${entry})
     list(GET parts 0 plugin)
     list(GET parts 1 entry)
@@ -343,11 +343,11 @@ foreach(entry ${FILPPER_PLUGINS})
     foreach(sym ${keep})
         list(APPEND keep_args --keep-global-symbol=${sym})
     endforeach()
-    add_library(plugin_${plugin} OBJECT ${FILPPER_PLUGIN_${plugin}_SOURCES})
-    target_link_libraries(plugin_${plugin} PRIVATE filpper_options)
-    target_include_directories(plugin_${plugin} PRIVATE ${GEN} ${FILPPER_APP_INCLUDES})
-    target_compile_definitions(plugin_${plugin} PRIVATE ${FILPPER_APP_DEFINES} ${FILPPER_PLUGIN_${plugin}_DEFINES})
-    add_dependencies(plugin_${plugin} filpper_generated)
+    add_library(plugin_${plugin} OBJECT ${FLIPPER_PLUGIN_${plugin}_SOURCES})
+    target_link_libraries(plugin_${plugin} PRIVATE flipper_options)
+    target_include_directories(plugin_${plugin} PRIVATE ${GEN} ${FLIPPER_APP_INCLUDES})
+    target_compile_definitions(plugin_${plugin} PRIVATE ${FLIPPER_APP_DEFINES} ${FLIPPER_PLUGIN_${plugin}_DEFINES})
+    add_dependencies(plugin_${plugin} flipper_generated)
     set(obj ${CMAKE_BINARY_DIR}/plugins/${plugin}.o)
     add_custom_command(
         OUTPUT ${obj}
@@ -358,32 +358,32 @@ foreach(entry ${FILPPER_PLUGINS})
         DEPENDS $<TARGET_OBJECTS:plugin_${plugin}>
         COMMAND_EXPAND_LISTS
         COMMENT "Plugin ${plugin}")
-    list(APPEND FILPPER_PLUGIN_OBJECTS ${obj})
+    list(APPEND FLIPPER_PLUGIN_OBJECTS ${obj})
 endforeach()
-set_source_files_properties(${FILPPER_PLUGIN_OBJECTS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
-add_executable(filpper
+set_source_files_properties(${FLIPPER_PLUGIN_OBJECTS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+add_executable(flipper
     ${CMAKE_SOURCE_DIR}/platform/main.c
     ${UP}/furi/flipper.c
     ${GEN}/applications.c
-    ${FILPPER_ICON_SOURCES}
+    ${FLIPPER_ICON_SOURCES}
     ${DOLPHIN_SRC}
     ${PLATFORM_SRC}
     ${APP_COMPAT_SRC}
-    ${FILPPER_APP_SOURCES}
-    ${FILPPER_PLUGIN_OBJECTS})
-target_include_directories(filpper PRIVATE ${GEN} ${CMAKE_SOURCE_DIR}/platform ${FILPPER_APP_INCLUDES})
-target_compile_definitions(filpper PRIVATE ${FILPPER_APP_DEFINES}
-    FILPPER_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/filpperapp/resources")
-target_link_libraries(filpper PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
+    ${FLIPPER_APP_SOURCES}
+    ${FLIPPER_PLUGIN_OBJECTS})
+target_include_directories(flipper PRIVATE ${GEN} ${CMAKE_SOURCE_DIR}/platform ${FLIPPER_APP_INCLUDES})
+target_compile_definitions(flipper PRIVATE ${FLIPPER_APP_DEFINES}
+    FLIPPER_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/flipperapp/resources")
+target_link_libraries(flipper PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(SDL2 QUIET sdl2)
 endif()
 if(SDL2_FOUND)
-    target_compile_definitions(filpper PRIVATE FILPPER_HAVE_SDL)
-    target_include_directories(filpper PRIVATE ${SDL2_INCLUDE_DIRS})
-    target_link_libraries(filpper PRIVATE ${SDL2_LIBRARIES})
+    target_compile_definitions(flipper PRIVATE FLIPPER_HAVE_SDL)
+    target_include_directories(flipper PRIVATE ${SDL2_INCLUDE_DIRS})
+    target_link_libraries(flipper PRIVATE ${SDL2_LIBRARIES})
 endif()
-install(TARGETS filpper RUNTIME DESTINATION bin)
+install(TARGETS flipper RUNTIME DESTINATION bin)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)

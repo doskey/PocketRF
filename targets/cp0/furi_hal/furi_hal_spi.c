@@ -8,9 +8,9 @@
  * message; the "high" write sends an empty transfer that releases it.
  *
  * Devices (override with the environment variables):
- *   0  Sub-GHz CC1101 on the CC1101 Cap   FILPPER_SPI_SUBGHZ  /dev/spidev0.1
- *   1  NFC ST25R3916 on the CC1101 Cap    FILPPER_SPI_NFC     /dev/spidev0.2
- *   2  EXT header SPI (GPIO app)          FILPPER_SPI_EXT     (none)
+ *   0  Sub-GHz CC1101 on the CC1101 Cap   FLIPPER_SPI_SUBGHZ  /dev/spidev0.1
+ *   1  NFC ST25R3916 on the CC1101 Cap    FLIPPER_SPI_NFC     /dev/spidev0.2
+ *   2  EXT header SPI (GPIO app)          FLIPPER_SPI_EXT     (none)
  */
 #include <furi_hal_spi.h>
 #include <furi_hal_spi_config.h>
@@ -44,9 +44,9 @@ struct Cp0SpiDev {
 };
 
 static SPI_TypeDef cp0_spi_devs[] = {
-    {.env = "FILPPER_SPI_SUBGHZ", .default_path = "/dev/spidev0.1", .max_speed_hz = 4000000, .fd = -2},
-    {.env = "FILPPER_SPI_NFC", .default_path = "/dev/spidev0.2", .max_speed_hz = 5000000, .fd = -2},
-    {.env = "FILPPER_SPI_EXT", .default_path = NULL, .max_speed_hz = 2000000, .fd = -2},
+    {.env = "FLIPPER_SPI_SUBGHZ", .default_path = "/dev/spidev0.1", .max_speed_hz = 4000000, .fd = -2},
+    {.env = "FLIPPER_SPI_NFC", .default_path = "/dev/spidev0.2", .max_speed_hz = 5000000, .fd = -2},
+    {.env = "FLIPPER_SPI_EXT", .default_path = NULL, .max_speed_hz = 2000000, .fd = -2},
 };
 
 static SPI_TypeDef* cp0_spi_dev_of(const FuriHalSpiBusHandle* handle) {
@@ -61,7 +61,7 @@ static int cp0_spi_fd(SPI_TypeDef* dev) {
         if(!path) path = dev->default_path;
         dev->fd = path ? open(path, O_RDWR | O_CLOEXEC) : -1;
         if(path && dev->fd < 0) FURI_LOG_W(TAG, "%s: %s", path, strerror(errno));
-        const char* speed = getenv("FILPPER_SPI_MAX_HZ");
+        const char* speed = getenv("FLIPPER_SPI_MAX_HZ");
         if(speed) dev->max_speed_hz = strtoul(speed, NULL, 0);
     }
     return dev->fd;

@@ -1,4 +1,4 @@
-/* See cp0_usb_gadget.h. Layout under /sys/kernel/config/usb_gadget/filpper:
+/* See cp0_usb_gadget.h. Layout under /sys/kernel/config/usb_gadget/flipper:
  *   idVendor, idProduct, strings/0x409/{manufacturer,product,serialnumber}
  *   functions/acm.usbN | hid.usbN, configs/c.1 -> links, UDC */
 #include <cp0_usb_gadget.h>
@@ -17,7 +17,7 @@
 #define TAG "Cp0Gadget"
 
 #define GADGET_ROOT "/sys/kernel/config/usb_gadget"
-#define GADGET_NAME "filpper"
+#define GADGET_NAME "flipper"
 #define GADGET_DIR  GADGET_ROOT "/" GADGET_NAME
 
 static struct {
@@ -60,7 +60,7 @@ static bool gadget_mkdir(const char* relative) {
 }
 
 static bool gadget_find_udc(char* out, size_t size) {
-    const char* env = getenv("FILPPER_USB_UDC");
+    const char* env = getenv("FLIPPER_USB_UDC");
     if(env && env[0]) {
         snprintf(out, size, "%s", env);
         return true;

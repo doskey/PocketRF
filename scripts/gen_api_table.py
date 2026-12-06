@@ -2,7 +2,7 @@
 """Generate the JS FFI symbol table from the Flipper firmware API list.
 
 On the Flipper, JS `ffi_address()` and native plugins resolve firmware symbols
-by name hash through api_symbols.csv. FilpperApp keeps that list as the
+by name hash through api_symbols.csv. FlipperApp keeps that list as the
 allow-list: every public function and variable becomes a weak reference, so
 symbols that do not exist on CardputerZero simply resolve to nothing.
 

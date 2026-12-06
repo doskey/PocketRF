@@ -1,4 +1,4 @@
-# FilpperApp
+# FlipperApp
 
 An all-in-one port of the official Flipper Zero firmware applications to the
 M5Stack CardputerZero (Raspberry Pi CM0, aarch64 Linux). Not affiliated with
@@ -17,7 +17,7 @@ termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 fr
 | NFC | Cap CC1101 (ST25R3916 on `/dev/spidev0.2`, IRQ G23) | upstream ST25R3916 driver |
 | Infrared | built-in IR (TX G12, RX G13) | LIRC (`/dev/lirc*`), GPIO fallback |
 | iButton | 1-Wire on G22 | GPIO, realtime thread for emulation |
-| BadUSB, U2F, USB serial, USB remote | USB-C (device mode) | configfs gadget `filpper` (HID, ACM) |
+| BadUSB, U2F, USB serial, USB remote | USB-C (device mode) | configfs gadget `flipper` (HID, ACM) |
 | Bluetooth (mobile app, Bluetooth remote, BadUSB over BLE) | built-in BLE | BlueZ over D-Bus (GATT application, advertisements, agent) |
 | GPIO, UART bridge, I2C | Grove / GPIO header | gpiochip, termios, i2c-dev |
 | 125 kHz RFID | none | left out |
@@ -32,12 +32,16 @@ normal "no module" screens.
 
 ## Install on CardputerZero
 
-    sudo apt install ./filpperapp_0.1.0_arm64.deb
+    sudo apt install ./flipperapp_0.1.0_arm64.deb
 
-FilpperApp appears in APPLaunch. The launcher starts it through `sudo`
-(rule in `/etc/sudoers.d/filpperapp` for the `gpio` group), because it needs
+FlipperApp appears in APPLaunch. The launcher starts it through `sudo`
+(rule in `/etc/sudoers.d/flipperapp` for the `gpio` group), because it needs
 SPI, GPIO, LIRC, the USB gadget and BlueZ. Data (the Flipper SD card) lives
-in `~/.filpper/sd` of the user who started it.
+in `~/.flipper/sd` of the user who started it.
+
+The project used to be called FilpperApp (package `filpperapp`). Installing
+`flipperapp` replaces that package, and the first start moves `~/.filpper` to
+`~/.flipper`. Environment variables are now `FLIPPER_*` (was `FILPPER_*`).
 
 ## Build
 
@@ -47,13 +51,13 @@ Host (x86_64 or the device itself):
     sudo apt install cmake ninja-build protobuf-compiler python3-pil libasound2-dev libdbus-1-dev
     cmake -B build -G Ninja && cmake --build build
 
-Package (`dist/filpperapp_<version>_<arch>.deb`):
+Package (`dist/flipperapp_<version>_<arch>.deb`):
 
     packaging/build_deb.sh                 # native
     ARCH=arm64 packaging/build_deb.sh      # cross, needs gcc-aarch64-linux-gnu
 
 A cross build takes the arm64 libraries from `CARDPUTER_SYSROOT=<BSP sysroot>`
-or `FILPPER_DEPS_ROOT=<dir>`; with neither, `packaging/fetch_arm64_deps.sh`
+or `FLIPPER_DEPS_ROOT=<dir>`; with neither, `packaging/fetch_arm64_deps.sh`
 unpacks the Ubuntu 24.04 arm64 dev packages into `build-deps-arm64/`.
 
 Tests: `ctest --test-dir build` runs the furi smoke test and the BLE test
@@ -65,31 +69,31 @@ app and checks HID key reports).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FILPPER_HOME` | `~/.filpper` | Data root (`sd/` is the Flipper SD card) |
-| `FILPPER_SD` | `$FILPPER_HOME/sd` | Directory used as `/ext` |
-| `FILPPER_DISPLAY` | auto | `fbdev`, `sdl` or `headless` |
-| `FILPPER_FBDEV` | `/dev/fb0` | Framebuffer |
-| `FILPPER_SCALE` | `fit` | `fit`: 2.5x, 320x160; `fill`: 320x170, stretched; `2`: 2x, 256x128, even pixels |
-| `FILPPER_DRM` | the card behind `FILPPER_FBDEV` | fbdev backend: draw through DRM so screen updates pause while the CC1101 reads RSSI; `/dev/dri/cardN` picks the card, `0` writes the framebuffer instead |
-| `FILPPER_KEYBOARD` | auto | evdev keyboard device |
-| `FILPPER_SCRIPT` | | Key/screenshot script (works with any display backend) |
-| `FILPPER_LOG_LEVEL` | saved setting | `trace`, `debug`, `info`, `warn`, `error` for this run |
-| `FILPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
-| `FILPPER_CAP_POWER` | `1` | `0` leaves Cap power alone |
-| `FILPPER_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22-overlay` overlay |
-| `FILPPER_SPI_SUBGHZ` / `FILPPER_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap SPI devices |
-| `FILPPER_SPI_MAX_HZ` | | SPI clock cap |
-| `FILPPER_GPIOCHIP` | auto | GPIO character device |
-| `FILPPER_IR_TX` / `FILPPER_IR_RX` | first LIRC device | LIRC device, or `gpio` |
-| `FILPPER_USB_UDC` | first UDC | USB device controller |
-| `FILPPER_USB_CLI` | `0` | `1` also exposes the Flipper CLI as USB serial |
-| `FILPPER_BT` | `1` | `0` disables Bluetooth |
-| `FILPPER_BT_ADAPTER` | `/org/bluez/hci0` | BlueZ adapter |
-| `FILPPER_NAME` | hostname | Device name (BLE name, About) |
-| `FILPPER_NO_RT` | unset | `1` disables realtime (SCHED_FIFO) threads |
-| `FILPPER_AUDIO_DEVICE` | `default` | ALSA device for the speaker |
-| `FILPPER_I2C_EXTERNAL` | `/dev/i2c-1` | External I2C bus |
-| `FILPPER_UART_USART` | `/dev/serial0` | GPIO UART |
+| `FLIPPER_HOME` | `~/.flipper` | Data root (`sd/` is the Flipper SD card) |
+| `FLIPPER_SD` | `$FLIPPER_HOME/sd` | Directory used as `/ext` |
+| `FLIPPER_DISPLAY` | auto | `fbdev`, `sdl` or `headless` |
+| `FLIPPER_FBDEV` | `/dev/fb0` | Framebuffer |
+| `FLIPPER_SCALE` | `fit` | `fit`: 2.5x, 320x160; `fill`: 320x170, stretched; `2`: 2x, 256x128, even pixels |
+| `FLIPPER_DRM` | the card behind `FLIPPER_FBDEV` | fbdev backend: draw through DRM so screen updates pause while the CC1101 reads RSSI; `/dev/dri/cardN` picks the card, `0` writes the framebuffer instead |
+| `FLIPPER_KEYBOARD` | auto | evdev keyboard device |
+| `FLIPPER_SCRIPT` | | Key/screenshot script (works with any display backend) |
+| `FLIPPER_LOG_LEVEL` | saved setting | `trace`, `debug`, `info`, `warn`, `error` for this run |
+| `FLIPPER_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
+| `FLIPPER_CAP_POWER` | `1` | `0` leaves Cap power alone |
+| `FLIPPER_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22-overlay` overlay |
+| `FLIPPER_SPI_SUBGHZ` / `FLIPPER_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap SPI devices |
+| `FLIPPER_SPI_MAX_HZ` | | SPI clock cap |
+| `FLIPPER_GPIOCHIP` | auto | GPIO character device |
+| `FLIPPER_IR_TX` / `FLIPPER_IR_RX` | first LIRC device | LIRC device, or `gpio` |
+| `FLIPPER_USB_UDC` | first UDC | USB device controller |
+| `FLIPPER_USB_CLI` | `0` | `1` also exposes the Flipper CLI as USB serial |
+| `FLIPPER_BT` | `1` | `0` disables Bluetooth |
+| `FLIPPER_BT_ADAPTER` | `/org/bluez/hci0` | BlueZ adapter |
+| `FLIPPER_NAME` | hostname | Device name (BLE name, About) |
+| `FLIPPER_NO_RT` | unset | `1` disables realtime (SCHED_FIFO) threads |
+| `FLIPPER_AUDIO_DEVICE` | `default` | ALSA device for the speaker |
+| `FLIPPER_I2C_EXTERNAL` | `/dev/i2c-1` | External I2C bus |
+| `FLIPPER_UART_USART` | `/dev/serial0` | GPIO UART |
 
 ## Status and limits
 

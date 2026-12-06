@@ -5,7 +5,7 @@
  * are collected and issued as one I2C_RDWR so the bus sees the same
  * start/restart/stop sequence as on the Flipper.
  *
- * Buses: "external" is the Grove/EXT port ($FILPPER_I2C_EXTERNAL, default
+ * Buses: "external" is the Grove/EXT port ($FLIPPER_I2C_EXTERNAL, default
  * /dev/i2c-1). "power" has no device here (battery data comes from sysfs). */
 #include <furi_hal_i2c.h>
 #include <furi_hal_i2c_config.h>
@@ -36,8 +36,8 @@ struct Cp0I2cDev {
 };
 
 static I2C_TypeDef cp0_i2c_external = {
-    .env = "FILPPER_I2C_EXTERNAL", .default_path = "/dev/i2c-1", .fd = -2};
-static I2C_TypeDef cp0_i2c_power = {.env = "FILPPER_I2C_POWER", .default_path = NULL, .fd = -2};
+    .env = "FLIPPER_I2C_EXTERNAL", .default_path = "/dev/i2c-1", .fd = -2};
+static I2C_TypeDef cp0_i2c_power = {.env = "FLIPPER_I2C_POWER", .default_path = NULL, .fd = -2};
 
 static void cp0_i2c_bus_event(FuriHalI2cBus* bus, FuriHalI2cBusEvent event) {
     I2C_TypeDef* dev = bus->i2c;

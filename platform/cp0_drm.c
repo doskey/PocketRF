@@ -28,7 +28,7 @@
  * the reader has gone.
  *
  * On exit the saved CRTC (the fbdev console, i.e. the launcher's picture) is
- * put back. Any failure leaves the caller on plain fbdev. FILPPER_DRM=0
+ * put back. Any failure leaves the caller on plain fbdev. FLIPPER_DRM=0
  * disables this path.
  */
 #include "cp0_drm.h"
@@ -529,7 +529,7 @@ static bool drm_find_card(const char* fb_path, char* out, size_t size) {
 }
 
 bool cp0_drm_open(const char* fb_path) {
-    const char* env = getenv("FILPPER_DRM");
+    const char* env = getenv("FLIPPER_DRM");
     if(env && strcmp(env, "0") == 0) return false;
     char card[PATH_MAX];
     const char* path = card;

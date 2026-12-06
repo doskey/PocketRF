@@ -14,7 +14,7 @@ add_library(furi_test_hal STATIC
     ${CP0}/furi_hal/furi_hal_cortex.c
     ${CP0}/furi_hal/furi_hal_random.c
     ${CP0}/furi_hal/furi_hal_rtc.c)
-target_link_libraries(furi_test_hal PRIVATE filpper_options)
+target_link_libraries(furi_test_hal PRIVATE flipper_options)
 
 function(add_furi_tests backend suffix)
     add_executable(furi_official${suffix}

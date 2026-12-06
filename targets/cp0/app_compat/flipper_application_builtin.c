@@ -1,4 +1,4 @@
-/* FilpperApp builds every app and plugin into the binary, so ARM .fap/.fal ELF
+/* FlipperApp builds every app and plugin into the binary, so ARM .fap/.fal ELF
  * files are never loaded:
  *  - .fap apps: any path reports "target mismatch" and the loader shows its
  *    normal error dialog.
@@ -45,7 +45,7 @@ void cp0_builtin_plugins_install(const char* sd_root) {
         if(stat(path, &st) == 0) continue;
         FILE* f = fopen(path, "w");
         if(f) {
-            fputs("FilpperApp built-in plugin\n", f);
+            fputs("FlipperApp built-in plugin\n", f);
             fclose(f);
         }
     }

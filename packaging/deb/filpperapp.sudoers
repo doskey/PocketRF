@@ -1,3 +1,0 @@
-# APPLaunch starts FilpperApp as root: it needs /dev/spidev*, /dev/gpiochip*,
-# /dev/lirc*, the USB gadget configfs and the Cap power lines.
-%gpio ALL=(root) NOPASSWD: /usr/share/APPLaunch/bin/FilpperApp ""

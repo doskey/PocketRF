@@ -2,7 +2,7 @@
 /* CardputerZero platform IO: puts Flipper's 128x64 frame on the 320x170 LCD
  * and turns the keyboard into Flipper buttons.
  *
- * Backends (chosen at start, FILPPER_DISPLAY=fbdev|sdl|headless overrides):
+ * Backends (chosen at start, FLIPPER_DISPLAY=fbdev|sdl|headless overrides):
  *   fbdev     /dev/fb0 + evdev keyboard (the device)
  *   sdl       desktop window + SDL keyboard (development)
  *   headless  no output; frames can be dumped as PGM (tests, CI)
@@ -30,7 +30,7 @@ typedef enum {
     Cp0KeyRight,
     Cp0KeyOk,
     Cp0KeyBack,
-    Cp0KeyQuit, /* leave FilpperApp and return to the launcher */
+    Cp0KeyQuit, /* leave FlipperApp and return to the launcher */
 } Cp0Key;
 
 typedef struct {
@@ -75,7 +75,7 @@ extern const Cp0IoBackend cp0_io_backend_fbdev;
 extern const Cp0IoBackend cp0_io_backend_sdl;
 extern const Cp0IoBackend cp0_io_backend_headless;
 
-/** FILPPER_SCRIPT player (see backend_headless.c), usable with any backend. */
+/** FLIPPER_SCRIPT player (see backend_headless.c), usable with any backend. */
 void cp0_script_open(void);
 void cp0_script_poll(void);
 
