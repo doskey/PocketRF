@@ -95,13 +95,21 @@ else()
     target_compile_definitions(flipper_options INTERFACE FURI_NDEBUG)
 endif()
 
-# FreeRTOS kernel on the POSIX simulator port
+# FreeRTOS kernel. "single" (port.c): every task on one kernel thread with
+# user-space task switches. "threads" (port_threads.c): the FreeRTOS POSIX
+# port, a pthread per task, kept for comparison.
+set(FLIPPER_FREERTOS_PORT single CACHE STRING "FreeRTOS port: single or threads")
+if(FLIPPER_FREERTOS_PORT STREQUAL "threads")
+    set(FLIPPER_FREERTOS_PORT_SRC port_threads.c utils/wait_for_event.c)
+else()
+    set(FLIPPER_FREERTOS_PORT_SRC port.c)
+endif()
+list(TRANSFORM FLIPPER_FREERTOS_PORT_SRC PREPEND ${CP0}/freertos_port/)
 set(K ${UP}/lib/FreeRTOS-Kernel)
 add_library(freertos STATIC
     ${K}/tasks.c ${K}/queue.c ${K}/list.c ${K}/timers.c ${K}/event_groups.c ${K}/stream_buffer.c
-    ${CP0}/freertos_port/port.c
-    ${CP0}/freertos_port/utils/wait_for_event.c)
-target_link_libraries(freertos PUBLIC flipper_options pthread)
+    ${FLIPPER_FREERTOS_PORT_SRC})
+target_link_libraries(freertos PUBLIC flipper_options pthread rt)
 
 # furi core (upstream, minus files replaced for Linux)
 file(GLOB FURI_CORE_SRC ${UP}/furi/core/*.c)
