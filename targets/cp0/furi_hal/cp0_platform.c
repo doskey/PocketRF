@@ -16,7 +16,7 @@
 const char* cp0_data_root(void) {
     static char root[512];
     if(root[0] == '\0') {
-        const char* env = getenv("FLIPPER_HOME");
+        const char* env = getenv("POCKETRF_HOME");
         if(env && env[0]) {
             snprintf(root, sizeof(root), "%s", env);
         } else {
@@ -28,11 +28,15 @@ const char* cp0_data_root(void) {
             if(geteuid() == 0 && sudo_user && sudo_user[0]) pw = getpwnam(sudo_user);
             if(pw && pw->pw_dir) home = pw->pw_dir;
             const char* base = home && home[0] ? home : "/tmp";
-            snprintf(root, sizeof(root), "%s/.flipper", base);
-            /* Data from before the FilpperApp -> FlipperApp rename. */
-            char old_root[512];
-            snprintf(old_root, sizeof(old_root), "%s/.filpper", base);
-            if(access(root, F_OK) != 0 && access(old_root, F_OK) == 0) rename(old_root, root);
+            snprintf(root, sizeof(root), "%s/.pocketrf", base);
+            /* Data from before the renames (FilpperApp, then FlipperApp). */
+            static const char* const old_names[] = {".flipper", ".filpper"};
+            for(size_t i = 0; i < sizeof(old_names) / sizeof(old_names[0]); i++) {
+                char old_root[512];
+                snprintf(old_root, sizeof(old_root), "%s/%s", base, old_names[i]);
+                if(access(root, F_OK) == 0) break;
+                if(access(old_root, F_OK) == 0) rename(old_root, root);
+            }
         }
         cp0_mkdirs(root);
     }
@@ -104,7 +108,7 @@ bool cp0_pthread_start(void* (*fn)(void*), void* arg, bool realtime, unsigned lo
     pthread_attr_init(&attr);
     pthread_t thread;
     int ret = -1;
-    if(realtime && !getenv("FLIPPER_NO_RT")) {
+    if(realtime && !getenv("POCKETRF_NO_RT")) {
         struct sched_param param = {.sched_priority = 80};
         pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
         pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
@@ -176,7 +180,7 @@ void cp0_platform_restart(void) {
     cp0_platform_leave();
     if(cp0_argv) {
         execv("/proc/self/exe", cp0_argv);
-        perror("flipper: restart failed");
+        perror("pocketrf: restart failed");
     }
     _exit(0);
 }

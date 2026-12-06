@@ -1,5 +1,5 @@
 C0 (CardputerZero-31de7240), Linux 6.18.39+rpt-rpi-v8, governor ondemand, 2026-12-06.
-Builds: Release, FILPPER_DEBUG=OFF, aarch64-linux-gnu-gcc 13 (Ubuntu 24.04), commit 2deb700.
+Builds: Release, POCKETRF_DEBUG=OFF, aarch64-linux-gnu-gcc 13 (Ubuntu 24.04), commit 2deb700.
 Run order: release_threads, release_single, release_threads, release_single, debug_single.
 
 ===== run 1: release threads =====
@@ -98,7 +98,7 @@ loop_clock_gettime,100000,loop_mean_us,0.0802
 total_wall_ms,1835.0,total_cpu_ms,848.8
 idle_1s_cpu_ms,21.985,voluntary_cs,1001,involuntary_cs,0
 
-===== run 5: debug single (FILPPER_DEBUG=ON, RelWithDebInfo) =====
+===== run 5: debug single (POCKETRF_DEBUG=ON, RelWithDebInfo) =====
 name,iterations,p50_us,p99_us,max_us,mean_us
 queue_roundtrip,20000,2.708,2.761,63.537,2.737
 queue_roundtrip_high_peer,20000,2.187,2.291,64.319,2.224

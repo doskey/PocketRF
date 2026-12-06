@@ -17,7 +17,7 @@
  * queues. A furi thread ("BleGap") delivers events to services and to the
  * GAP callback, which may block (pairing dialogs), like the STM32 BLE thread.
  *
- * Environment: FLIPPER_BT_ADAPTER (default /org/bluez/hci0), FLIPPER_BT=0 to
+ * Environment: POCKETRF_BT_ADAPTER (default /org/bluez/hci0), POCKETRF_BT=0 to
  * disable Bluetooth. */
 #include <dbus/dbus.h>
 
@@ -42,7 +42,7 @@
  * included), so it writes to stderr directly. */
 #define BZ_LOG(fmt, ...) fprintf(stderr, "[BlueZ] " fmt "\n", ##__VA_ARGS__)
 
-#define BZ_ROOT        "/org/flipper"
+#define BZ_ROOT        "/org/pocketrf"
 #define BZ_APP_PATH    BZ_ROOT "/gatt"
 #define BZ_ADV_PATH    BZ_ROOT "/adv0"
 #define BZ_BEACON_PATH BZ_ROOT "/adv1"
@@ -1473,14 +1473,14 @@ static int32_t bz_gap_thread(void* context) {
 static unsigned long bz_pthread;
 
 bool cp0_bluez_start(void) {
-    const char* env = getenv("FLIPPER_BT");
+    const char* env = getenv("POCKETRF_BT");
     if(env && strcmp(env, "0") == 0) return false;
     if(!bz.lock_ready) {
         pthread_mutex_init(&bz.lock, NULL);
         bz.lock_ready = true;
     }
     if(atomic_load(&bz.thread_running)) return atomic_load(&bz.adapter_ok);
-    const char* adapter = getenv("FLIPPER_BT_ADAPTER");
+    const char* adapter = getenv("POCKETRF_BT_ADAPTER");
     snprintf(bz.adapter, sizeof(bz.adapter), "%s", adapter ? adapter : "/org/bluez/hci0");
     dbus_threads_init_default();
     atomic_store(&bz.thread_running, true);

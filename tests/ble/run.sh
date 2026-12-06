@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end BLE test without a radio: a private D-Bus bus, tests/bluez_mock
-# playing bluetoothd and a phone, and FlipperApp in headless mode.
+# playing bluetoothd and a phone, and PocketRF in headless mode.
 #   1. phone app link: RPC ping over the serial service
 #   2. Remote Bluetooth app: HID profile swap and key reports
 # usage: tests/ble/run.sh <build dir>
@@ -30,16 +30,16 @@ DBUS_PID=$(cat "$OUT/pid")
 export DBUS_SYSTEM_BUS_ADDRESS=$(head -1 "$OUT/addr")
 
 # Bluetooth on (bt settings SavedStruct: magic 0x19, version 0, enabled=1)
-export FLIPPER_HOME=$OUT/home
-mkdir -p "$FLIPPER_HOME/sd/.int"
-printf '\x19\x00\x01\x00\x00\x00\x00\x00\x01' > "$FLIPPER_HOME/sd/.int/.bt.settings"
+export POCKETRF_HOME=$OUT/home
+mkdir -p "$POCKETRF_HOME/sd/.int"
+printf '\x19\x00\x01\x00\x00\x00\x00\x00\x01' > "$POCKETRF_HOME/sd/.int/.bt.settings"
 sed "s|\$OUT|$OUT|g" "$HERE/script.txt" > "$OUT/script.txt"
 
 MOCK_EXPECT_HID=1 "$BUILD/bluez_mock" 16 > "$OUT/mock.log" 2>&1 &
 MOCK=$!
 sleep 0.5
-FLIPPER_DISPLAY=headless FLIPPER_SCRIPT=$OUT/script.txt timeout 30 "$BUILD/flipper" \
-    > "$OUT/flipper.log" 2>&1 || { echo "flipper failed"; tail -20 "$OUT/flipper.log"; exit 1; }
+POCKETRF_DISPLAY=headless POCKETRF_SCRIPT=$OUT/script.txt timeout 30 "$BUILD/pocketrf" \
+    > "$OUT/pocketrf.log" 2>&1 || { echo "pocketrf failed"; tail -20 "$OUT/pocketrf.log"; exit 1; }
 if wait $MOCK; then
     grep -E 'PASS|FAIL' "$OUT/mock.log"
 else

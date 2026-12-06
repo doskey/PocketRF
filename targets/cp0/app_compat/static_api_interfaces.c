@@ -1,5 +1,5 @@
 /* ELF API tables of the Flipper firmware and its apps. On the Flipper, .fal
- * plugins resolve their imports through these at load time; FlipperApp links
+ * plugins resolve their imports through these at load time; PocketRF links
  * everything statically, so they only need to exist. */
 #include <flipper_application/elf/elf_api_interface.h>
 #include <stdint.h>

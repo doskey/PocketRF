@@ -74,7 +74,7 @@ static void soc_lines_init(void) {
 
 static int soc_chip(void) {
     if(soc_chip_fd == -2) {
-        const char* path = getenv("FLIPPER_GPIOCHIP");
+        const char* path = getenv("POCKETRF_GPIOCHIP");
         soc_chip_fd = open(path ? path : "/dev/gpiochip0", O_RDWR | O_CLOEXEC);
         if(soc_chip_fd < 0) {
             FURI_LOG_W(TAG, "gpiochip unavailable (%s), SoC GPIO disabled", strerror(errno));
@@ -104,7 +104,7 @@ static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
     memset(&req, 0, sizeof(req));
     req.offsets[0] = offset;
     req.num_lines = 1;
-    strncpy(req.consumer, "flipper", sizeof(req.consumer) - 1);
+    strncpy(req.consumer, "pocketrf", sizeof(req.consumer) - 1);
 
     uint64_t flags = 0;
     switch(mode) {
@@ -319,7 +319,7 @@ bool cp0_gpio_capture_start(
     req.offsets[0] = pin->pin;
     req.num_lines = 1;
     req.event_buffer_size = 1024;
-    strncpy(req.consumer, "flipper-capture", sizeof(req.consumer) - 1);
+    strncpy(req.consumer, "pocketrf-capture", sizeof(req.consumer) - 1);
     uint64_t flags = GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_EDGE_RISING |
                      GPIO_V2_LINE_FLAG_EDGE_FALLING;
     if(pull == GpioPullUp) flags |= GPIO_V2_LINE_FLAG_BIAS_PULL_UP;

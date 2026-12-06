@@ -2,7 +2,7 @@
 /* Linux USB gadget (configfs + libcomposite) behind Flipper's USB interfaces.
  *
  * The CardputerZero's USB port may already be used by another gadget (for
- * example USB networking). FlipperApp only takes the UDC when an app selects
+ * example USB networking). PocketRF only takes the UDC when an app selects
  * an interface that needs it, and gives it back to the previous gadget when
  * the app switches back to the default interface. */
 #include <stdbool.h>

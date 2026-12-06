@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Unpack the arm64 libraries FlipperApp links against (dbus-1, alsa) from
-# the Ubuntu 24.04 ports archive into a directory usable as FLIPPER_DEPS_ROOT
+# Unpack the arm64 libraries PocketRF links against (dbus-1, alsa) from
+# the Ubuntu 24.04 ports archive into a directory usable as POCKETRF_DEPS_ROOT
 # for cmake/aarch64-linux-gnu.cmake. Nothing is installed on the host.
 # usage: packaging/fetch_arm64_deps.sh <dir>
 set -euo pipefail
@@ -23,4 +23,4 @@ for pkg in $PACKAGES; do
     [[ -f "debs/$(basename "$file")" ]] || curl -fsSL -o "debs/$(basename "$file")" "$MIRROR/$file"
     dpkg-deb -x "debs/$(basename "$file")" sysroot
 done
-echo "FLIPPER_DEPS_ROOT=$DEST/sysroot"
+echo "POCKETRF_DEPS_ROOT=$DEST/sysroot"

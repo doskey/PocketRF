@@ -2,7 +2,7 @@
 #include "cp0_io.h"
 #include <furi.h>
 
-#ifdef FLIPPER_HAVE_SDL
+#ifdef POCKETRF_HAVE_SDL
 #include <SDL.h>
 #include <stdlib.h>
 
@@ -14,11 +14,11 @@ static struct {
 
 static bool sdl_init(void) {
     if(SDL_Init(SDL_INIT_VIDEO) != 0) return false;
-    const char* zoom_env = getenv("FLIPPER_ZOOM");
+    const char* zoom_env = getenv("POCKETRF_ZOOM");
     int zoom = zoom_env ? atoi(zoom_env) : 3;
     if(zoom < 1) zoom = 1;
     sdl.window = SDL_CreateWindow(
-        "FlipperApp (CardputerZero)",
+        "PocketRF (CardputerZero)",
         SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,
         CP0_LCD_WIDTH * zoom,

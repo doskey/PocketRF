@@ -2,7 +2,7 @@
 #include <string.h>
 #include <cp0_platform.h>
 /* Device identity for CardputerZero. There is no OTP: the device name comes
- * from $FLIPPER_NAME or the hostname, the UID from /etc/machine-id. */
+ * from $POCKETRF_NAME or the hostname, the UID from /etc/machine-id. */
 #include <furi_hal_version.h>
 #include <furi.h>
 #include <ctype.h>
@@ -36,7 +36,7 @@ static void version_load_uid(void) {
 }
 
 void furi_hal_version_init(void) {
-    const char* name = getenv("FLIPPER_NAME");
+    const char* name = getenv("POCKETRF_NAME");
     char host[64] = {0};
     if(!name || !name[0]) {
         if(gethostname(host, sizeof(host) - 1) != 0) strcpy(host, "Zero");
@@ -47,8 +47,8 @@ void furi_hal_version_init(void) {
         if(isalnum((unsigned char)*p)) version_name[n++] = *p;
     }
     if(n == 0) strcpy(version_name, "Zero");
-    snprintf(version_device_name, sizeof(version_device_name), "xFlipper %s", version_name);
-    snprintf(version_ble_name, sizeof(version_ble_name), "Flipper %s", version_name);
+    snprintf(version_device_name, sizeof(version_device_name), "xPocketRF %s", version_name);
+    snprintf(version_ble_name, sizeof(version_ble_name), "PocketRF %s", version_name);
     version_load_uid();
 }
 
@@ -109,14 +109,14 @@ uint8_t furi_hal_version_get_hw_connect(void) {
 }
 
 /* The Flipper stores its radio region in OTP at the factory. Here the owner
- * sets it: $FLIPPER_REGION or the first word of <data root>/region, one of
+ * sets it: $POCKETRF_REGION or the first word of <data root>/region, one of
  * EU, US, JP (EuRu / UsCaAu / Jp band plans). Unset means "Unknown", which
  * upstream treats as a development unit. */
 FuriHalVersionRegion furi_hal_version_get_hw_region(void) {
     static int cached = -1;
     if(cached < 0) {
         char value[16] = {0};
-        const char* env = getenv("FLIPPER_REGION");
+        const char* env = getenv("POCKETRF_REGION");
         if(env) {
             snprintf(value, sizeof(value), "%s", env);
         } else {

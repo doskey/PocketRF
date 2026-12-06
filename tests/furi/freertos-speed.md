@@ -1,6 +1,6 @@
 # FreeRTOS 移植层提速
 
-2026-12-06 在 C0（Cardputer Zero，CM0，Linux 6.18.39+rpt-rpi-v8，ondemand 调频）上实测。旧版是 FreeRTOS 官方 POSIX 移植（`FLIPPER_FREERTOS_PORT=threads`，`port_threads.c`），新版是 `port.c`（默认）。两版都是 Release、关闭调试断言，与安装包相同。基准程序是 [bench.c](bench.c)（`furi_bench`），每版跑 2 轮，两轮相差不到 1%。
+2026-12-06 在 C0（Cardputer Zero，CM0，Linux 6.18.39+rpt-rpi-v8，ondemand 调频）上实测。旧版是 FreeRTOS 官方 POSIX 移植（`POCKETRF_FREERTOS_PORT=threads`，`port_threads.c`），新版是 `port.c`（默认）。两版都是 Release、关闭调试断言，与安装包相同。基准程序是 [bench.c](bench.c)（`furi_bench`），每版跑 2 轮，两轮相差不到 1%。
 
 ## 改了什么
 
@@ -49,8 +49,8 @@
 ## 复现
 
 ```sh
-cmake -B build-new -G Ninja -DFLIPPER_FURI_ONLY=ON -DCMAKE_BUILD_TYPE=Release -DFLIPPER_DEBUG=OFF
-cmake -B build-old -G Ninja -DFLIPPER_FURI_ONLY=ON -DCMAKE_BUILD_TYPE=Release -DFLIPPER_DEBUG=OFF -DFLIPPER_FREERTOS_PORT=threads
+cmake -B build-new -G Ninja -DPOCKETRF_FURI_ONLY=ON -DCMAKE_BUILD_TYPE=Release -DPOCKETRF_DEBUG=OFF
+cmake -B build-old -G Ninja -DPOCKETRF_FURI_ONLY=ON -DCMAKE_BUILD_TYPE=Release -DPOCKETRF_DEBUG=OFF -DPOCKETRF_FREERTOS_PORT=threads
 cmake --build build-new --target furi_bench && cmake --build build-old --target furi_bench
 build-old/furi_bench; build-new/furi_bench
 ```

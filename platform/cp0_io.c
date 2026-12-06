@@ -12,7 +12,7 @@
 
 #define CP0_IO_POLL_MS 4
 
-/* Scaling of the 128x64 Flipper frame onto the 320x170 LCD (FLIPPER_SCALE):
+/* Scaling of the 128x64 Flipper frame onto the 320x170 LCD (POCKETRF_SCALE):
  *   fit  (default) 2.5x, 320x160: full width, aspect kept, 5 px bars
  *   fill           320x170, slightly stretched vertically, no bars
  *   2              2x, 256x128: every Flipper pixel the same size */
@@ -23,7 +23,7 @@ static struct {
 } cp0_scale;
 
 static void cp0_scale_init(void) {
-    const char* mode = getenv("FLIPPER_SCALE");
+    const char* mode = getenv("POCKETRF_SCALE");
     if(mode && strcmp(mode, "2") == 0) {
         cp0_scale.w = CP0_FLIPPER_WIDTH * 2;
         cp0_scale.h = CP0_FLIPPER_HEIGHT * 2;
@@ -214,7 +214,7 @@ bool cp0_io_quit_requested(void) {
 }
 
 static const Cp0IoBackend* cp0_io_pick_backend(void) {
-    const char* wanted = getenv("FLIPPER_DISPLAY");
+    const char* wanted = getenv("POCKETRF_DISPLAY");
     const Cp0IoBackend* candidates[] = {
         &cp0_io_backend_fbdev, &cp0_io_backend_sdl, &cp0_io_backend_headless};
     for(size_t i = 0; i < COUNT_OF(candidates); i++) {
@@ -279,7 +279,7 @@ void cp0_io_start(void) {
     cp0_io_themes_init();
     cp0_scale_init();
     cp0_io.theme = &cp0_themes[0];
-    const char* theme = getenv("FLIPPER_THEME");
+    const char* theme = getenv("POCKETRF_THEME");
     for(size_t i = 0; theme && i < COUNT_OF(cp0_themes); i++) {
         if(strcmp(theme, cp0_themes[i].name) == 0) cp0_io.theme = &cp0_themes[i];
     }

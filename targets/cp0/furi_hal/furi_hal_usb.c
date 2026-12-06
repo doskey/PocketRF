@@ -1,6 +1,6 @@
 /* USB device mode for CardputerZero on a Linux gadget (see cp0_usb_gadget.h).
  *
- *   usb_cdc_single  CLI on ttyGS0. Only presented when FLIPPER_USB_CLI=1, so
+ *   usb_cdc_single  CLI on ttyGS0. Only presented when POCKETRF_USB_CLI=1, so
  *                   that the default interface never takes the port away
  *                   from the system's own gadget.
  *   usb_cdc_dual    CLI + USB-UART bridge (two ACM ports)
@@ -46,13 +46,13 @@ static void usb_apply(FuriHalUsbInterface* interface, void* context) {
     memset(&config, 0, sizeof(config));
     config.vid = 0x0483;
     config.pid = 0x5740;
-    config.manufacturer = "FlipperApp";
+    config.manufacturer = "PocketRF";
     config.product = "CardputerZero";
     config.serial = CP0_USB_SERIAL;
 
     bool want_gadget = true;
     if(interface == &usb_cdc_single) {
-        const char* cli = getenv("FLIPPER_USB_CLI");
+        const char* cli = getenv("POCKETRF_USB_CLI");
         want_gadget = cli && strcmp(cli, "1") == 0;
         cp0_usb_cdc_describe(&config, 1);
     } else if(interface == &usb_cdc_dual) {
