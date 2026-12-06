@@ -131,7 +131,7 @@ else
     if [[ "$current" != none ]] && dpkg --compare-versions "$current" gt "$version"; then
         echo "拒绝降级，设备已经安装 $current"; exit 1
     fi
-    plan=$(apt-get -s --no-install-recommends install ./new.deb 2>&1) || { echo "$plan"; exit 1; }
+    plan=$(apt-get -s --no-install-recommends install "$PWD/new.deb" 2>&1) || { echo "$plan"; exit 1; }
     # pocketrf replaces the old filpperapp/flipperapp packages; nothing else may change.
     if ! grep -q '^Inst pocketrf ' <<<"$plan" ||
        grep -E '^(Inst|Conf|Remv) ' <<<"$plan" |
@@ -148,9 +148,11 @@ else
     else
         [[ "$current" == "$5" ]] || { echo "设备版本已变动，请重新检查"; exit 1; }
         [[ "$busy" == no ]] || { echo "请先在 C0 上按 Ctrl+Q 退出正在运行的应用"; exit 1; }
-        # This file only: no downloads, no other packages touched.
-        DEBIAN_FRONTEND=noninteractive apt-get -y --no-download --no-install-recommends \
-            install ./new.deb </dev/null
+        # The plan above allows only this file and the old package names. An
+        # absolute path: apt's --no-download breaks local .deb installs
+        # ("Pathname to install is not absolute"), so it is not used.
+        DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends \
+            install "$PWD/new.deb" </dev/null
         verify
         echo INSTALLED
     fi
