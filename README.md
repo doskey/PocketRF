@@ -4,8 +4,9 @@ An all-in-one port of the official Flipper Zero firmware applications to the
 M5Stack CardputerZero (Raspberry Pi CM0, aarch64 Linux). Not affiliated with
 Flipper Devices; "Flipper" is their trademark. Licensed GPLv3 like upstream.
 
-The firmware's `furi` runtime runs on the FreeRTOS POSIX port inside a single
-Linux process. `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
+The firmware's `furi` runtime runs on FreeRTOS inside a single Linux process:
+all tasks share one kernel thread and switch stacks in user space, as on a
+microcontroller ([details and measurements](tests/furi/freertos-speed.md)). `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
 (spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
 termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 framebuffer.
 
