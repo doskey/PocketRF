@@ -160,6 +160,13 @@ static void* spk_thread(void* arg) {
     uint64_t pos = 0; /* samples generated since the anchor */
     int64_t anchor_ns = 0; /* event time that maps to sample 0 */
     int64_t last_sound = 0;
+    /* One log line per burst, to tell "never asked" from "asked but silent". */
+    struct {
+        int64_t open_ms;
+        unsigned events, xruns;
+        uint64_t sound_samples;
+        float fmin, fmax, vmax;
+    } st = {0};
     for(;;) {
         bool silent = f <= 0 || v <= 0;
         if(silent && spk_queue_empty() && (!pcm || spk_now_ns() - last_sound > SPK_HOLD_NS)) {
@@ -169,6 +176,16 @@ static void* spk_thread(void* arg) {
                 snd_pcm_drain(pcm);
                 snd_pcm_close(pcm);
                 pcm = NULL;
+                fprintf(
+                    stderr,
+                    "[speaker] burst: open %lld ms, %u changes, %llu ms sound, %.0f-%.0f Hz, vol max %.2f, %u xruns\n",
+                    (long long)st.open_ms,
+                    st.events,
+                    (unsigned long long)(st.sound_samples * 1000 / SPK_RATE),
+                    st.fmin,
+                    st.fmax,
+                    st.vmax,
+                    st.xruns);
             }
             pthread_mutex_lock(&spk.lock);
             while(spk_queue_empty())
@@ -176,7 +193,10 @@ static void* spk_thread(void* arg) {
             pthread_mutex_unlock(&spk.lock);
         }
         if(!pcm) {
+            int64_t t0 = spk_now_ns();
             pcm = spk_open();
+            memset(&st, 0, sizeof(st));
+            st.open_ms = (spk_now_ns() - t0) / 1000000;
             if(!pcm) {
                 /* No speaker: forget what was asked and wait for new notes. */
                 atomic_store(&spk.tail, atomic_load(&spk.head));
@@ -201,13 +221,21 @@ static void* spk_thread(void* arg) {
                 if(e->frequency > 0 && e->volume > 0 && (f <= 0 || v <= 0)) phase = 0;
                 f = e->frequency;
                 v = e->volume;
+                st.events++;
+                if(f > 0 && v > 0) {
+                    if(st.fmin == 0 || f < st.fmin) st.fmin = f;
+                    if(f > st.fmax) st.fmax = f;
+                    if(v > st.vmax) st.vmax = v;
+                }
                 atomic_store_explicit(&spk.tail, tail + 1, memory_order_release);
             }
             buf[i] = spk_sample(&phase, f, v);
+            if(f > 0 && v > 0) st.sound_samples++;
             pos++;
         }
         if(f > 0 && v > 0) last_sound = spk_now_ns();
         snd_pcm_sframes_t n = snd_pcm_writei(pcm, buf, SPK_PERIOD);
+        if(n < 0) st.xruns++;
         if(n < 0 && snd_pcm_recover(pcm, (int)n, 1) < 0) {
             snd_pcm_close(pcm);
             pcm = NULL;
