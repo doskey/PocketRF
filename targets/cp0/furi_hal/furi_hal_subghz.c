@@ -61,6 +61,11 @@ volatile FuriHalSubGhz furi_hal_subghz = {
     .async_mirror_pin = NULL,
 };
 
+/* Isolate follows the tuned band, see furi_hal_subghz_set_path() */
+static volatile bool furi_hal_subghz_isolate_follow = false;
+static FuriHalSubGhzPath furi_hal_subghz_isolate_band = FuriHalSubGhzPathIsolate;
+static void furi_hal_subghz_isolate_follow_frequency(void);
+
 void furi_hal_subghz_set_async_mirror_pin(const GpioPin* pin) {
     furi_hal_subghz.async_mirror_pin = pin;
 }
@@ -316,6 +321,8 @@ bool furi_hal_subghz_tx(void) {
 }
 
 float furi_hal_subghz_get_rssi(void) {
+    if(furi_hal_subghz_isolate_follow) furi_hal_subghz_isolate_follow_frequency();
+
     /* LCD frames on the shared SPI bus raise the RSSI by tens of dB: make
      * sure none is being sent, and the last one ended a moment ago. */
     cp0_display_quiet_begin();
@@ -389,33 +396,79 @@ uint32_t furi_hal_subghz_set_frequency(uint32_t value) {
  *   < 374 MHz (315): SW0 0, SW1 1
  *   374..650 (433):  SW0 1, SW1 0
  *   > 650 (868/915): SW0 1, SW1 1
- * Isolate uses the unused SW0 0, SW1 0. */
-void furi_hal_subghz_set_path(FuriHalSubGhzPath path) {
-    bool sw0, sw1;
-    if(path == FuriHalSubGhzPath433) {
-        sw0 = true;
-        sw1 = false;
-    } else if(path == FuriHalSubGhzPath315) {
-        sw0 = false;
-        sw1 = true;
-    } else if(path == FuriHalSubGhzPath868) {
-        sw0 = true;
-        sw1 = true;
-    } else if(path == FuriHalSubGhzPathIsolate) {
-        sw0 = false;
-        sw1 = false;
-    } else {
-        furi_crash("SubGhz: Incorrect path during set.");
-    }
-    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
+ * The Flipper's Isolate state still leaks enough for the Frequency Analyzer
+ * (which scans in Isolate) to hear a remote nearby. On the Cap SW0 0, SW1 0
+ * cuts the antenna off completely and the analyzer hears nothing, so Isolate
+ * follows the band of the frequency the CC1101 is tuned to instead: it is
+ * re-checked before each RSSI read, since the analyzer retunes the chip
+ * directly. */
+static void furi_hal_subghz_write_switches(bool sw0, bool sw1) {
     furi_hal_gpio_write(&gpio_rf_sw_0, sw0);
     cc1101_write_reg(
         &furi_hal_spi_bus_handle_subghz,
         CC1101_IOCFG2,
         sw1 ? (CC1101IocfgHW | CC1101_IOCFG_INV) : CC1101IocfgHW);
-    furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
 }
 
+static FuriHalSubGhzPath furi_hal_subghz_path_for(uint32_t frequency) {
+    if(frequency < 374000000) return FuriHalSubGhzPath315;
+    if(frequency < 650000000) return FuriHalSubGhzPath433;
+    return FuriHalSubGhzPath868;
+}
+
+static void furi_hal_subghz_path_switches(FuriHalSubGhzPath path, bool* sw0, bool* sw1) {
+    if(path == FuriHalSubGhzPath433) {
+        *sw0 = true;
+        *sw1 = false;
+    } else if(path == FuriHalSubGhzPath315) {
+        *sw0 = false;
+        *sw1 = true;
+    } else if(path == FuriHalSubGhzPath868) {
+        *sw0 = true;
+        *sw1 = true;
+    } else {
+        furi_crash("SubGhz: Incorrect path during set.");
+    }
+}
+
+static uint32_t furi_hal_subghz_read_frequency(void) {
+    uint8_t f2 = 0, f1 = 0, f0 = 0;
+    cc1101_read_reg(&furi_hal_spi_bus_handle_subghz, CC1101_FREQ2, &f2);
+    cc1101_read_reg(&furi_hal_spi_bus_handle_subghz, CC1101_FREQ1, &f1);
+    cc1101_read_reg(&furi_hal_spi_bus_handle_subghz, CC1101_FREQ0, &f0);
+    uint64_t word = ((uint32_t)f2 << 16) | ((uint32_t)f1 << 8) | f0;
+    return (uint32_t)(word * CC1101_QUARTZ / CC1101_FDIV);
+}
+
+static void furi_hal_subghz_isolate_follow_frequency(void) {
+    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
+    FuriHalSubGhzPath path = furi_hal_subghz_path_for(furi_hal_subghz_read_frequency());
+    bool changed = path != furi_hal_subghz_isolate_band;
+    if(changed) {
+        bool sw0, sw1;
+        furi_hal_subghz_path_switches(path, &sw0, &sw1);
+        furi_hal_subghz_write_switches(sw0, sw1);
+        furi_hal_subghz_isolate_band = path;
+    }
+    furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
+    /* the analyzer waits 2 ms after RX starts: give the new path as long */
+    if(changed) furi_delay_ms(2);
+}
+
+void furi_hal_subghz_set_path(FuriHalSubGhzPath path) {
+    if(path == FuriHalSubGhzPathIsolate) {
+        furi_hal_subghz_isolate_follow = true;
+        furi_hal_subghz_isolate_band = FuriHalSubGhzPathIsolate;
+        furi_hal_subghz_isolate_follow_frequency();
+        return;
+    }
+    furi_hal_subghz_isolate_follow = false;
+    bool sw0, sw1;
+    furi_hal_subghz_path_switches(path, &sw0, &sw1);
+    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
+    furi_hal_subghz_write_switches(sw0, sw1);
+    furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
+}
 
 volatile FuriHalSubGhzCaptureCallback furi_hal_subghz_capture_callback = NULL;
 volatile void* furi_hal_subghz_capture_callback_context = NULL;
