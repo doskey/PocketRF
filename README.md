@@ -58,6 +58,11 @@ Package (`dist/pocketrf_<version>_<arch>.deb`):
     packaging/build_deb.sh                 # native
     ARCH=arm64 packaging/build_deb.sh      # cross, needs gcc-aarch64-linux-gnu
 
+On an Apple Silicon Mac, `packaging/mac/build_mac.py` runs `build_deb.sh`,
+the tests and a headless start of the installed package in a throwaway Debian
+arm64 VM, and `packaging/mac/install_mac.py` installs the result on a C0 over
+USB ADB (see `packaging/mac/README.md`).
+
 A cross build takes the arm64 libraries from `CARDPUTER_SYSROOT=<BSP sysroot>`
 or `POCKETRF_DEPS_ROOT=<dir>`; with neither, `packaging/fetch_arm64_deps.sh`
 unpacks the Ubuntu 24.04 arm64 dev packages into `build-deps-arm64/`.

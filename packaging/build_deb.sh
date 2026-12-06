@@ -24,6 +24,7 @@ MAINTAINER="${MAINTAINER:-PocketRF developers <noreply@localhost>}"
 READELF=readelf
 
 args=(-S "$ROOT" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DPOCKETRF_DEBUG=OFF)
+[[ -z "${POCKETRF_GIT_COMMIT:-}" ]] || args+=(-DPOCKETRF_GIT_COMMIT="$POCKETRF_GIT_COMMIT")
 command -v ninja >/dev/null && args+=(-G Ninja)
 if [[ "$ARCH" != "$HOST_ARCH" ]]; then
     [[ "$ARCH" == arm64 ]] || { echo "only arm64 cross builds are supported" >&2; exit 1; }
@@ -57,8 +58,10 @@ fi
 VERSION="$(sed -n 's/^set(POCKETRF_VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")"
 # Test builds get a later Version each time so "apt install ./x.deb" upgrades;
 # RELEASE=1 keeps the plain version.
-DEB_VERSION="$VERSION"
-if [ -z "${RELEASE:-}" ] && SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)"; then
+# DEB_VERSION and POCKETRF_GIT_COMMIT may be preset (packaging/mac exports the
+# tree without .git).
+DEB_VERSION="${DEB_VERSION:-$VERSION}"
+if [ -z "${RELEASE:-}" ] && [ "$DEB_VERSION" = "$VERSION" ] && SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)"; then
     DEB_VERSION="$VERSION+git$(git -C "$ROOT" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S).$SHA"
 fi
 rm -rf "$STAGE"
@@ -77,6 +80,9 @@ install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
 
 asound="libasound2t64 | libasound2"
+depends="libc6, libdbus-1-3, $asound, sudo"
+# Built against glibc < 2.38, strlcpy comes from libbsd.
+if $READELF -d "$EXE" | grep -q 'NEEDED.*libbsd\.so'; then depends="$depends, libbsd0"; fi
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: $PACKAGE
 Version: $DEB_VERSION
@@ -84,7 +90,7 @@ Section: utils
 Priority: optional
 Architecture: $ARCH
 Maintainer: $MAINTAINER
-Depends: libc6, libdbus-1-3, $asound, sudo
+Depends: $depends
 Recommends: bluez, raspi-utils-dt
 Conflicts: filpperapp, flipperapp
 Replaces: filpperapp, flipperapp

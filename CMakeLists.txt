@@ -124,9 +124,21 @@ if(POCKETRF_FURI_ONLY)
     return()
 endif()
 
+# F0 uses strlcpy/strlcat. glibc older than 2.38 (Debian 12, used by
+# packaging/mac) provides them through libbsd.
+include(CheckFunctionExists)
+check_function_exists(strlcpy POCKETRF_HAS_STRLCPY)
+if(NOT POCKETRF_HAS_STRLCPY)
+    find_library(POCKETRF_BSD bsd REQUIRED)
+    target_compile_options(pocketrf_options INTERFACE "SHELL:-include bsd/string.h")
+    target_link_libraries(pocketrf_options INTERFACE ${POCKETRF_BSD})
+endif()
+
 # Version info (lib/toolbox/version.c reads version.inc.h)
-execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR} rev-parse --short=8 HEAD
-    OUTPUT_VARIABLE POCKETRF_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT POCKETRF_GIT_COMMIT)
+    execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR} rev-parse --short=8 HEAD
+        OUTPUT_VARIABLE POCKETRF_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
 if(NOT POCKETRF_GIT_COMMIT)
     set(POCKETRF_GIT_COMMIT "unknown")
 endif()
