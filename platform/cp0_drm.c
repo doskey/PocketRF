@@ -25,7 +25,11 @@
  * frame (about 17 ms). While card emulation holds the display (a reader is
  * talking to us and expects each answer within a few milliseconds), no band
  * is sent at all: the rows wait, the newest frame wins, and they go out once
- * the reader has gone.
+ * the reader has gone. An emulation that lasts as long as its screen (the
+ * ISO15693 listener) releases the hold now and then for one flush, using
+ * cp0_display_busy() and cp0_display_flushes(). The hold is checked again
+ * after the bus gate closes, so no band starts once a holder has set it and
+ * selected its chip.
  *
  * On exit the saved CRTC (the fbdev console, i.e. the launcher's picture) is
  * put back. Any failure leaves the caller on plain fbdev. POCKETRF_DRM=0
@@ -90,6 +94,8 @@ static struct {
     bool flush_waiting; /* a flush waits for bus_users to reach 0 */
     bool flushing;
     bool hold; /* card emulation in progress: defer flushes */
+    bool sending; /* the flush thread has taken a frame or rows it has not sent yet */
+    uint32_t flushes; /* staged rows all sent, counted */
 } drm = {.fd = -1};
 
 static uint64_t now_us(void) {
@@ -296,9 +302,13 @@ static void drm_bus_end(void) {
     }
 }
 
+/* Sequentially consistent with the bus gate: a holder stores hold before
+ * its chip's CS goes low (drm_bus_begin reads flushing), and a band sets
+ * flushing before it checks hold again, so a band either sees the hold or
+ * is waited for. */
 static bool drm_held(void) {
-    return __atomic_load_n(&drm.hold, __ATOMIC_ACQUIRE) &&
-           !__atomic_load_n(&drm.stop, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&drm.hold, __ATOMIC_SEQ_CST) &&
+           !__atomic_load_n(&drm.stop, __ATOMIC_SEQ_CST);
 }
 
 /* Before a band: let the radio have the bus first. Returns false while the
@@ -340,8 +350,9 @@ static void drm_stage_rows(const uint16_t* frame) {
     }
 }
 
-/* Send rows [first, last] to the panel in one DIRTYFB call. */
-static void drm_send_rows(unsigned first, unsigned last) {
+/* Send rows [first, last] to the panel in one DIRTYFB call. False if the
+ * display was held meanwhile: nothing was sent. */
+static bool drm_send_rows(unsigned first, unsigned last) {
     unsigned w = drm.width < CP0_LCD_WIDTH ? drm.width : CP0_LCD_WIDTH;
     unsigned h = drm.height < CP0_LCD_HEIGHT ? drm.height : CP0_LCD_HEIGHT;
     unsigned ox = (drm.width - w) / 2, oy = (drm.height - h) / 2;
@@ -366,10 +377,14 @@ static void drm_send_rows(unsigned first, unsigned last) {
     }
     bool locked = pthread_mutex_timedlock(&drm.rf_lock, &until) == 0;
     drm_bus_gate_close();
-    drm_ioctl(DRM_IOCTL_MODE_DIRTYFB, &dirty);
-    __atomic_store_n(&drm.last_flush_end_us, now_us(), __ATOMIC_RELEASE);
+    const bool held = drm_held();
+    if(!held) {
+        drm_ioctl(DRM_IOCTL_MODE_DIRTYFB, &dirty);
+        __atomic_store_n(&drm.last_flush_end_us, now_us(), __ATOMIC_RELEASE);
+    }
     drm_bus_gate_open();
     if(locked) pthread_mutex_unlock(&drm.rf_lock);
+    return !held;
 }
 
 /* Send the staged rows band by band, the radio first (see the top of the
@@ -379,13 +394,13 @@ static void drm_send_dirty(void) {
         if(!drm_band_wait()) return;
         const unsigned first = (unsigned)drm_dirty_first;
         unsigned last = first + CP0_DRM_BAND_ROWS - 1;
-        if(last >= (unsigned)drm_dirty_last) {
-            last = (unsigned)drm_dirty_last;
+        if(last > (unsigned)drm_dirty_last) last = (unsigned)drm_dirty_last;
+        if(!drm_send_rows(first, last)) return;
+        if(last == (unsigned)drm_dirty_last) {
             drm_dirty_first = drm_dirty_last = -1;
         } else {
             drm_dirty_first = (int)last + 1;
         }
-        drm_send_rows(first, last);
     }
 }
 
@@ -401,9 +416,10 @@ static void* drm_thread(void* arg) {
         }
         /* or else rows a held display left staged */
         bool have_frame = drm.frame_pending;
+        __atomic_store_n(&drm.sending, true, __ATOMIC_SEQ_CST);
         if(have_frame) {
             memcpy(frame, drm.staged, CP0_LCD_WIDTH * CP0_LCD_HEIGHT * sizeof(uint16_t));
-            drm.frame_pending = false;
+            __atomic_store_n(&drm.frame_pending, false, __ATOMIC_SEQ_CST);
         }
         pthread_mutex_unlock(&drm.frame_lock);
 
@@ -420,11 +436,13 @@ static void* drm_thread(void* arg) {
             pthread_mutex_unlock(&drm.frame_lock);
         }
         /* Card emulation answers a reader within milliseconds: while it runs,
-         * frames wait, however long, and the newest one goes out after. */
+         * frames wait, however long, and the newest one goes out after. A
+         * long session releases the hold for a moment when the reader is
+         * quiet (cp0_display_busy), so notice that soon. */
         bool held = false;
         while(drm_held()) {
             held = true;
-            cp0_sleep_us(20000u);
+            cp0_sleep_us(1000u);
         }
         if(held) {
             pthread_mutex_lock(&drm.frame_lock);
@@ -438,6 +456,8 @@ static void* drm_thread(void* arg) {
         last_start = now_us();
         if(have_frame) drm_stage_rows(frame);
         drm_send_dirty();
+        if(drm_dirty_first < 0) __atomic_add_fetch(&drm.flushes, 1, __ATOMIC_SEQ_CST);
+        __atomic_store_n(&drm.sending, false, __ATOMIC_SEQ_CST);
         pthread_mutex_lock(&drm.frame_lock);
     }
     pthread_mutex_unlock(&drm.frame_lock);
@@ -446,7 +466,19 @@ static void* drm_thread(void* arg) {
 }
 
 static void drm_hold(bool hold) {
-    __atomic_store_n(&drm.hold, hold, __ATOMIC_RELEASE);
+    __atomic_store_n(&drm.hold, hold, __ATOMIC_SEQ_CST);
+}
+
+/* A frame or rows not on the panel yet. Staged rows are only cleared once
+ * sent, so a flush cut short by the hold still counts. */
+static bool drm_busy(void) {
+    return __atomic_load_n(&drm.frame_pending, __ATOMIC_SEQ_CST) ||
+           __atomic_load_n(&drm.sending, __ATOMIC_SEQ_CST) ||
+           __atomic_load_n(&drm_dirty_first, __ATOMIC_SEQ_CST) >= 0;
+}
+
+static uint32_t drm_flushes(void) {
+    return __atomic_load_n(&drm.flushes, __ATOMIC_SEQ_CST);
 }
 
 /* Who holds the quiet span: a task (all tasks share one thread) or thread. */
@@ -594,6 +626,7 @@ bool cp0_drm_open(const char* fb_path) {
     cp0_display_set_quiet_hooks(drm_quiet_begin, drm_quiet_end);
     cp0_display_set_bus_hooks(drm_bus_begin, drm_bus_end);
     cp0_display_set_hold_hook(drm_hold);
+    cp0_display_set_busy_hooks(drm_busy, drm_flushes);
     FURI_LOG_I(
         TAG, "DRM output %s %ux%u, crtc %lu", path, drm.width, drm.height, (unsigned long)drm.crtc_id);
     return true;
@@ -613,6 +646,7 @@ void cp0_drm_close(void) {
     if(drm.fd < 0) return;
     cp0_display_set_bus_hooks(NULL, NULL);
     cp0_display_set_hold_hook(NULL);
+    cp0_display_set_busy_hooks(NULL, NULL);
     __atomic_store_n(&drm.hold, false, __ATOMIC_RELEASE);
     bool joined = true;
     if(drm.thread_started) {

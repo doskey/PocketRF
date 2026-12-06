@@ -170,6 +170,51 @@ static volatile uint32_t* cp0_spi_gpio_regs(void) {
     return cp0_spi_gpio;
 }
 
+volatile uint32_t* cp0_gpio_regs(void) {
+    return cp0_spi_gpio_regs();
+}
+
+bool cp0_spi_no_cs(const FuriHalSpiBusHandle* handle, bool on) {
+    furi_check(handle);
+    SPI_TypeDef* dev = cp0_spi_dev_of(handle);
+    int fd = dev ? cp0_spi_fd(dev) : -1;
+    if(fd < 0) return false;
+    furi_check(!dev->cs_active);
+    uint8_t mode = dev->mode | (on ? SPI_NO_CS : 0);
+    return ioctl(fd, SPI_IOC_WR_MODE, &mode) == 0;
+}
+
+bool cp0_spi_stream(
+    const FuriHalSpiBusHandle* handle,
+    const uint8_t* stream,
+    size_t size,
+    uint32_t speed_hz) {
+    furi_check(handle);
+    furi_check(stream);
+    SPI_TypeDef* dev = cp0_spi_dev_of(handle);
+    int fd = dev ? cp0_spi_fd(dev) : -1;
+    if(fd < 0 || size == 0 || size > CP0_SPI_UNSELECTED_MAX_SIZE) return false;
+    struct spi_ioc_transfer xfer = {
+        .tx_buf = (uintptr_t)stream,
+        .len = size,
+        .speed_hz = speed_hz,
+        .bits_per_word = 8,
+    };
+    return ioctl(fd, SPI_IOC_MESSAGE(1), &xfer) >= 0;
+}
+
+bool cp0_spi_sclk_hold(bool hold) {
+    volatile uint32_t* const gpio = cp0_spi_gpio_regs();
+    if(!gpio) return false;
+    if(hold) {
+        gpio[CP0_GPIO_GPSET0] = 1U << CP0_GPIO_SCLK;
+        cp0_spi_sclk_set_function(gpio, CP0_GPIO_FSEL_OUT);
+    } else {
+        cp0_spi_sclk_set_function(gpio, CP0_GPIO_FSEL_ALT0);
+    }
+    return true;
+}
+
 /* The stream goes out with SPI_NO_CS set on the device for one message: the
  * kernel then leaves the CS GPIO alone, so it stays high. Changing the mode
  * runs spi_setup(), which only ever deasserts CS.

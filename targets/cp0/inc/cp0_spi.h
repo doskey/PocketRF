@@ -24,6 +24,33 @@ extern "C" {
 /** Largest stream cp0_spi_tx_unselected() takes (one spidev message). */
 #define CP0_SPI_UNSELECTED_MAX_SIZE (4096U)
 
+/** Hold SPI0 SCLK high as a GPIO output (true), or give it back to SPI0.
+ *
+ * For a session in ST25R3916 transparent mode, where SCLK enables the chip's
+ * receiver. No SPI0 transfer may run while it is held except
+ * cp0_spi_stream() on a cp0_spi_no_cs() handle (the panel is held off with
+ * cp0_display_hold()).
+ *
+ * @return false without /dev/gpiomem
+ */
+bool cp0_spi_sclk_hold(bool hold);
+
+/** The BCM2835 GPIO registers through /dev/gpiomem, or NULL without them. */
+volatile uint32_t* cp0_gpio_regs(void);
+
+/** Leave the handle's chip unselected for every transfer (true), or back to
+ * normal. For a whole ST25R3916 transparent-mode session, where SCLK is held
+ * (cp0_spi_sclk_hold) and only cp0_spi_stream() runs on the handle. */
+bool cp0_spi_no_cs(const FuriHalSpiBusHandle* handle, bool on);
+
+/** Clock one stream out on MOSI at `speed_hz` in a cp0_spi_no_cs() session:
+ * one spidev message, nothing before or after it. */
+bool cp0_spi_stream(
+    const FuriHalSpiBusHandle* handle,
+    const uint8_t* stream,
+    size_t size,
+    uint32_t speed_hz);
+
 /** Clock a bit stream out on MOSI while the handle's chip is not selected.
  *
  * Sends `before` with the chip selected, then `stream` at `speed_hz` with its
