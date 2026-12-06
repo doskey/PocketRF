@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=PocketRF
+Exec=/usr/bin/sudo -n -- /usr/share/APPLaunch/bin/PocketRF
+Terminal=false
+Icon=share/images/pocketrf.png
+Type=Application

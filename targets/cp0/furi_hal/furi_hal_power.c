@@ -1,5 +1,5 @@
 /* Power HAL on Linux: battery data from /sys/class/power_supply when the board
- * exposes a battery, "reset" re-executes FlipperApp and "off" returns to the
+ * exposes a battery, "reset" re-executes PocketRF and "off" returns to the
  * launcher. Charger control is owned by the OS and is not exposed. */
 #include <furi_hal_power.h>
 #include <cp0_platform.h>

@@ -7,7 +7,7 @@
  * request to RX and waits for the ping response.
  *
  *   dbus-daemon --session --print-address --fork  ->  DBUS_SYSTEM_BUS_ADDRESS
- *   bluez_mock & flipper
+ *   bluez_mock & pocketrf
  *
  * Exits 0 when the ping response arrives, 1 otherwise. */
 #include <dbus/dbus.h>

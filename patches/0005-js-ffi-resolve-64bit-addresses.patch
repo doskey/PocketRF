@@ -7,7 +7,7 @@ index a41a28d1..b77bedae 100644
  }
  
 +#if defined(__linux__)
-+/* CardputerZero: addresses are 64-bit, resolve through the FlipperApp table */
++/* CardputerZero: addresses are 64-bit, resolve through the PocketRF table */
 +void* cp0_api_resolve_hash(uint32_t hash);
 +#endif
 +

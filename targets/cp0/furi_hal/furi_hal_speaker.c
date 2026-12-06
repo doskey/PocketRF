@@ -12,7 +12,7 @@
 
 static FuriMutex* speaker_mutex;
 
-#ifdef FLIPPER_HAVE_ALSA
+#ifdef POCKETRF_HAVE_ALSA
 #include <alsa/asoundlib.h>
 
 #define SPK_RATE   22050
@@ -30,7 +30,7 @@ static struct {
 
 static snd_pcm_t* spk_open(void) {
     snd_pcm_t* pcm = NULL;
-    const char* dev = getenv("FLIPPER_AUDIO_DEVICE");
+    const char* dev = getenv("POCKETRF_AUDIO_DEVICE");
     if(snd_pcm_open(&pcm, dev ? dev : "default", SND_PCM_STREAM_PLAYBACK, 0) < 0) return NULL;
     if(snd_pcm_set_params(
            pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED, 1, SPK_RATE, 1, 40000) <
@@ -92,7 +92,7 @@ static void spk_thread_start(void) {
 void furi_hal_speaker_init(void) {
     furi_check(speaker_mutex == NULL);
     speaker_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
-#ifdef FLIPPER_HAVE_ALSA
+#ifdef POCKETRF_HAVE_ALSA
     spk_thread_start();
 #endif
 }
@@ -126,7 +126,7 @@ void furi_hal_speaker_start(float frequency, float volume) {
         furi_hal_speaker_stop();
         return;
     }
-#ifdef FLIPPER_HAVE_ALSA
+#ifdef POCKETRF_HAVE_ALSA
     atomic_store(&spk.frequency, frequency);
     atomic_store(&spk.volume, volume);
     pthread_mutex_lock(&spk.lock);
@@ -138,7 +138,7 @@ void furi_hal_speaker_start(float frequency, float volume) {
 
 void furi_hal_speaker_set_volume(float volume) {
     furi_check(furi_hal_speaker_is_mine());
-#ifdef FLIPPER_HAVE_ALSA
+#ifdef POCKETRF_HAVE_ALSA
     atomic_store(&spk.volume, volume);
 #else
     (void)volume;
@@ -147,7 +147,7 @@ void furi_hal_speaker_set_volume(float volume) {
 
 void furi_hal_speaker_stop(void) {
     furi_check(furi_hal_speaker_is_mine());
-#ifdef FLIPPER_HAVE_ALSA
+#ifdef POCKETRF_HAVE_ALSA
     atomic_store(&spk.playing, false);
 #endif
 }

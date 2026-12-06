@@ -97,10 +97,10 @@ void furi_hal_rtc_deinit_early(void) {
 
 void furi_hal_rtc_init(void) {
     furi_log_set_level(furi_hal_rtc_get_log_level());
-    /* FLIPPER_LOG_LEVEL=trace|debug|info|warn|error overrides the saved level
+    /* POCKETRF_LOG_LEVEL=trace|debug|info|warn|error overrides the saved level
      * for this run only (not persisted). */
     FuriLogLevel env_level;
-    const char* env = getenv("FLIPPER_LOG_LEVEL");
+    const char* env = getenv("POCKETRF_LOG_LEVEL");
     if(env && furi_log_level_from_string(env, &env_level)) furi_log_set_level(env_level);
     FURI_LOG_I(TAG, "Init OK");
 }

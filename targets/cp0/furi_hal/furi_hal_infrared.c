@@ -5,7 +5,7 @@
  *    gpio-ir on GPIO13): the kernel does the timing. Preferred when present.
  *  - GPIO: RX by timestamped edge capture of G13, TX by the realtime pulse
  *    player with a software carrier on G12 (or G10 for the external pin).
- * FLIPPER_IR_TX / FLIPPER_IR_RX name a LIRC device, or "gpio" to force GPIO.
+ * POCKETRF_IR_TX / POCKETRF_IR_RX name a LIRC device, or "gpio" to force GPIO.
  *
  * Callbacks keep their Flipper meaning: RX level 1 = mark (carrier present,
  * receiver output low), TX level true = carrier on. */
@@ -128,7 +128,7 @@ static void infrared_rx_lirc_hook(void* context) {
 void furi_hal_infrared_async_rx_start(void) {
     furi_check(infrared_state == InfraredStateIdle);
     infrared_rx.timed_out = true;
-    infrared_rx.lirc_fd = infrared_lirc_open("FLIPPER_IR_RX", LIRC_CAN_REC_MODE2, O_RDONLY | O_NONBLOCK);
+    infrared_rx.lirc_fd = infrared_lirc_open("POCKETRF_IR_RX", LIRC_CAN_REC_MODE2, O_RDONLY | O_NONBLOCK);
     if(infrared_rx.lirc_fd >= 0) {
         uint32_t mode = LIRC_MODE_MODE2;
         ioctl(infrared_rx.lirc_fd, LIRC_SET_REC_MODE, &mode);
@@ -347,7 +347,7 @@ void furi_hal_infrared_async_tx_start(uint32_t freq, float duty_cycle) {
     infrared_tx.last_done = false;
 
     if(infrared_tx_pin == FuriHalInfraredTxPinInternal) {
-        infrared_tx.lirc_fd = infrared_lirc_open("FLIPPER_IR_TX", LIRC_CAN_SEND_PULSE, O_WRONLY);
+        infrared_tx.lirc_fd = infrared_lirc_open("POCKETRF_IR_TX", LIRC_CAN_SEND_PULSE, O_WRONLY);
     }
     if(infrared_tx.lirc_fd >= 0) {
         uint32_t carrier = freq;

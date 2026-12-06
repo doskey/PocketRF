@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# Build the FlipperApp .deb for CardputerZero (APPLaunch layout).
+# Build the PocketRF .deb for CardputerZero (APPLaunch layout).
 #
 #   packaging/build_deb.sh                 # native build (on the device or any Linux)
 #   ARCH=arm64 packaging/build_deb.sh      # cross build from x86_64
 #
 # Cross builds need gcc-aarch64-linux-gnu and the target libraries, either
-# CARDPUTER_SYSROOT=<BSP sysroot> or FLIPPER_DEPS_ROOT=<dir> (made by
+# CARDPUTER_SYSROOT=<BSP sysroot> or POCKETRF_DEPS_ROOT=<dir> (made by
 # packaging/fetch_arm64_deps.sh; fetched automatically when neither is set).
 set -euo pipefail
 export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HERE="$ROOT/packaging"
-# Was "filpperapp" (typo) before 2026-12; Conflicts/Replaces below swap it out on install.
-PACKAGE=flipperapp
-BIN_NAME=FlipperApp
+# Earlier names: "filpperapp", then "flipperapp"; Conflicts/Replaces below swap them out.
+PACKAGE=pocketrf
+BIN_NAME=PocketRF
 HOST_ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 ARCH="${ARCH:-$HOST_ARCH}"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build-deb-$ARCH}"
 STAGE="${STAGE:-$BUILD_DIR/deb-root}"
 DIST="${DIST:-$ROOT/dist}"
-MAINTAINER="${MAINTAINER:-FlipperApp developers <noreply@localhost>}"
+MAINTAINER="${MAINTAINER:-PocketRF developers <noreply@localhost>}"
 READELF=readelf
 
-args=(-S "$ROOT" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DFLIPPER_DEBUG=OFF)
+args=(-S "$ROOT" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DPOCKETRF_DEBUG=OFF)
 command -v ninja >/dev/null && args+=(-G Ninja)
 if [[ "$ARCH" != "$HOST_ARCH" ]]; then
     [[ "$ARCH" == arm64 ]] || { echo "only arm64 cross builds are supported" >&2; exit 1; }
@@ -31,19 +31,19 @@ if [[ "$ARCH" != "$HOST_ARCH" ]]; then
     if [[ -n "${CARDPUTER_SYSROOT:-}" ]]; then
         args+=(-DCMAKE_SYSROOT="$CARDPUTER_SYSROOT")
     else
-        if [[ -z "${FLIPPER_DEPS_ROOT:-}" ]]; then
+        if [[ -z "${POCKETRF_DEPS_ROOT:-}" ]]; then
             "$HERE/fetch_arm64_deps.sh" "$ROOT/build-deps-arm64" >/dev/null
-            FLIPPER_DEPS_ROOT="$ROOT/build-deps-arm64/sysroot"
+            POCKETRF_DEPS_ROOT="$ROOT/build-deps-arm64/sysroot"
         fi
-        args+=(-DFLIPPER_DEPS_ROOT="$FLIPPER_DEPS_ROOT")
+        args+=(-DPOCKETRF_DEPS_ROOT="$POCKETRF_DEPS_ROOT")
     fi
     READELF=aarch64-linux-gnu-readelf
 fi
 
 cmake "${args[@]}"
-cmake --build "$BUILD_DIR" --target flipper flipper_resources -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+cmake --build "$BUILD_DIR" --target pocketrf pocketrf_resources -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 
-EXE="$BUILD_DIR/flipper"
+EXE="$BUILD_DIR/pocketrf"
 machine="$($READELF -h "$EXE" | awk -F: '/Machine:/ {gsub(/^[ \t]+/, "", $2); print $2; exit}')"
 case "$ARCH:$machine" in
     arm64:AArch64|amd64:*X86-64*) ;;
@@ -54,7 +54,7 @@ if $READELF -d "$EXE" | grep -q libSDL2; then
     exit 1
 fi
 
-VERSION="$(sed -n 's/^set(FLIPPER_VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")"
+VERSION="$(sed -n 's/^set(POCKETRF_VERSION "\(.*\)")/\1/p' "$ROOT/CMakeLists.txt")"
 # Test builds get a later Version each time so "apt install ./x.deb" upgrades;
 # RELEASE=1 keeps the plain version.
 DEB_VERSION="$VERSION"
@@ -66,13 +66,13 @@ DESTDIR="$STAGE" cmake --install "$BUILD_DIR" >/dev/null
 # APPLaunch layout: binary, .desktop entry and icon under /usr/share/APPLaunch
 mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/share/APPLaunch/bin" "$STAGE/usr/share/APPLaunch/applications" \
     "$STAGE/usr/share/APPLaunch/share/images" "$STAGE/etc/sudoers.d" "$STAGE/usr/share/doc/$PACKAGE"
-mv "$STAGE/usr/bin/flipper" "$STAGE/usr/share/APPLaunch/bin/$BIN_NAME"
-ln -s "../share/APPLaunch/bin/$BIN_NAME" "$STAGE/usr/bin/flipper"
+mv "$STAGE/usr/bin/pocketrf" "$STAGE/usr/share/APPLaunch/bin/$BIN_NAME"
+ln -s "../share/APPLaunch/bin/$BIN_NAME" "$STAGE/usr/bin/pocketrf"
 ${STRIP:-$( [[ "$ARCH" == arm64 && "$HOST_ARCH" != arm64 ]] && echo aarch64-linux-gnu-strip || echo strip)} \
     "$STAGE/usr/share/APPLaunch/bin/$BIN_NAME"
-install -m 644 "$HERE/deb/flipperapp.desktop" "$STAGE/usr/share/APPLaunch/applications/flipperapp.desktop"
-install -m 644 "$HERE/deb/images/flipperapp.png" "$STAGE/usr/share/APPLaunch/share/images/flipperapp.png"
-install -m 440 "$HERE/deb/flipperapp.sudoers" "$STAGE/etc/sudoers.d/flipperapp"
+install -m 644 "$HERE/deb/pocketrf.desktop" "$STAGE/usr/share/APPLaunch/applications/pocketrf.desktop"
+install -m 644 "$HERE/deb/images/pocketrf.png" "$STAGE/usr/share/APPLaunch/share/images/pocketrf.png"
+install -m 440 "$HERE/deb/pocketrf.sudoers" "$STAGE/etc/sudoers.d/pocketrf"
 install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
 
@@ -86,9 +86,9 @@ Architecture: $ARCH
 Maintainer: $MAINTAINER
 Depends: libc6, libdbus-1-3, $asound, sudo
 Recommends: bluez, raspi-utils-dt
-Conflicts: filpperapp
-Replaces: filpperapp
-Provides: filpperapp
+Conflicts: filpperapp, flipperapp
+Replaces: filpperapp, flipperapp
+Provides: filpperapp, flipperapp
 Installed-Size: $(du -sk "$STAGE/usr" | awk '{print $1}')
 Description: Flipper Zero firmware apps for M5Stack CardputerZero
  Sub-GHz (Cap CC1101), NFC (Cap ST25R3916), infrared, iButton, BadUSB, U2F,

@@ -3,8 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/** Take over the panel behind `fb_path` through DRM (FLIPPER_DRM=0 disables,
- *  FLIPPER_DRM=/dev/dri/cardN picks the card). False: keep using fbdev. */
+/** Take over the panel behind `fb_path` through DRM (POCKETRF_DRM=0 disables,
+ *  POCKETRF_DRM=/dev/dri/cardN picks the card). False: keep using fbdev. */
 bool cp0_drm_open(const char* fb_path);
 /** Queue a 320x170 RGB565 frame; a helper thread sends the changed rows. */
 void cp0_drm_present(const uint16_t* rgb565);
