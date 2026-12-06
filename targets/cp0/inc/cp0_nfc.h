@@ -51,6 +51,32 @@ void furi_hal_nfc_event_set_poller(bool poller);
 /** Note that a poller frame has just been handed to the chip. */
 void furi_hal_nfc_event_poller_tx(void);
 
+/* signal_reader on CardputerZero (app_compat/nfc_transparent.c): the ISO15693
+ * listener's view of the reader's pulses on the ST25R3916 IRQ pin. */
+
+/** Read the edges queued for the running signal reader and hand on the
+ * samples that are due. Called by the thread that waits for its data. */
+void cp0_signal_reader_poll(void);
+
+/** Stop the pin watcher and give the pin back (to the NFC IRQ input). */
+void cp0_signal_reader_release_line(void);
+
+/** True while the running signal reader is inside a frame. */
+bool cp0_signal_reader_busy(void);
+
+/** Drop the edges queued so far (they came while the pin meant something
+ *  else, e.g. while the chip was out of transparent mode). */
+void cp0_signal_reader_discard(void);
+
+typedef struct {
+    uint32_t edges; /* pin changes handed to a running reader */
+    uint32_t missed_edges; /* lost because the queue was full */
+    uint32_t frames_started;
+    uint64_t last_edge_ns; /* CLOCK_MONOTONIC; 0: none yet */
+} Cp0SignalReaderStats;
+/** Counters of the signal reader; the listener clears them per session. */
+extern Cp0SignalReaderStats cp0_signal_reader_stats;
+
 #ifdef __cplusplus
 }
 #endif

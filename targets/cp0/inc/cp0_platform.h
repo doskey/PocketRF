@@ -107,6 +107,16 @@ void cp0_display_set_bus_hooks(void (*begin)(void), void (*end)(void));
 void cp0_display_hold(bool hold);
 void cp0_display_set_hold_hook(void (*hook)(bool hold));
 
+/** True while the display backend has a frame, or rows of one, that it has
+ *  not sent to the panel yet (for instance because the display is held).
+ *  Card emulation that holds the display for a long session uses it to let a
+ *  flush through when the reader is quiet. False without a hook. */
+bool cp0_display_busy(void);
+/** Counts the times the display backend has sent everything it had staged.
+ *  0 without a hook. */
+uint32_t cp0_display_flushes(void);
+void cp0_display_set_busy_hooks(bool (*busy)(void), uint32_t (*flushes)(void));
+
 /** True on the thread that runs the FreeRTOS tasks (set in port.c). All tasks
  *  share it, so per-task state must not live in __thread variables. */
 extern __thread int cp0_port_is_task;

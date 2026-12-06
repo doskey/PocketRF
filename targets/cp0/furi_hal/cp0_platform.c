@@ -244,6 +244,24 @@ void cp0_display_hold(bool hold) {
     if(hook) hook(hold);
 }
 
+static bool (*volatile cp0_busy_hook)(void);
+static uint32_t (*volatile cp0_flushes_hook)(void);
+
+void cp0_display_set_busy_hooks(bool (*busy)(void), uint32_t (*flushes)(void)) {
+    cp0_busy_hook = busy;
+    cp0_flushes_hook = flushes;
+}
+
+bool cp0_display_busy(void) {
+    bool (*hook)(void) = cp0_busy_hook;
+    return hook ? hook() : false;
+}
+
+uint32_t cp0_display_flushes(void) {
+    uint32_t (*hook)(void) = cp0_flushes_hook;
+    return hook ? hook() : 0;
+}
+
 static void (*volatile cp0_bus_begin_hook)(void);
 static void (*volatile cp0_bus_end_hook)(void);
 

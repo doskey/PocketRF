@@ -1,10 +1,15 @@
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
-#include <digital_signal/presets/nfc/iso15693_signal.h>
 #include <signal_reader/parsers/iso15693/iso15693_parser.h>
 
 #include <furi_hal_resources.h>
+#include <cp0_nfc.h>
+#include <cp0_platform.h>
+#include <cp0_spi.h>
+#include <furi_hal_spi.h>
+
+#include <string.h>
 
 #define FURI_HAL_NFC_ISO15693_MAX_FRAME_SIZE         (1024U)
 #define FURI_HAL_NFC_ISO15693_POLLER_MAX_BUFFER_SIZE (64)
@@ -22,14 +27,17 @@
 
 // Derived experimentally
 #define FURI_HAL_NFC_ISO15693_POLLER_FWT_COMP_FC   (-1300)
-#define FURI_HAL_NFC_ISO15693_LISTENER_FDT_COMP_FC (2850)
+/* CardputerZero: the listener times its answer itself from the command's
+ * last edge (see furi_hal_nfc_iso15693_listener_tx_transparent), so the
+ * block-TX wait in nfc_listener_tx() is switched off: a compensation not
+ * below the 4320 fc FDT keeps that timer from starting. */
+#define FURI_HAL_NFC_ISO15693_LISTENER_FDT_COMP_FC (4320)
 
 #define BITS_IN_BYTE (8U)
 
 #define TAG "FuriHalIso15693"
 
 typedef struct {
-    Iso15693Signal* signal;
     Iso15693Parser* parser;
 } FuriHalNfcIso15693Listener;
 
@@ -47,7 +55,6 @@ static FuriHalNfcIso15693Poller* furi_hal_nfc_iso15693_poller = NULL;
 static FuriHalNfcIso15693Listener* furi_hal_nfc_iso15693_listener_alloc(void) {
     FuriHalNfcIso15693Listener* instance = malloc(sizeof(FuriHalNfcIso15693Listener));
 
-    instance->signal = iso15693_signal_alloc(&gpio_spi_r_mosi);
     instance->parser =
         iso15693_parser_alloc(&gpio_nfc_irq_rfid_pull, FURI_HAL_NFC_ISO15693_MAX_FRAME_SIZE);
 
@@ -57,7 +64,6 @@ static FuriHalNfcIso15693Listener* furi_hal_nfc_iso15693_listener_alloc(void) {
 static void furi_hal_nfc_iso15693_listener_free(FuriHalNfcIso15693Listener* instance) {
     furi_check(instance);
 
-    iso15693_signal_free(instance->signal);
     iso15693_parser_free(instance->parser);
 
     free(instance);
@@ -285,21 +291,109 @@ static FuriHalNfcError furi_hal_nfc_iso15693_poller_rx(
     return error;
 }
 
+/* Listener. As on the Flipper, the ST25R3916 stays in transparent mode for
+ * the whole session: the chip demodulates the reader's pulses onto its IRQ
+ * pin, where signal_reader (app_compat/nfc_transparent.c) picks them up, and
+ * modulates the field with MOSI while its chip select stays high. The chip
+ * also needs SCLK high in that mode, so SCLK is held high as a GPIO output
+ * (cp0_spi_sclk_hold) and the panel, which shares SPI0, is held off
+ * (cp0_display_hold) except in short display windows (see wait_event).
+ *
+ * An answer is rendered for SPI at fc/8 (one SPI bit = 8/fc) and clocked out
+ * on MOSI as one spidev message; SPI_NO_CS is set on the device for the
+ * session, so the kernel never selects the chip. */
+#define CP0_ISO15693_SPI_HZ (13560000U / 8U)
+
+/* The stream is started this long after the last edge of the reader's
+ * command (the end of its EOF pause). spidev starts clocking 17-60 us after
+ * the call, so the first pulse comes 307-350 us after that edge, around the
+ * nominal 4352/fc (321 us) after the EOF, which ends 9.4 us after the edge.
+ * In the 2026-12-06 tests the Z0 accepted Inventory answers only from this
+ * setting on (calls at +140, +190 and +240 us were ignored); Read Single
+ * Block answers it took at all four. */
+#define CP0_ISO15693_ANSWER_CALL_US (290U)
+
+/* Display windows: when the screen has a frame waiting and the reader has
+ * been quiet for a while, leave transparent mode for one panel flush (a few
+ * milliseconds) and come back. A command sent meanwhile is missed and the
+ * reader sends it again. Windows are spaced out because the emulate screen
+ * blinks its LED square about 20 times a second, and kept out of a reader's
+ * exchange with the card unless the screen has waited long. */
+#define CP0_ISO15693_WINDOW_QUIET_US        (50000U) /* reader silent this long */
+#define CP0_ISO15693_WINDOW_AFTER_ANSWER_US (300000U) /* and no answer since */
+#define CP0_ISO15693_WINDOW_FORCE_US        (1000000U) /* screen waiting this long ... */
+#define CP0_ISO15693_WINDOW_GAP_US          (5000U) /* ... goes out in a gap this long */
+#define CP0_ISO15693_WINDOW_EVERY_US        (100000U) /* at most this often */
+#define CP0_ISO15693_WINDOW_MAX_MS          (40U) /* a window lasts at most this long */
+
+static uint8_t cp0_iso15693_wave[CP0_SPI_UNSELECTED_MAX_SIZE];
+
+/* Listener session state (the NFC worker only). */
+static struct {
+    uint32_t frames, answers, late, failed, too_long;
+    uint32_t windows, windows_forced;
+    uint64_t window_total_us, window_max_us;
+    uint64_t display_waiting_since_us; /* 0: nothing waiting */
+    uint64_t window_last_us; /* last window's start; 0: none yet */
+    uint64_t answer_last_us; /* last answer's end; 0: none yet */
+} cp0_iso15693;
+
+/* Into transparent mode. The panel is held first: the command then waits
+ * for a band already on its way, and no band starts after it. */
+static bool cp0_iso15693_transparent_enter(const FuriHalSpiBusHandle* handle) {
+    cp0_display_hold(true);
+    st25r3916_direct_cmd(handle, ST25R3916_CMD_TRANSPARENT_MODE);
+    furi_hal_spi_bus_handle_deinit(handle);
+    const bool sclk = cp0_spi_sclk_hold(true);
+    const bool no_cs = cp0_spi_no_cs(handle, true);
+    return sclk && no_cs;
+}
+
+/* Out of it: SPI0 back to normal; selecting the chip ends the mode. */
+static void cp0_iso15693_transparent_leave(const FuriHalSpiBusHandle* handle) {
+    cp0_spi_no_cs(handle, false);
+    cp0_spi_sclk_hold(false);
+    furi_hal_spi_bus_handle_init(handle);
+    st25r3916_direct_cmd(handle, ST25R3916_CMD_UNMASK_RECEIVE_DATA);
+}
+
 static void
     furi_hal_nfc_iso15693_listener_transparent_mode_enter(const FuriHalSpiBusHandle* handle) {
-    st25r3916_direct_cmd(handle, ST25R3916_CMD_TRANSPARENT_MODE);
-
-    furi_hal_spi_bus_handle_deinit(handle);
-    furi_hal_nfc_deinit_gpio_isr();
+    memset(&cp0_iso15693, 0, sizeof(cp0_iso15693));
+    memset(&cp0_signal_reader_stats, 0, sizeof(cp0_signal_reader_stats));
+    furi_hal_nfc_deinit_gpio_isr(); /* the signal reader takes the IRQ pin */
+    if(!cp0_iso15693_transparent_enter(handle)) {
+        FURI_LOG_E(TAG, "Transparent mode needs /dev/gpiomem and SPI_NO_CS: emulation stays silent");
+    }
 }
 
 static void
     furi_hal_nfc_iso15693_listener_transparent_mode_exit(const FuriHalSpiBusHandle* handle) {
     // Configure gpio back to SPI and exit transparent mode
+    cp0_spi_no_cs(handle, false);
+    cp0_spi_sclk_hold(false);
+    cp0_signal_reader_release_line(); /* the IRQ input wants the pin back */
     furi_hal_nfc_init_gpio_isr();
     furi_hal_spi_bus_handle_init(handle);
 
     st25r3916_direct_cmd(handle, ST25R3916_CMD_UNMASK_RECEIVE_DATA);
+    cp0_display_hold(false);
+
+    FURI_LOG_I(
+        TAG,
+        "Listener session: %lu frames, %lu answers (%lu late, %lu failed, %lu too long), "
+        "%lu edges (%lu lost), %lu display windows (%lu forced) for %lu ms, longest %lu ms",
+        (unsigned long)cp0_iso15693.frames,
+        (unsigned long)cp0_iso15693.answers,
+        (unsigned long)cp0_iso15693.late,
+        (unsigned long)cp0_iso15693.failed,
+        (unsigned long)cp0_iso15693.too_long,
+        (unsigned long)cp0_signal_reader_stats.edges,
+        (unsigned long)cp0_signal_reader_stats.missed_edges,
+        (unsigned long)cp0_iso15693.windows,
+        (unsigned long)cp0_iso15693.windows_forced,
+        (unsigned long)(cp0_iso15693.window_total_us / 1000),
+        (unsigned long)(cp0_iso15693.window_max_us / 1000));
 }
 
 static FuriHalNfcError furi_hal_nfc_iso15693_listener_init(const FuriHalSpiBusHandle* handle) {
@@ -342,12 +436,72 @@ static FuriHalNfcError furi_hal_nfc_iso15693_listener_deinit(const FuriHalSpiBus
     return FuriHalNfcErrorNone;
 }
 
-static FuriHalNfcError
-    furi_hal_nfc_iso15693_listener_tx_transparent(const uint8_t* data, size_t data_size) {
-    iso15693_signal_tx(
-        furi_hal_nfc_iso15693_listener->signal, Iso15693SignalDataRateHi, data, data_size);
+/* SOF, the bytes LSB first, and EOF, high data rate with one subcarrier, as
+ * lib/digital_signal/presets/nfc/iso15693_signal.c sends them (no silence
+ * before the SOF). At fc/8 the fc/32 subcarrier is 1100 in SPI bits (0xCC)
+ * and 256/fc is 4 bytes. Zeros after the EOF fill up to the gapless minimum.
+ * Returns the stream's length, 0 if it does not fit. */
+static size_t cp0_iso15693_render(const uint8_t* data, size_t size, bool sof_only) {
+    size_t n = 0;
+#define CP0_ISO15693_PUT(v, cnt)                                \
+    do {                                                        \
+        if(n + (cnt) > sizeof(cp0_iso15693_wave)) return 0;     \
+        memset(&cp0_iso15693_wave[n], (v), (cnt));              \
+        n += (cnt);                                             \
+    } while(0)
+    CP0_ISO15693_PUT(0xCC, 12); /* SOF: 24 pulses ... */
+    CP0_ISO15693_PUT(0x00, 4); /* ... and logic 1 */
+    CP0_ISO15693_PUT(0xCC, 4);
+    if(!sof_only) {
+        for(size_t i = 0; i < size; i++) {
+            for(size_t b = 0; b < BITS_IN_BYTE; b++) {
+                if(data[i] & (1U << b)) {
+                    CP0_ISO15693_PUT(0x00, 4);
+                    CP0_ISO15693_PUT(0xCC, 4);
+                } else {
+                    CP0_ISO15693_PUT(0xCC, 4);
+                    CP0_ISO15693_PUT(0x00, 4);
+                }
+            }
+        }
+        CP0_ISO15693_PUT(0xCC, 4); /* EOF: logic 0 ... */
+        CP0_ISO15693_PUT(0x00, 4);
+        CP0_ISO15693_PUT(0xCC, 12); /* ... and 24 pulses */
+    }
+    while(n < CP0_SPI_GAPLESS_MIN_SIZE || (n % CP0_SPI_GAPLESS_ALIGN))
+        CP0_ISO15693_PUT(0x00, 1);
+#undef CP0_ISO15693_PUT
+    return n;
+}
 
-    return FuriHalNfcErrorNone;
+static FuriHalNfcError furi_hal_nfc_iso15693_listener_tx_transparent(
+    const FuriHalSpiBusHandle* handle,
+    const uint8_t* data,
+    size_t data_size,
+    bool sof_only) {
+    const size_t len = cp0_iso15693_render(data, data_size, sof_only);
+    if(!len) {
+        cp0_iso15693.too_long++;
+        return FuriHalNfcErrorBufferOverflow;
+    }
+
+    /* In a critical section, as the Flipper sends its transparent-mode
+     * signals: a task switch between the wait and the call would make the
+     * answer late. */
+    const uint64_t call_at =
+        cp0_signal_reader_stats.last_edge_ns / 1000ull + CP0_ISO15693_ANSWER_CALL_US;
+    FURI_CRITICAL_ENTER();
+    uint64_t now = cp0_time_us();
+    if(now > call_at) cp0_iso15693.late++;
+    while(now < call_at)
+        now = cp0_time_us();
+    const bool sent = cp0_spi_stream(handle, cp0_iso15693_wave, len, CP0_ISO15693_SPI_HZ);
+    FURI_CRITICAL_EXIT();
+
+    cp0_iso15693.answers++;
+    cp0_iso15693.answer_last_us = cp0_time_us();
+    if(!sent) cp0_iso15693.failed++;
+    return sent ? FuriHalNfcErrorNone : FuriHalNfcErrorCommunication;
 }
 
 static void furi_hal_nfc_iso15693_parser_callback(Iso15693ParserEvent event, void* context) {
@@ -359,18 +513,92 @@ static void furi_hal_nfc_iso15693_parser_callback(Iso15693ParserEvent event, voi
     }
 }
 
+static bool cp0_iso15693_window_due(uint64_t now) {
+    if(cp0_signal_reader_busy()) return false; /* inside a frame */
+    if(!cp0_display_busy()) {
+        cp0_iso15693.display_waiting_since_us = 0;
+        return false;
+    }
+    if(!cp0_iso15693.display_waiting_since_us) cp0_iso15693.display_waiting_since_us = now;
+    if(cp0_iso15693.window_last_us &&
+       now - cp0_iso15693.window_last_us < CP0_ISO15693_WINDOW_EVERY_US)
+        return false;
+    const uint64_t edge = cp0_signal_reader_stats.last_edge_ns / 1000ull;
+    const uint64_t quiet = !edge ? UINT64_MAX : (now > edge ? now - edge : 0);
+    const uint64_t answer = cp0_iso15693.answer_last_us;
+    const uint64_t since_answer = !answer ? UINT64_MAX : (now > answer ? now - answer : 0);
+    if(quiet >= CP0_ISO15693_WINDOW_QUIET_US &&
+       since_answer >= CP0_ISO15693_WINDOW_AFTER_ANSWER_US)
+        return true;
+    if(now - cp0_iso15693.display_waiting_since_us >= CP0_ISO15693_WINDOW_FORCE_US &&
+       quiet >= CP0_ISO15693_WINDOW_GAP_US) {
+        cp0_iso15693.windows_forced++;
+        return true;
+    }
+    return false;
+}
+
+static void cp0_iso15693_window(Iso15693Parser* parser, FuriThreadId thread_id) {
+    const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
+    const uint64_t start = cp0_time_us();
+    cp0_iso15693.window_last_us = start;
+    iso15693_parser_stop(parser);
+    cp0_iso15693_transparent_leave(handle);
+
+    /* One flush; frames committed meanwhile wait for the next window. */
+    const uint32_t flushes = cp0_display_flushes();
+    cp0_display_hold(false);
+    for(uint32_t ms = 0; ms < CP0_ISO15693_WINDOW_MAX_MS && cp0_display_busy() &&
+                         cp0_display_flushes() == flushes;
+        ms++)
+        furi_delay_ms(1);
+
+    cp0_iso15693_transparent_enter(handle);
+    furi_delay_ms(1); /* let the receiver settle */
+    cp0_signal_reader_discard(); /* the pin meant something else meanwhile */
+    iso15693_parser_start(parser, furi_hal_nfc_iso15693_parser_callback, thread_id);
+
+    const uint64_t took = cp0_time_us() - start;
+    cp0_iso15693.windows++;
+    cp0_iso15693.window_total_us += took;
+    if(took > cp0_iso15693.window_max_us) cp0_iso15693.window_max_us = took;
+    cp0_iso15693.display_waiting_since_us = 0;
+}
+
 static FuriHalNfcEvent furi_hal_nfc_iso15693_wait_event(uint32_t timeout_ms) {
     FuriHalNfcEvent event = 0;
+    Iso15693Parser* parser = furi_hal_nfc_iso15693_listener->parser;
 
     FuriThreadId thread_id = furi_thread_get_current_id();
-    iso15693_parser_start(
-        furi_hal_nfc_iso15693_listener->parser, furi_hal_nfc_iso15693_parser_callback, thread_id);
+    iso15693_parser_start(parser, furi_hal_nfc_iso15693_parser_callback, thread_id);
 
+    /* Watch the pin's edges ourselves: the 1 ms IRQ poll would end each frame
+     * up to a millisecond late. Block a tick every 20 ms so other tasks run,
+     * but not inside a frame. */
+    const uint32_t wanted =
+        FuriHalNfcEventInternalTypeAbort | FuriHalNfcEventInternalTypeTransparentDataReceived;
+    const uint64_t start_us = cp0_time_us();
+    uint64_t watched_since = start_us;
     while(true) {
-        uint32_t flag = furi_thread_flags_wait(
-            FuriHalNfcEventInternalTypeAbort | FuriHalNfcEventInternalTypeTransparentDataReceived,
-            FuriFlagWaitAny,
-            timeout_ms);
+        cp0_signal_reader_poll();
+        uint32_t flag = furi_thread_flags_wait(wanted, FuriFlagWaitAny, 0);
+        if(flag & FuriFlagError) {
+            const uint64_t now = cp0_time_us();
+            if(timeout_ms != FURI_HAL_NFC_EVENT_WAIT_FOREVER &&
+               now - start_us >= (uint64_t)timeout_ms * 1000U) {
+                flag = FuriHalNfcEventInternalTypeAbort; /* as the timeout did before */
+            } else if(cp0_iso15693_window_due(now)) {
+                cp0_iso15693_window(parser, thread_id);
+                watched_since = cp0_time_us();
+                continue;
+            } else if(now - watched_since >= 20000U && !cp0_signal_reader_busy()) {
+                flag = furi_thread_flags_wait(wanted, FuriFlagWaitAny, 1);
+                watched_since = cp0_time_us();
+                if(flag & FuriFlagError) continue;
+            } else {
+                continue;
+            }
+        }
         furi_thread_flags_clear(flag);
 
         if(flag & FuriHalNfcEventInternalTypeAbort) {
@@ -378,13 +606,14 @@ static FuriHalNfcEvent furi_hal_nfc_iso15693_wait_event(uint32_t timeout_ms) {
             break;
         }
         if(flag & FuriHalNfcEventInternalTypeTransparentDataReceived) {
-            if(iso15693_parser_run(furi_hal_nfc_iso15693_listener->parser)) {
+            if(iso15693_parser_run(parser)) {
+                cp0_iso15693.frames++;
                 event = FuriHalNfcEventRxEnd;
                 break;
             }
         }
     }
-    iso15693_parser_stop(furi_hal_nfc_iso15693_listener->parser);
+    iso15693_parser_stop(parser);
 
     return event;
 }
@@ -393,20 +622,15 @@ static FuriHalNfcError furi_hal_nfc_iso15693_listener_tx(
     const FuriHalSpiBusHandle* handle,
     const uint8_t* tx_data,
     size_t tx_bits) {
-    UNUSED(handle);
     furi_check(furi_hal_nfc_iso15693_listener);
 
-    FuriHalNfcError error = FuriHalNfcErrorNone;
-
-    error = furi_hal_nfc_iso15693_listener_tx_transparent(tx_data, tx_bits / BITS_IN_BYTE);
-
-    return error;
+    return furi_hal_nfc_iso15693_listener_tx_transparent(
+        handle, tx_data, tx_bits / BITS_IN_BYTE, false);
 }
 
 FuriHalNfcError furi_hal_nfc_iso15693_listener_tx_sof(void) {
-    iso15693_signal_tx_sof(furi_hal_nfc_iso15693_listener->signal, Iso15693SignalDataRateHi);
-
-    return FuriHalNfcErrorNone;
+    return furi_hal_nfc_iso15693_listener_tx_transparent(
+        &furi_hal_spi_bus_handle_nfc, NULL, 0, true);
 }
 
 static FuriHalNfcError furi_hal_nfc_iso15693_listener_rx(
