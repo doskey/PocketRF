@@ -75,6 +75,18 @@ typedef unsigned long TickType_t;
 #define portBYTE_ALIGNMENT			8
 /*-----------------------------------------------------------*/
 
+/* Ready-priority bitmap: the highest ready priority is one count-leading-zeros
+ * instead of a walk down the ready lists. */
+#if ( configUSE_PORT_OPTIMISED_TASK_SELECTION == 1 )
+    #if ( configMAX_PRIORITIES > 32 )
+        #error configUSE_PORT_OPTIMISED_TASK_SELECTION needs configMAX_PRIORITIES <= 32
+    #endif
+    #define portRECORD_READY_PRIORITY( uxPriority, uxReadyPriorities )    ( uxReadyPriorities ) |= ( 1UL << ( uxPriority ) )
+    #define portRESET_READY_PRIORITY( uxPriority, uxReadyPriorities )     ( uxReadyPriorities ) &= ~( 1UL << ( uxPriority ) )
+    #define portGET_HIGHEST_PRIORITY( uxTopPriority, uxReadyPriorities ) \
+    uxTopPriority = ( 31UL - ( unsigned long ) __builtin_clz( ( unsigned int ) ( uxReadyPriorities ) ) )
+#endif
+
 /* Scheduler utilities. */
 extern void vPortYield( void );
 
