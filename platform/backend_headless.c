@@ -1,4 +1,4 @@
-/* Headless backend for tests and CI. With FILPPER_SCRIPT=<file> it plays a
+/* Headless backend for tests and CI. With FLIPPER_SCRIPT=<file> it plays a
  * script, one command per line:
  *   wait <ms>            sleep
  *   press <key>          short press (up/down/left/right/ok/back)
@@ -6,7 +6,7 @@
  *   type <text>          queue typed characters
  *   shot <file.pgm>      save the current 128x64 frame
  *   mark <text>          log a marker line (to line up logs with the script)
- *   quit                 exit FilpperApp (exit code 0)
+ *   quit                 exit FlipperApp (exit code 0)
  */
 #include "cp0_io.h"
 #include <cp0_platform.h>
@@ -45,7 +45,7 @@ static Cp0Key headless_key(const char* name) {
 /* The script player also runs next to the fbdev/SDL backends, so a test can
  * drive the real device (screen, radio) without anyone pressing keys. */
 void cp0_script_open(void) {
-    const char* path = getenv("FILPPER_SCRIPT");
+    const char* path = getenv("FLIPPER_SCRIPT");
     if(path && !headless.script) {
         headless.script = fopen(path, "r");
         if(!headless.script) FURI_LOG_E(TAG, "cannot open script %s", path);

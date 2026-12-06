@@ -1,9 +1,9 @@
 #pragma once
-#define GIT_COMMIT      "@FILPPER_GIT_COMMIT@"
+#define GIT_COMMIT      "@FLIPPER_GIT_COMMIT@"
 #define GIT_BRANCH      "main"
-#define BUILD_DATE      "@FILPPER_BUILD_DATE@"
-#define VERSION         "FilpperApp @FILPPER_VERSION@ (Flipper 1.5.1)"
+#define BUILD_DATE      "@FLIPPER_BUILD_DATE@"
+#define VERSION         "FlipperApp @FLIPPER_VERSION@ (Flipper 1.5.1)"
 #define TARGET          7
 #define BUILD_DIRTY     0
-#define FIRMWARE_ORIGIN "FilpperApp"
-#define GIT_ORIGIN      "https://github.com/doskey/FilpperApp"
+#define FIRMWARE_ORIGIN "FlipperApp"
+#define GIT_ORIGIN      "https://github.com/doskey/FlipperApp"

@@ -53,7 +53,7 @@ static int fbdev_grab(int fd) {
 }
 
 static void fbdev_open_keyboards(void) {
-    const char* env[] = {getenv("FILPPER_KEYBOARD"), getenv("APPLAUNCH_LINUX_KEYBOARD_DEVICE")};
+    const char* env[] = {getenv("FLIPPER_KEYBOARD"), getenv("APPLAUNCH_LINUX_KEYBOARD_DEVICE")};
     for(size_t i = 0; i < COUNT_OF(env); i++) {
         if(!env[i]) continue;
         int fd = open(env[i], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -81,7 +81,7 @@ static void fbdev_open_keyboards(void) {
 }
 
 static bool fbdev_init(void) {
-    const char* path = getenv("FILPPER_FBDEV");
+    const char* path = getenv("FLIPPER_FBDEV");
     if(!path) path = "/dev/fb0";
     fbdev.fb_fd = open(path, O_RDWR | O_CLOEXEC);
     if(fbdev.fb_fd < 0) return false;

@@ -1,7 +1,7 @@
 /* /ext storage backed by a Linux directory instead of FatFS on an SD card.
  * Replaces upstream applications/services/storage/storages/storage_ext.c.
  *
- * Root: $FILPPER_SD, else <data root>/sd (e.g. ~/.filpper/sd). /int is mapped
+ * Root: $FLIPPER_SD, else <data root>/sd (e.g. ~/.flipper/sd). /int is mapped
  * by the upstream storage service to /ext/.int as on the Flipper. */
 #include <furi.h>
 #include <furi_hal_rtc.h>
@@ -424,7 +424,7 @@ FS_Error sd_card_info(StorageData* storage, SDInfo* sd_info) {
 
 /* Resources (the Flipper's resources.tar: app assets, dolphin animations,
  * IR/Sub-GHz databases...) are copied into /ext once, never overwriting the
- * user's files. Source: $FILPPER_RESOURCES, the installed share directory, or
+ * user's files. Source: $FLIPPER_RESOURCES, the installed share directory, or
  * resources/ next to the binary (build tree). */
 static const char* resources_dest;
 static size_t resources_src_len;
@@ -470,13 +470,13 @@ static int resources_cb(const char* path, const struct stat* st, int flag, struc
 
 static void storage_ext_install_resources(const char* root) {
     char src[1024] = {0};
-    const char* env = getenv("FILPPER_RESOURCES");
+    const char* env = getenv("FLIPPER_RESOURCES");
     struct stat st;
     if(env && env[0]) {
         snprintf(src, sizeof(src), "%s", env);
     } else {
-#ifdef FILPPER_RESOURCES_DIR
-        snprintf(src, sizeof(src), "%s", FILPPER_RESOURCES_DIR);
+#ifdef FLIPPER_RESOURCES_DIR
+        snprintf(src, sizeof(src), "%s", FLIPPER_RESOURCES_DIR);
 #endif
         if(!src[0] || stat(src, &st) != 0) {
             char exe[900];
@@ -502,7 +502,7 @@ static void storage_ext_install_resources(const char* root) {
 
 void storage_ext_init(StorageData* storage) {
     PosixData* data = malloc(sizeof(PosixData));
-    const char* env = getenv("FILPPER_SD");
+    const char* env = getenv("FLIPPER_SD");
     if(env && env[0]) {
         snprintf(data->root, sizeof(data->root), "%s", env);
     } else {

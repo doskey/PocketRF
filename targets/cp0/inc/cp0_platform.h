@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-/** Data root, $FILPPER_HOME or ~/.filpper. Holds int/, ext/ and state files. */
+/** Data root, $FLIPPER_HOME or ~/.flipper. Holds int/, ext/ and state files. */
 const char* cp0_data_root(void);
 
 /** Join cp0_data_root() and a relative path into out. */
@@ -53,10 +53,10 @@ void cp0_check_install_signal_handlers(void);
 /** Remember argv so that a "reboot" can re-exec the program. */
 void cp0_platform_set_args(int argc, char** argv);
 
-/** Leave FilpperApp (back to the launcher), restoring the display first. */
+/** Leave FlipperApp (back to the launcher), restoring the display first. */
 FURI_PLATFORM_NORETURN void cp0_platform_exit(int code);
 
-/** Restart FilpperApp in place (what a Flipper reboot means here). */
+/** Restart FlipperApp in place (what a Flipper reboot means here). */
 FURI_PLATFORM_NORETURN void cp0_platform_restart(void);
 
 #ifdef __cplusplus

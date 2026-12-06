@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=FlipperApp
+Exec=/usr/bin/sudo -n -- /usr/share/APPLaunch/bin/FlipperApp
+Terminal=false
+Icon=share/images/flipperapp.png
+Type=Application

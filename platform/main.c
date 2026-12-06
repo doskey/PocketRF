@@ -1,4 +1,4 @@
-/* FilpperApp entry point: the CardputerZero counterpart of targets/f7/src/main.c. */
+/* FlipperApp entry point: the CardputerZero counterpart of targets/f7/src/main.c. */
 #include <furi.h>
 #include <furi_hal.h>
 #include <flipper.h>

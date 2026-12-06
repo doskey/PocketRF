@@ -1,7 +1,7 @@
 /* Serial on Linux TTYs.
- *   USART  (Flipper pins 13/14)  -> $FILPPER_UART_USART, default /dev/serial0
+ *   USART  (Flipper pins 13/14)  -> $FLIPPER_UART_USART, default /dev/serial0
  *                                   (the Grove / EXT UART of the CardputerZero)
- *   LPUART (Flipper pins 15/16)  -> $FILPPER_UART_LPUART, default none
+ *   LPUART (Flipper pins 15/16)  -> $FLIPPER_UART_LPUART, default none
  * Received bytes are collected by a polled hook (see cp0_irq_hook_add) and
  * handed to the async / "DMA" callbacks exactly like the Flipper's ISRs. */
 #include <furi_hal_serial.h>
@@ -39,8 +39,8 @@ typedef struct {
 } Cp0Serial;
 
 static Cp0Serial serial[FuriHalSerialIdMax] = {
-    [FuriHalSerialIdUsart] = {.env = "FILPPER_UART_USART", .default_path = "/dev/serial0", .fd = -1},
-    [FuriHalSerialIdLpuart] = {.env = "FILPPER_UART_LPUART", .default_path = NULL, .fd = -1},
+    [FuriHalSerialIdUsart] = {.env = "FLIPPER_UART_USART", .default_path = "/dev/serial0", .fd = -1},
+    [FuriHalSerialIdLpuart] = {.env = "FLIPPER_UART_LPUART", .default_path = NULL, .fd = -1},
 };
 
 static size_t ring_count(Cp0Serial* s) {

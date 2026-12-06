@@ -58,7 +58,7 @@ FURI_NORETURN void __furi_halt_implementation(void) {
 }
 
 /* Fatal signals: print where it happened, so a segfault on the device can be
- * symbolized against the unstripped build (addr2line -e filpper <offset>). */
+ * symbolized against the unstripped build (addr2line -e flipper <offset>). */
 static void cp0_fatal_signal(int sig, siginfo_t* info, void* uctx) {
     UNUSED(uctx);
     const char* name = NULL;
