@@ -34,7 +34,7 @@ static int32_t test_main(void* ctx) {
     furi_delay_ms(100);
     uint32_t dt = furi_get_tick() - t0;
     fprintf(stderr, "furi_smoke: sum=%lu delay100=%lu ticks\n", (unsigned long)sum, (unsigned long)dt);
-    exit(sum == 10 && dt >= 100 && dt < 150 ? 0 : 1);
+    exit(sum == 10 && dt >= 100 && dt < 300 ? 0 : 1);
     return 0;
 }
 

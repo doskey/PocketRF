@@ -63,6 +63,7 @@ set(FILPPER_INCLUDES
     ${UP}/lib/flipper_format
     ${UP}/lib/one_wire
     ${UP}/lib/ibutton
+    ${UP}/lib/lfrfid
     ${UP}/lib/infrared/encoder_decoder
     ${UP}/lib/infrared/worker
     ${UP}/lib/infrared/signal
@@ -221,6 +222,7 @@ endforeach()
 file(GLOB_RECURSE FLIPPER_PROTO_LIBS_SRC
     ${UP}/lib/one_wire/*.c
     ${UP}/lib/ibutton/*.c
+    ${UP}/lib/lfrfid/*.c
     ${UP}/lib/infrared/*.c
     ${UP}/lib/subghz/*.c
     ${UP}/lib/nfc/*.c
@@ -272,8 +274,8 @@ target_link_libraries(flipper_libs PUBLIC ${APP_RUNTIME})
 # Applications: registry + sources generated from upstream application.fam files
 set(FILPPER_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake_game" CACHE STRING
     "Comma separated Flipper app ids/packages to build in")
-set(FILPPER_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
-    "App ids left out (no hardware / not applicable on CardputerZero)")
+set(FILPPER_SKIP_APPS "updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
+    "App ids without a Linux implementation (STM32 flash updater, STM32 DMA external CC1101)")
 set(APP_EXTRA_ARGS)
 set(API_SYMBOLS ${UP}/targets/f7/api_symbols.csv)
 if(FILPPER_C0_INTEROP)
