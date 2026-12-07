@@ -139,12 +139,12 @@ static void cp0_scale_span(int v, int n, int src_len, int dst_len, int origin, i
  * as the frame has it, is the safer thing to show. */
 static bool cp0_io_cjk_intact(const uint8_t* fb, const Cp0CjkOverlay* ov, int i) {
     const Cp0CjkGlyph* g = &ov->glyph[i];
-    for(int r = 0; r < 8; r++)
+    for(int r = 0; r < g->rows; r++)
         for(int c = 0; c < g->adv; c++) {
             int x = g->x + c, y = g->top + r;
             if(x < 0 || x >= CP0_FLIPPER_WIDTH || y < 0 || y >= CP0_FLIPPER_HEIGHT) continue;
             if(ov->owner[y][x] != i + 1) continue;
-            bool want = (g->rec[8 + r] & (0x80 >> c)) ? g->fg : (g->under[r] & (0x80 >> c)) != 0;
+            bool want = cp0_cjk_frame_glyph_bit(g, c, r) ? g->fg : (g->under[r] & (0x8000 >> c)) != 0;
             if(frame_pixel(fb, x, y) != want) return false;
         }
     return true;
@@ -157,7 +157,7 @@ static void cp0_io_render_cjk(const uint8_t* fb, const Cp0CjkOverlay* ov) {
         if(!cp0_io_cjk_intact(fb, ov, i)) continue;
         int x0, x1, y0, y1, w, h;
         cp0_scale_span(g->x, g->adv, CP0_FLIPPER_WIDTH, cp0_scale.w, cp0_scale.ox, &x0, &x1);
-        cp0_scale_span(g->top, 8, CP0_FLIPPER_HEIGHT, cp0_scale.h, cp0_scale.oy, &y0, &y1);
+        cp0_scale_span(g->top, g->rows, CP0_FLIPPER_HEIGHT, cp0_scale.h, cp0_scale.oy, &y0, &y1);
         if(y1 - y0 < 20) continue;
         cp0_cjk_sharp_size(g, &w, &h);
         int gx0 = x0 + (x1 - x0 - w) / 2, gy0 = y0 + (y1 - y0 - h) / 2 - cp0_cjk_sharp_lift(g);
@@ -170,7 +170,7 @@ static void cp0_io_render_cjk(const uint8_t* fb, const Cp0CjkOverlay* ov) {
                 if(sx < 0 || ov->owner[sy][sx] != i + 1) continue;
                 bool on = cp0_cjk_sharp_pixel(g, x - gx0, y - gy0) ?
                               g->fg :
-                              (g->under[sy - g->top] & (0x80 >> (sx - g->x))) != 0;
+                              (g->under[sy - g->top] & (0x8000 >> (sx - g->x))) != 0;
                 row[x] = on ? t->pixel_on : t->pixel_off;
             }
         }

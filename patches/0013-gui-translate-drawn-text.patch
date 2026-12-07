@@ -288,38 +288,34 @@ index 477e1fb7..fdf074e6 100644
  
      if(show_scrollbar) {
 diff --git a/applications/services/gui/modules/menu.c b/applications/services/gui/modules/menu.c
-index 5e9452b5..ee9fdc6e 100644
+index 5e9452b5..945bc8aa 100644
 --- a/applications/services/gui/modules/menu.c
 +++ b/applications/services/gui/modules/menu.c
-@@ -4,6 +4,7 @@
+@@ -4,6 +4,8 @@
  #include <assets_icons.h>
  #include <furi.h>
  #include <m-array.h>
 +#include <cp0_i18n.h>
++#include <cp0_cjk.h>
  
  struct Menu {
      View* view;
-@@ -30,6 +31,19 @@ static void menu_process_up(Menu* menu);
+@@ -30,6 +32,14 @@ static void menu_process_up(Menu* menu);
  static void menu_process_down(Menu* menu);
  static void menu_process_ok(Menu* menu);
  
-+/* CJK labels sit one pixel lower than Latin capitals on the same
-+ * baseline; raise them so they line up with the item icons. */
++/* Chinese labels use the large CJK glyphs (24 LCD pixels), so they match
++ * the size of the Latin labels next to them. */
 +static void menu_draw_label(Canvas* canvas, int32_t x, int32_t y, const char* label) {
-+    const char* text = cp0_tr(label);
-+    for(const char* p = text; *p; p++) {
-+        if((uint8_t)*p >= 0x80) {
-+            y -= 1;
-+            break;
-+        }
-+    }
++    cp0_cjk_set_large(true);
 +    canvas_draw_str(canvas, x, y, label);
++    cp0_cjk_set_large(false);
 +}
 +
  static void menu_draw_callback(Canvas* canvas, void* _model) {
      MenuModel* model = _model;
  
-@@ -45,19 +59,19 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
+@@ -45,19 +55,19 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
          shift_position = (0 + position + items_count - 1) % items_count;
          item = MenuItemArray_get(model->items, shift_position);
          canvas_draw_icon_animation(canvas, 4, 3, item->icon);

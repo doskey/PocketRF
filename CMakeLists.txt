@@ -421,7 +421,7 @@ if(SDL2_FOUND)
 endif()
 install(TARGETS pocketrf RUNTIME DESTINATION bin)
 # CJK glyphs (fonts/README.md): converted from Fusion Pixel Font, OFL-1.1
-install(FILES fonts/pocketrf-cjk.bin fonts/OFL.txt DESTINATION share/pocketrf/fonts)
+install(FILES fonts/pocketrf-cjk.bin fonts/pocketrf-cjk12.bin fonts/OFL.txt DESTINATION share/pocketrf/fonts)
 install(DIRECTORY fonts/LICENSES DESTINATION share/pocketrf/fonts)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)

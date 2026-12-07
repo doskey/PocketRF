@@ -1,6 +1,7 @@
 #include "cp0_cjk.h"
 #include <furi.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -11,6 +12,7 @@
 
 #define CJK_HEADER 16
 #define CJK_REC    36
+#define CJK12_REC  28
 
 #ifndef POCKETRF_FONTS_DIR
 #define POCKETRF_FONTS_DIR "/usr/share/pocketrf/fonts"
@@ -19,11 +21,59 @@
 static struct {
     const uint8_t* recs;
     uint32_t count;
+    const uint8_t* recs12; /* 12 px glyphs for large text, may be absent */
+    uint32_t count12;
+    bool large;
     Cp0CjkOverlay overlay;
 } cjk;
 
 static inline uint32_t rd32(const uint8_t* p) {
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static const uint8_t* cjk_map(const char* path, const char* magic, uint32_t rec, uint32_t* count) {
+    if(!path) return NULL;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if(fd < 0) return NULL;
+    struct stat st;
+    void* map = MAP_FAILED;
+    if(fstat(fd, &st) == 0 && st.st_size >= CJK_HEADER)
+        map = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if(map == MAP_FAILED) return NULL;
+    const uint8_t* p = map;
+    uint32_t n = rd32(p + 8);
+    if(memcmp(p, magic, 8) != 0 || (uint64_t)CJK_HEADER + (uint64_t)n * rec > (uint64_t)st.st_size) {
+        munmap(map, st.st_size);
+        FURI_LOG_E(TAG, "%s: not a PocketRF CJK font", path);
+        return NULL;
+    }
+    *count = n;
+    FURI_LOG_I(TAG, "%s: %lu glyphs", path, (unsigned long)n);
+    return p + CJK_HEADER;
+}
+
+static bool cjk_load12(const char* path) {
+    cjk.recs12 = cjk_map(path, "PRFCJK\0\2", CJK12_REC, &cjk.count12);
+    return cjk.recs12 != NULL;
+}
+
+static const uint8_t* cjk_find12(uint16_t cp) {
+    uint32_t lo = 0, hi = cjk.count12;
+    while(lo < hi) {
+        uint32_t mid = (lo + hi) / 2;
+        uint32_t v = rd32(cjk.recs12 + mid * CJK12_REC);
+        if(v == cp) return cjk.recs12 + mid * CJK12_REC;
+        if(v < cp)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return NULL;
+}
+
+void cp0_cjk_set_large(bool large) {
+    cjk.large = large;
 }
 
 static bool cjk_load(const char* path) {
@@ -71,7 +121,17 @@ static inline bool frame_get(u8g2_t* u8g2, int x, int y) {
 static int8_t cjk_width(u8g2_t* u8g2, uint16_t cp) {
     UNUSED(u8g2);
     const uint8_t* rec = cjk_find(cp);
-    return rec ? (int8_t)rec[4] : 0;
+    if(!rec) return 0;
+    if(cjk.large && rec[4] == 8 && cjk_find12(cp)) return CP0_CJK_LARGE_CELL;
+    return (int8_t)rec[4];
+}
+
+bool cp0_cjk_frame_glyph_bit(const Cp0CjkGlyph* g, int c, int r) {
+    int o = g->rec12 ? 1 : 0; /* large cells show the 8 px glyph inset by 1 */
+    c -= o;
+    r -= o;
+    if(c < 0 || r < 0 || c >= 8 || r >= 8) return false;
+    return g->rec[8 + r] & (0x80 >> c);
 }
 
 static u8g2_uint_t cjk_draw_ov(
@@ -82,23 +142,25 @@ static u8g2_uint_t cjk_draw_ov(
     Cp0CjkOverlay* ov) {
     const uint8_t* rec = cjk_find(cp);
     if(!rec) return 0;
-    uint8_t adv = rec[4];
+    const uint8_t* rec12 = (cjk.large && ov == &cjk.overlay && rec[4] == 8) ? cjk_find12(cp) : NULL;
+    uint8_t adv = rec12 ? CP0_CJK_LARGE_CELL : rec[4];
+    uint8_t rows = rec12 ? CP0_CJK_LARGE_CELL : 8;
     /* u8g2 coordinates wrap below 0; the canvas never draws text beyond +-32k */
-    int x = (int16_t)ux, top = (int16_t)uy - 7;
+    int x = (int16_t)ux, top = (int16_t)uy - (rows - 1);
     if(u8g2->font_decode.dir != 0) return adv; /* rotated text: not supported */
 
-    uint8_t under[8] = {0};
-    for(int r = 0; r < 8; r++)
+    uint16_t under[CP0_CJK_LARGE_CELL] = {0};
+    for(int r = 0; r < rows; r++)
         for(int c = 0; c < adv; c++) {
             int px = x + c, py = top + r;
             if(px >= 0 && px < 128 && py >= 0 && py < 64 && frame_get(u8g2, px, py))
-                under[r] |= 0x80 >> c;
+                under[r] |= 0x8000 >> c;
         }
 
-    const uint8_t* small = rec + 8;
-    for(int r = 0; r < 8; r++)
+    Cp0CjkGlyph tmp = {.rec = rec, .rec12 = rec12};
+    for(int r = 0; r < rows; r++)
         for(int c = 0; c < adv; c++)
-            if(small[r] & (0x80 >> c)) u8g2_DrawPixel(u8g2, x + c, top + r);
+            if(cp0_cjk_frame_glyph_bit(&tmp, c, r)) u8g2_DrawPixel(u8g2, x + c, top + r);
 
     /* XOR text has no single colour; it stays in its 8 px form */
     if(!ov || u8g2->draw_color > 1 || ov->count >= CP0_CJK_MAX_GLYPHS) return adv;
@@ -106,11 +168,13 @@ static u8g2_uint_t cjk_draw_ov(
     g->x = x;
     g->top = top;
     g->adv = adv;
+    g->rows = rows;
     g->fg = u8g2->draw_color;
     g->bold = u8g2->font == u8g2_font_helvB08_tr;
     memcpy(g->under, under, sizeof(under));
     g->rec = rec;
-    for(int r = 0; r < 8; r++)
+    g->rec12 = rec12;
+    for(int r = 0; r < rows; r++)
         for(int c = 0; c < adv; c++) {
             int px = x + c, py = top + r;
             if(px >= 0 && px < 128 && py >= 0 && py < 64) ov->owner[py][px] = ov->count;
@@ -157,6 +221,22 @@ static void cjk_clear(u8g2_t* u8g2) {
 void cp0_cjk_setup(u8g2_t* u8g2) {
     if(!cjk.recs) {
         const char* env = getenv("POCKETRF_CJK_FONT");
+        if(env) {
+            /* a test font: its 12 px companion sits beside it as ...12.bin */
+            char p12[512];
+            const char* dot = strrchr(env, '.');
+            if(dot && (size_t)(dot - env) + 8 < sizeof(p12)) {
+                snprintf(p12, sizeof(p12), "%.*s12.bin", (int)(dot - env), env);
+                cjk_load12(p12);
+            }
+        }
+        if(!cjk.recs12) {
+            (void)(cjk_load12(POCKETRF_FONTS_DIR "/pocketrf-cjk12.bin")
+#ifdef POCKETRF_SOURCE_FONTS_DIR
+                   || cjk_load12(POCKETRF_SOURCE_FONTS_DIR "/pocketrf-cjk12.bin")
+#endif
+            );
+        }
         bool ok = (env && cjk_load(env)) || cjk_load(POCKETRF_FONTS_DIR "/pocketrf-cjk.bin")
 #ifdef POCKETRF_SOURCE_FONTS_DIR
                   || cjk_load(POCKETRF_SOURCE_FONTS_DIR "/pocketrf-cjk.bin")
@@ -186,7 +266,10 @@ void cp0_cjk_overlay_copy(Cp0CjkOverlay* dst, const Cp0CjkOverlay* src) {
 /* The sharp glyph: the 10 px glyph doubled (20 LCD pixels high), or the 8 px
  * one doubled where the 10 px font lacks the character. */
 void cp0_cjk_sharp_size(const Cp0CjkGlyph* g, int* w, int* h) {
-    if(g->rec[5] & 1) {
+    if(g->rec12) {
+        *w = 24;
+        *h = 24;
+    } else if(g->rec[5] & 1) {
         *w = g->rec[6] * 2;
         *h = 20;
     } else {
@@ -200,6 +283,10 @@ static bool sharp_bit(const Cp0CjkGlyph* g, int gx, int gy) {
     cp0_cjk_sharp_size(g, &w, &h);
     if(gx < 0 || gy < 0 || gx >= w || gy >= h) return false;
     int c = gx / 2, r = gy / 2;
+    if(g->rec12) {
+        const uint8_t* row = g->rec12 + 4 + r * 2;
+        return (row[0] | (row[1] << 8)) & (0x8000 >> c);
+    }
     if(g->rec[5] & 1) {
         const uint8_t* row = g->rec + 16 + r * 2;
         return (row[0] | (row[1] << 8)) & (0x8000 >> c);
@@ -211,6 +298,7 @@ static bool sharp_bit(const Cp0CjkGlyph* g, int gx, int gy) {
  * so they sit 2 LCD pixels lower than Flipper's capitals and digits; lift
  * them so both line up. Glyphs that use the top row stay where they are. */
 int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g) {
+    if(g->rec12) return 0;
     if(!(g->rec[5] & 1)) return 0;
     return (g->rec[16] | g->rec[17]) ? 0 : 2;
 }
@@ -221,5 +309,7 @@ int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g) {
 bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy) {
     if(sharp_bit(g, gx, gy)) return true;
     if(!g->bold) return false;
+    /* large glyphs are dense enough: thicken vertical strokes only */
+    if(g->rec12) return sharp_bit(g, gx - 1, gy);
     return sharp_bit(g, gx - 1, gy) || sharp_bit(g, gx, gy + 1) || sharp_bit(g, gx - 1, gy + 1);
 }
