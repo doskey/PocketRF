@@ -1,5 +1,4 @@
 #include "cp0_io.h"
-#include "cp0_cjk.h"
 #include <cp0_gpio.h>
 #include <cp0_platform.h>
 #include <cp0_light.h>
@@ -8,6 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "cp0_cjk.h"
 
 #define TAG "Cp0Io"
 
@@ -132,10 +133,28 @@ static void cp0_scale_span(int v, int n, int src_len, int dst_len, int origin, i
 /* Sharp CJK glyphs, drawn at LCD resolution over the scaled frame. Where the
  * scale leaves a character less than 20 LCD pixels (POCKETRF_SCALE=2), the
  * 8 px glyph in the frame is already sharp and is left as it is. */
-static void cp0_io_render_cjk(const Cp0CjkOverlay* ov) {
+/* False if the frame no longer shows the glyph's 8 px form where the glyph
+ * still owns pixels: something wrote the frame without going through the
+ * canvas (e.g. an overlay drawn into the frame copy). Then the 8 px glyph,
+ * as the frame has it, is the safer thing to show. */
+static bool cp0_io_cjk_intact(const uint8_t* fb, const Cp0CjkOverlay* ov, int i) {
+    const Cp0CjkGlyph* g = &ov->glyph[i];
+    for(int r = 0; r < 8; r++)
+        for(int c = 0; c < g->adv; c++) {
+            int x = g->x + c, y = g->top + r;
+            if(x < 0 || x >= CP0_FLIPPER_WIDTH || y < 0 || y >= CP0_FLIPPER_HEIGHT) continue;
+            if(ov->owner[y][x] != i + 1) continue;
+            bool want = (g->rec[8 + r] & (0x80 >> c)) ? g->fg : (g->under[r] & (0x80 >> c)) != 0;
+            if(frame_pixel(fb, x, y) != want) return false;
+        }
+    return true;
+}
+
+static void cp0_io_render_cjk(const uint8_t* fb, const Cp0CjkOverlay* ov) {
     const Cp0Theme* t = cp0_io.theme;
     for(int i = 0; i < ov->count; i++) {
         const Cp0CjkGlyph* g = &ov->glyph[i];
+        if(!cp0_io_cjk_intact(fb, ov, i)) continue;
         int x0, x1, y0, y1, w, h;
         cp0_scale_span(g->x, g->adv, CP0_FLIPPER_WIDTH, cp0_scale.w, cp0_scale.ox, &x0, &x1);
         cp0_scale_span(g->top, 8, CP0_FLIPPER_HEIGHT, cp0_scale.h, cp0_scale.oy, &y0, &y1);
@@ -175,7 +194,7 @@ static void cp0_io_render(const uint8_t* fb) {
             row[x] = frame_pixel(fb, cp0_scale.src_x[x], sy) ? t->pixel_on : t->pixel_off;
         }
     }
-    cp0_io_render_cjk(&cp0_io.cjk_render);
+    cp0_io_render_cjk(fb, &cp0_io.cjk_render);
 }
 
 void cp0_io_frame(const uint8_t* buffer) {
