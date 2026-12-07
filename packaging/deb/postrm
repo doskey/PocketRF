@@ -1,0 +1,9 @@
+#!/bin/sh
+# Remove the sudoers rule that postinst installed.
+set -e
+case "$1" in
+remove|purge)
+    rm -f /etc/sudoers.d/pocketrf
+    ;;
+esac
+exit 0

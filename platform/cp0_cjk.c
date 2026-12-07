@@ -118,11 +118,16 @@ static inline bool frame_get(u8g2_t* u8g2, int x, int y) {
     return u8g2->tile_buf_ptr[(y / 8) * 128 + x] & (1u << (y & 7));
 }
 
+/* Large glyphs: the main menu, and every bold (FontPrimary) text, whose
+ * Latin letters are taller and heavier than the 10 px glyphs. */
+static inline bool cjk_large(u8g2_t* u8g2) {
+    return cjk.large || u8g2->font == u8g2_font_helvB08_tr;
+}
+
 static int8_t cjk_width(u8g2_t* u8g2, uint16_t cp) {
-    UNUSED(u8g2);
     const uint8_t* rec = cjk_find(cp);
     if(!rec) return 0;
-    if(cjk.large && rec[4] == 8 && cjk_find12(cp)) return CP0_CJK_LARGE_CELL;
+    if(cjk_large(u8g2) && rec[4] == 8 && cjk_find12(cp)) return CP0_CJK_LARGE_CELL;
     return (int8_t)rec[4];
 }
 
@@ -142,7 +147,7 @@ static u8g2_uint_t cjk_draw_ov(
     Cp0CjkOverlay* ov) {
     const uint8_t* rec = cjk_find(cp);
     if(!rec) return 0;
-    const uint8_t* rec12 = (cjk.large && ov == &cjk.overlay && rec[4] == 8) ? cjk_find12(cp) : NULL;
+    const uint8_t* rec12 = (cjk_large(u8g2) && ov == &cjk.overlay && rec[4] == 8) ? cjk_find12(cp) : NULL;
     uint8_t adv = rec12 ? CP0_CJK_LARGE_CELL : rec[4];
     uint8_t rows = rec12 ? CP0_CJK_LARGE_CELL : 8;
     /* u8g2 coordinates wrap below 0; the canvas never draws text beyond +-32k */

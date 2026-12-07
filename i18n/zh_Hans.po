@@ -1728,7 +1728,7 @@ msgstr ""
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_tv.c:43
 #: upstream/applications/services/desktop/views/desktop_view_lock_menu.c:65
 msgid "Mute"
-msgstr ""
+msgstr "静音"
 
 #. infrared_brute_force_add_record
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_audio.c:52

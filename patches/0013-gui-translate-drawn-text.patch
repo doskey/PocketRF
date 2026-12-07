@@ -26,7 +26,7 @@ index 06e3bca2..2d4b68ad 100644
          furi_string_free(str_buf);
      }
 diff --git a/applications/services/gui/canvas.c b/applications/services/gui/canvas.c
-index 2c42f608..e822efe6 100644
+index 2c42f608..cc0b1031 100644
 --- a/applications/services/gui/canvas.c
 +++ b/applications/services/gui/canvas.c
 @@ -6,6 +6,7 @@
@@ -64,12 +64,12 @@ index 2c42f608..e822efe6 100644
 -    case AlignTop:
 -        y += u8g2_GetAscent(&canvas->fb);
 +    case AlignTop: {
-+        /* PocketRF: CJK characters are 8 rows tall, taller than the ascent
-+         * of the small fonts; keep their top row on the screen. */
++        /* PocketRF: CJK characters are 8 rows tall (10 in bold text), taller
++         * than the ascent of the fonts; keep their top row on the screen. */
 +        int32_t ascent = u8g2_GetAscent(&canvas->fb);
 +        for(const char* p = str; *p; p++) {
 +            if((uint8_t)*p >= 0x80) {
-+                ascent = MAX(ascent, 7);
++                ascent = MAX(ascent, canvas->fb.font == u8g2_font_helvB08_tr ? 9 : 7);
 +                break;
 +            }
 +        }
