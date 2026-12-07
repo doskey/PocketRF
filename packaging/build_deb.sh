@@ -3,6 +3,7 @@
 #
 #   packaging/build_deb.sh                 # native build (on the device or any Linux)
 #   ARCH=arm64 packaging/build_deb.sh      # cross build from x86_64
+#   STORE=1 RELEASE=1 ARCH=arm64 packaging/build_deb.sh   # C0 app store build (runs as pi)
 #
 # Cross builds need gcc-aarch64-linux-gnu and the target libraries, either
 # CARDPUTER_SYSROOT=<BSP sysroot> or POCKETRF_DEPS_ROOT=<dir> (made by
@@ -74,17 +75,27 @@ ln -s "../share/APPLaunch/bin/$BIN_NAME" "$STAGE/usr/bin/pocketrf"
 ${STRIP:-$( [[ "$ARCH" == arm64 && "$HOST_ARCH" != arm64 ]] && echo aarch64-linux-gnu-strip || echo strip)} \
     "$STAGE/usr/share/APPLaunch/bin/$BIN_NAME"
 install -m 644 "$HERE/deb/pocketrf.desktop" "$STAGE/usr/share/APPLaunch/applications/pocketrf.desktop"
+if [ -n "${STORE:-}" ]; then
+    # App store build: no sudoers rule and no maintainer scripts (the store
+    # refuses both); APPLaunch starts PocketRF as its own user (pi), whose
+    # groups cover SPI, GPIO, I2C, IR, display, input, audio and Bluetooth.
+    sed -i 's|^Exec=.*|Exec=/usr/share/APPLaunch/bin/'"$BIN_NAME"'|' \
+        "$STAGE/usr/share/APPLaunch/applications/pocketrf.desktop"
+fi
 install -m 644 "$HERE/deb/images/pocketrf.png" "$STAGE/usr/share/APPLaunch/share/images/pocketrf.png"
 # The sudoers rule ships outside /etc (app stores accept only package-named
 # files there); postinst copies it to /etc/sudoers.d/pocketrf, postrm removes it.
-install -m 644 "$HERE/deb/pocketrf.sudoers" "$STAGE/usr/share/$PACKAGE/pocketrf.sudoers"
-install -m 755 "$HERE/deb/postinst" "$STAGE/DEBIAN/postinst"
-install -m 755 "$HERE/deb/postrm" "$STAGE/DEBIAN/postrm"
+if [ -z "${STORE:-}" ]; then
+    install -m 644 "$HERE/deb/pocketrf.sudoers" "$STAGE/usr/share/$PACKAGE/pocketrf.sudoers"
+    install -m 755 "$HERE/deb/postinst" "$STAGE/DEBIAN/postinst"
+    install -m 755 "$HERE/deb/postrm" "$STAGE/DEBIAN/postrm"
+fi
 install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
 
 asound="libasound2t64 | libasound2"
-depends="libc6, libdbus-1-3, $asound, sudo"
+depends="libc6, libdbus-1-3, $asound"
+[ -n "${STORE:-}" ] || depends="$depends, sudo"
 # Built against glibc < 2.38, strlcpy comes from libbsd.
 if $READELF -d "$EXE" | grep -q 'NEEDED.*libbsd\.so'; then depends="$depends, libbsd0"; fi
 cat > "$STAGE/DEBIAN/control" <<CONTROL
