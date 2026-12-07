@@ -114,7 +114,9 @@ void cp0_cap_power_on(void) {
         cap_state = "external";
         return;
     }
+    FURI_LOG_I(TAG, "power on: checking UART pins");
     uart_pins_were_alt5 = access("/usr/bin/pinctrl", X_OK) == 0 && pins_are_alt5();
+    FURI_LOG_I(TAG, "UART pins %s, switching Cap power", uart_pins_were_alt5 ? "alt5" : "not alt5");
     led_set("ext_usb_gpio_fun", false);
     furi_hal_gpio_write(&gpio_ext_pc3, true);
     furi_hal_gpio_init(&gpio_ext_pc3, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
@@ -128,7 +130,9 @@ void cp0_cap_power_on(void) {
     }
     /* both chips answer about 12 ms after power-up; leave margin */
     cp0_sleep_us(30000);
+    FURI_LOG_I(TAG, "NFC overlay");
     nfc_overlay();
+    FURI_LOG_I(TAG, "panel restore");
     cp0_panel_restore();
     FURI_LOG_I(TAG, "Cap power %s", cap_state);
 }

@@ -20,29 +20,37 @@ void furi_hal_deinit_early(void) {
     furi_hal_resources_deinit_early();
 }
 
+/* Each step is logged first, so a hang at start shows where it stopped
+ * (the log also goes to /tmp/pocketrf.log, see platform/main.c). */
+#define STEP(fn)                         \
+    do {                                 \
+        FURI_LOG_I(TAG, "init " #fn);    \
+        fn();                            \
+    } while(0)
+
 void furi_hal_init(void) {
-    furi_hal_rtc_init();
-    furi_hal_interrupt_init();
-    furi_hal_i2c_init();
-    furi_hal_spi_config_init();
-    furi_hal_spi_dma_init();
-    furi_hal_random_init();
-    furi_hal_crypto_init();
-    furi_hal_adc_init();
-    furi_hal_serial_control_init();
-    furi_hal_resources_init();
-    furi_hal_version_init();
-    furi_hal_region_init();
-    furi_hal_power_init();
-    furi_hal_light_init();
-    furi_hal_speaker_init();
-    furi_hal_vibro_init();
-    furi_hal_ibutton_init();
-    furi_hal_bt_init();
-    furi_hal_usb_init();
-    cp0_cap_power_on();
-    furi_hal_subghz_init();
-    furi_hal_nfc_init();
+    STEP(furi_hal_rtc_init);
+    STEP(furi_hal_interrupt_init);
+    STEP(furi_hal_i2c_init);
+    STEP(furi_hal_spi_config_init);
+    STEP(furi_hal_spi_dma_init);
+    STEP(furi_hal_random_init);
+    STEP(furi_hal_crypto_init);
+    STEP(furi_hal_adc_init);
+    STEP(furi_hal_serial_control_init);
+    STEP(furi_hal_resources_init);
+    STEP(furi_hal_version_init);
+    STEP(furi_hal_region_init);
+    STEP(furi_hal_power_init);
+    STEP(furi_hal_light_init);
+    STEP(furi_hal_speaker_init);
+    STEP(furi_hal_vibro_init);
+    STEP(furi_hal_ibutton_init);
+    STEP(furi_hal_bt_init);
+    STEP(furi_hal_usb_init);
+    STEP(cp0_cap_power_on);
+    STEP(furi_hal_subghz_init);
+    STEP(furi_hal_nfc_init);
     FURI_LOG_I(TAG, "Init OK");
 }
 
