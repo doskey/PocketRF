@@ -160,7 +160,7 @@ static void cp0_io_render_cjk(const uint8_t* fb, const Cp0CjkOverlay* ov) {
         cp0_scale_span(g->top, 8, CP0_FLIPPER_HEIGHT, cp0_scale.h, cp0_scale.oy, &y0, &y1);
         if(y1 - y0 < 20) continue;
         cp0_cjk_sharp_size(g, &w, &h);
-        int gx0 = x0 + (x1 - x0 - w) / 2, gy0 = y0 + (y1 - y0 - h) / 2;
+        int gx0 = x0 + (x1 - x0 - w) / 2, gy0 = y0 + (y1 - y0 - h) / 2 - cp0_cjk_sharp_lift(g);
         for(int y = MAX(y0, cp0_scale.oy); y < MIN(y1, cp0_scale.oy + cp0_scale.h); y++) {
             int sy = cp0_scale.src_y[y];
             if(sy < 0) continue;

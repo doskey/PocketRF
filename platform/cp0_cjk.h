@@ -53,6 +53,9 @@ void cp0_cjk_overlay_copy(Cp0CjkOverlay* dst, const Cp0CjkOverlay* src);
 void cp0_cjk_sharp_size(const Cp0CjkGlyph* g, int* w, int* h);
 bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy);
 
+/** LCD pixels to draw the sharp glyph above the centre of its cell. */
+int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g);
+
 #ifdef __cplusplus
 }
 #endif

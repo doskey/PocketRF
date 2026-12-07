@@ -190,6 +190,14 @@ static bool sharp_bit(const Cp0CjkGlyph* g, int gx, int gy) {
     return g->rec[8 + r] & (0x80 >> c);
 }
 
+/* CJK glyphs leave the 10 px font's top row empty and use its descender row,
+ * so they sit 2 LCD pixels lower than Flipper's capitals and digits; lift
+ * them so both line up. Glyphs that use the top row stay where they are. */
+int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g) {
+    if(!(g->rec[5] & 1)) return 0;
+    return (g->rec[16] | g->rec[17]) ? 0 : 2;
+}
+
 bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy) {
     return sharp_bit(g, gx, gy) || (g->bold && sharp_bit(g, gx - 1, gy));
 }
