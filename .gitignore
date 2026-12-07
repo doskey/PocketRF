@@ -1,4 +1,29 @@
+# Build output
 build/
 build-*/
 dist/
+*.deb
+*.deb.sha256
+
+# Python
 __pycache__/
+*.pyc
+.venv/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Local notes, dumps and keys: never commit them.
+# A made-up test file can still be added with `git add -f`.
+HANDOFF.md
+*.local.md
+*.nfc
+*.sub
+*.ir
+*.ibtn
+*.rfid
+.env

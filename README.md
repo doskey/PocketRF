@@ -1,16 +1,55 @@
 # PocketRF
 
-An all-in-one port of the official Flipper Zero firmware applications to the
-M5Stack CardputerZero (Raspberry Pi CM0, aarch64 Linux). Not affiliated with
-Flipper Devices; "Flipper" is their trademark. Licensed GPLv3 like upstream.
+[简体中文](README.zh-CN.md)
 
-The firmware's `furi` runtime runs on FreeRTOS inside a single Linux process:
-all tasks share one kernel thread and switch stacks in user space, as on a
-microcontroller ([details and measurements](tests/furi/freertos-speed.md)). `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
-(spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
-termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 framebuffer.
+PocketRF brings the applications of the official Flipper Zero firmware to the
+M5Stack Cardputer Zero (C0, Raspberry Pi CM0, aarch64 Linux): Sub-GHz, NFC,
+infrared, iButton, Bad USB, U2F, GPIO, Bluetooth remote, JavaScript and more,
+with an English or Simplified Chinese UI. It is built from the unmodified
+upstream firmware (a git submodule) plus a set of small patches and a Linux
+hardware layer.
+
+PocketRF is an independent project. It is not affiliated with, endorsed by or
+sponsored by Flipper Devices Inc. or M5Stack. "Flipper" and "Flipper Zero" are
+trademarks of Flipper Devices Inc.; they are used here only to say where the
+applications come from.
+
+![Main menu, English](docs/images/menus-en.png)
+
+![Main menu, Simplified Chinese](docs/images/main-menu-zh.png)
+
+## Disclaimer
+
+PocketRF is for learning and for testing equipment you own or are authorised
+to test. Follow the radio, NFC and infrared laws where you are, and make sure
+you are allowed to transmit on a frequency before you do. Do not use it for
+unauthorised access to anything or to interfere with other people's devices.
+It is provided as is, without any warranty (see sections 15 and 16 of the
+GPLv3); you use it at your own risk.
+
+## Features
+
+- **Sub-GHz** (Cap CC1101): read, save, replay and analyse common remotes,
+  frequency analyser. No region restriction by default (`POCKETRF_REGION`
+  limits it).
+- **NFC** (ST25R3916 on the Cap): read every protocol the firmware supports,
+  emulate cards including MIFARE Classic and ISO15693/SLIX.
+- **Infrared**, **iButton**, **GPIO / UART bridge / I2C**.
+- **Bad USB, U2F, USB serial, USB remote** over the USB-C port (device mode).
+- **Bluetooth**: Flipper mobile app, Bluetooth remote, BadUSB over BLE.
+- Apps shipped with the firmware (Snake, JavaScript, …), sounds on the C0
+  speaker, the C0 keyboard for navigation and text entry.
+- **Languages**: English and Simplified Chinese (Settings > Language), with
+  CJK glyphs drawn sharp for the C0 LCD.
+- 125 kHz RFID is left out (no hardware).
 
 ## Hardware
+
+- M5Stack Cardputer Zero (C0) with its stock Linux image.
+- For Sub-GHz and NFC: the **Cap CC1101** module (CC1101 + ST25R3916). Without
+  it, Sub-GHz and NFC show their "no module" screens and the rest works.
+
+### Pins and backends
 
 | Feature | Hardware | Backend |
 |---|---|---|
@@ -31,19 +70,49 @@ firmware (as after Cap setup). Caps are not hot-swappable:
 change them with the device off. Without a Cap, Sub-GHz and NFC show their
 normal "no module" screens.
 
-## Install on CardputerZero
+## Install
 
-    sudo apt install ./pocketrf_0.1.0_arm64.deb
+Download `pocketrf_<version>_arm64.deb` from the
+[Releases](https://github.com/doskey/PocketRF/releases) page, copy it to the
+C0 and run:
 
-PocketRF appears in APPLaunch. The launcher starts it through `sudo`
-(rule in `/etc/sudoers.d/pocketrf` for the `gpio` group), because it needs
-SPI, GPIO, LIRC, the USB gadget and BlueZ. Data (the Flipper SD card) lives
-in `~/.pocketrf/sd` of the user who started it.
+    sha256sum -c pocketrf_*_arm64.deb.sha256   # optional check
+    sudo apt install ./pocketrf_*_arm64.deb
+
+PocketRF then appears in APPLaunch. It needs SPI, GPIO, LIRC, the USB gadget
+and BlueZ, so the package installs a sudoers rule that lets the launcher (a
+member of the `gpio` group) start it as root. Data (the Flipper SD card)
+lives in `~/.pocketrf/sd` of the user who started it. Remove it with
+`sudo apt remove pocketrf`.
 
 PocketRF used to be called FilpperApp and then FlipperApp (packages
 `filpperapp`, `flipperapp`). Installing `pocketrf` replaces either package, and
 the first start moves `~/.flipper` or `~/.filpper` to `~/.pocketrf`.
 Environment variables are now `POCKETRF_*` (was `FILPPER_*`/`FLIPPER_*`).
+
+## Keys
+
+| Key | In menus and apps | In text and hex entry screens |
+|---|---|---|
+| F / X / Z / C (or Fn + F/X/Z/C, the arrow keys) | Up / Down / Left / Right | F/X/Z/C type letters; the arrow keys move the cursor (Up = start, Down = end) |
+| Enter | OK | Save |
+| Space | Back | Types a space (the Flipper keyboard's Shift+_) |
+| Backspace | Back | Deletes before the cursor, or the selection |
+| Letters, digits | | Type into the field and light up the soft key; Shift / Caps Lock set the case shown |
+| Shift + arrows, Ctrl+A | | Select text; typing or Backspace replaces it |
+| Esc | Shows "Hold Esc for 5 s to exit" | Back (cancel) |
+| Esc held 5 s | Exits PocketRF | Exits PocketRF |
+| Ctrl+Q | Exits PocketRF | Exits PocketRF |
+
+The same key help is in Settings > Help on the device.
+
+Sym-layer symbols arrive from the keyboard driver as borrowed key codes
+(Sym+E is `KEY_SCROLLLOCK`); PocketRF turns them back into characters with
+the same table as the driver's console keymap, so Sym+E types `_`.
+Characters the Flipper keyboard does not have (for example `-` or `.`) are
+ignored, so names stay valid for the apps.
+
+![Settings > Help](docs/images/settings-help.png)
 
 ## Build
 
@@ -72,27 +141,13 @@ Tests: `ctest --test-dir build` runs the furi smoke test and the BLE test
 an RPC ping over the serial service, then switches to the Bluetooth remote
 app and checks HID key reports).
 
-## Keys
+## How it works
 
-| Key | In menus and apps | In text and hex entry screens |
-|---|---|---|
-| F / X / Z / C (or Sym arrows) | Up / Down / Left / Right | F/X/Z/C type letters; Sym arrows move the cursor (Up = start, Down = end) |
-| Enter | OK | Save |
-| Space | Back | Types a space (the Flipper keyboard's Shift+_) |
-| Backspace | Back | Deletes before the cursor, or the selection |
-| Letters, digits | | Type into the field and light up the soft key; Shift / Caps Lock set the case shown |
-| Shift + arrows, Ctrl+A | | Select text; typing or Backspace replaces it |
-| Esc | Shows "Hold Esc for 5 s to exit" | Back (cancel) |
-| Esc held 5 s | Exits PocketRF | Exits PocketRF |
-| Ctrl+Q | Exits PocketRF | Exits PocketRF |
-
-The same key help is in Settings > Help on the device.
-
-Sym-layer symbols arrive from the keyboard driver as borrowed key codes
-(Sym+E is `KEY_SCROLLLOCK`); PocketRF turns them back into characters with
-the same table as the driver's console keymap, so Sym+E types `_`.
-Characters the Flipper keyboard does not have (for example `-` or `.`) are
-ignored, so names stay valid for the apps.
+The firmware's `furi` runtime runs on FreeRTOS inside a single Linux process:
+all tasks share one kernel thread and switch stacks in user space, as on a
+microcontroller ([details and measurements](tests/furi/freertos-speed.md)). `targets/cp0/furi_hal` is a Linux backend for `furi_hal`
+(spidev, GPIO character device, LIRC, USB gadget configfs, BlueZ D-Bus,
+termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 framebuffer.
 
 ## Environment variables
 
@@ -170,8 +225,12 @@ transit cards) stay in English.
 
 All official firmware apps except 125 kHz RFID build and run, including the
 Apps-menu ones shipped with the firmware (Bluetooth remote, USB remote, Snake).
-The hardware backends are written against the CardputerZero pinout but have
-only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
+Tested on a C0 with the Cap CC1101: Sub-GHz receive and transmit (checked
+against a Flipper Zero), NFC reading, MIFARE Classic and ISO15693
+emulation, the speaker, the keyboard and the Chinese UI. The other backends
+(infrared, iButton, USB, Bluetooth, GPIO) are written against the C0 pinout
+and tested on a PC (mock BlueZ); reports from real hardware are welcome.
+Known limits:
 
 - NFC: card reading works for every supported protocol. In emulation the chip
   answers anticollision itself, so the card's UID always emulates. MIFARE
@@ -181,10 +240,12 @@ only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
   Flipper: the ISO14443A waveform is clocked out of SPI0 at fc/8 with the chip
   deselected. The chip only modulates while SCLK is high, so SCLK is held high
   for the waveform through `/dev/gpiomem`; without access to it, about one
-  answer in nine fails at the reader. The ISO15693 listener needs transparent
-  mode and is stubbed.
+  answer in nine fails at the reader. ISO15693 (and SLIX) emulation works
+  too: a Flipper reads the UID, system info and all blocks.
 - Sub-GHz: TX timing comes from a realtime thread on Linux, so jitter is in
-  the tens of microseconds. Fine for common OOK/2-FSK remotes.
+  the tens of microseconds. Fine for common OOK/2-FSK remotes. The
+  manufacturer keystores are encrypted for the Flipper's secure enclave and
+  cannot be loaded, so KeeLoq remotes show no manufacturer name.
 - iButton: Dallas key emulation answers resets from a 1 ms poll and may be
   unreliable; reading and Cyfral/Metakom work better.
 - iButton uses G22 (EXT pin 5), which the CC1101/NFC Cap uses as the NFC
@@ -193,3 +254,21 @@ only been tested on a PC so far (no hardware, mock BlueZ). Known limits:
 - Bluetooth: as on the Flipper, the Bluetooth setting takes effect when you
   leave the Bluetooth settings screen. Bonds are stored by BlueZ, not in the Flipper key file; radio
   test modes are not available.
+
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+PocketRF is free software under the GNU General Public License v3.0
+([LICENSE](LICENSE)), the same licence as the Flipper Zero firmware it is
+built from. Third-party parts and their licences (FreeRTOS kernel port and
+`printf` under MIT, the CJK glyphs under the SIL Open Font License 1.1) are
+listed in [NOTICE](NOTICE).
+
+## Author
+
+PocketRF is made by **doskey** ([doskey.net](https://doskey.net)). The
+applications are the work of Flipper Devices Inc. and the Flipper Zero
+firmware contributors.
