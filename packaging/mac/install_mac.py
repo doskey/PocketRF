@@ -104,7 +104,12 @@ echo "$3  new.deb" | sha256sum -c - >/dev/null
    $(dpkg-deb -f new.deb Architecture) == arm64 &&
    $(dpkg-deb -f new.deb Version) == "$version" ]] || { echo "包名、架构或版本不符"; exit 1; }
 control=$(dpkg-deb --ctrl-tarfile new.deb | tar tf - | sort)
-[[ "$control" == $'./\n./control' ]] || { echo "包内有非预期的安装脚本或控制文件"; exit 1; }
+# Only the sudoers postinst/postrm of this source tree (packaging/deb) may run.
+ctrl() { dpkg-deb --ctrl-tarfile new.deb | tar -xOf - "./$1" | sha256sum | cut -d' ' -f1; }
+[[ "$control" == $'./\n./control' ||
+   ( "$control" == $'./\n./control\n./postinst\n./postrm' &&
+     $(ctrl postinst) == @POSTINST@ && $(ctrl postrm) == @POSTRM@ ) ]] ||
+    { echo "包内有非预期的安装脚本或控制文件"; exit 1; }
 member() { dpkg-deb --fsys-tarfile new.deb | tar -xOf - "./$1"; }
 app=usr/share/APPLaunch/bin/PocketRF
 launcher=usr/share/APPLaunch/applications/pocketrf.desktop
@@ -160,6 +165,10 @@ fi
 '''
 
 
+def script_hash(name):
+    return hashlib.sha256((ROOT/'packaging/deb'/name).read_bytes()).hexdigest()
+
+
 def main():
     cli = argparse.ArgumentParser(description='通过 USB ADB 把 PocketRF 安装到 C0。')
     cli.add_argument('deb', nargs='?', type=Path, help='默认选 dist 里最新的 pocketrf 包')
@@ -169,6 +178,8 @@ def main():
     cli.add_argument('--adb', default=os.getenv('ADB'), help='adb 可执行文件')
     args = cli.parse_args()
     path, version, checksum = package(args.deb)
+    global CHECK
+    CHECK = CHECK.replace('@POSTINST@', script_hash('postinst')).replace('@POSTRM@', script_hash('postrm'))
     device = choose_device(find_adb(args.adb), args.serial)
     print(f'C0       {device[-1]}\n安装包   {path}\nSHA-256  {checksum}', flush=True)
     remote = shell(device, DEVICE + '\nmktemp -d "' + PREFIX + 'XXXXXXXX"')
