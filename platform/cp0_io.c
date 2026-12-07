@@ -1,4 +1,5 @@
 #include "cp0_io.h"
+#include "cp0_cjk.h"
 #include <cp0_gpio.h>
 #include <cp0_platform.h>
 #include <cp0_light.h>
@@ -70,6 +71,8 @@ static struct {
     const Cp0Theme* theme;
     FuriMutex* mutex;
     uint8_t frame[CP0_FLIPPER_FB_SIZE];
+    Cp0CjkOverlay cjk; /* sharp CJK glyphs of the committed frame */
+    Cp0CjkOverlay cjk_render; /* copy owned by the IO thread */
     volatile bool dirty;
     volatile uint32_t led; /* 0x00RRGGBB */
     volatile bool quit;
@@ -120,6 +123,41 @@ void cp0_io_set_led(uint8_t r, uint8_t g, uint8_t b) {
     }
 }
 
+/* LCD span [*lo, *hi) of Flipper span [v, v + n) along one axis. */
+static void cp0_scale_span(int v, int n, int src_len, int dst_len, int origin, int* lo, int* hi) {
+    *lo = origin + (v * dst_len + src_len - 1) / src_len;
+    *hi = origin + ((v + n) * dst_len + src_len - 1) / src_len;
+}
+
+/* Sharp CJK glyphs, drawn at LCD resolution over the scaled frame. Where the
+ * scale leaves a character less than 20 LCD pixels (POCKETRF_SCALE=2), the
+ * 8 px glyph in the frame is already sharp and is left as it is. */
+static void cp0_io_render_cjk(const Cp0CjkOverlay* ov) {
+    const Cp0Theme* t = cp0_io.theme;
+    for(int i = 0; i < ov->count; i++) {
+        const Cp0CjkGlyph* g = &ov->glyph[i];
+        int x0, x1, y0, y1, w, h;
+        cp0_scale_span(g->x, g->adv, CP0_FLIPPER_WIDTH, cp0_scale.w, cp0_scale.ox, &x0, &x1);
+        cp0_scale_span(g->top, 8, CP0_FLIPPER_HEIGHT, cp0_scale.h, cp0_scale.oy, &y0, &y1);
+        if(y1 - y0 < 20) continue;
+        cp0_cjk_sharp_size(g, &w, &h);
+        int gx0 = x0 + (x1 - x0 - w) / 2, gy0 = y0 + (y1 - y0 - h) / 2;
+        for(int y = MAX(y0, cp0_scale.oy); y < MIN(y1, cp0_scale.oy + cp0_scale.h); y++) {
+            int sy = cp0_scale.src_y[y];
+            if(sy < 0) continue;
+            uint16_t* row = &cp0_io.lcd[y * CP0_LCD_WIDTH];
+            for(int x = MAX(x0, cp0_scale.ox); x < MIN(x1, cp0_scale.ox + cp0_scale.w); x++) {
+                int sx = cp0_scale.src_x[x];
+                if(sx < 0 || ov->owner[sy][sx] != i + 1) continue;
+                bool on = cp0_cjk_sharp_pixel(g, x - gx0, y - gy0) ?
+                              g->fg :
+                              (g->under[sy - g->top] & (0x80 >> (sx - g->x))) != 0;
+                row[x] = on ? t->pixel_on : t->pixel_off;
+            }
+        }
+    }
+}
+
 static void cp0_io_render(const uint8_t* fb) {
     const Cp0Theme* t = cp0_io.theme;
     for(size_t i = 0; i < CP0_LCD_WIDTH * CP0_LCD_HEIGHT; i++) cp0_io.lcd[i] = t->margin;
@@ -137,12 +175,14 @@ static void cp0_io_render(const uint8_t* fb) {
             row[x] = frame_pixel(fb, cp0_scale.src_x[x], sy) ? t->pixel_on : t->pixel_off;
         }
     }
+    cp0_io_render_cjk(&cp0_io.cjk_render);
 }
 
 void cp0_io_frame(const uint8_t* buffer) {
     if(!cp0_io.mutex) return;
     furi_mutex_acquire(cp0_io.mutex, FuriWaitForever);
     memcpy(cp0_io.frame, buffer, CP0_FLIPPER_FB_SIZE);
+    cp0_cjk_overlay_copy(&cp0_io.cjk, cp0_cjk_overlay());
     cp0_io.dirty = true;
     furi_mutex_release(cp0_io.mutex);
 }
@@ -163,6 +203,22 @@ bool cp0_io_save_pgm(const char* path) {
         for(int x = 0; x < CP0_FLIPPER_WIDTH; x++) {
             fputc(frame_pixel(fb, x, y) ? 0 : 255, f);
         }
+    }
+    fclose(f);
+    return true;
+}
+
+/* Write the LCD image as last rendered (320x170 PPM). Call from the IO thread
+ * (the script player runs there). */
+bool cp0_io_save_lcd(const char* path) {
+    FILE* f = fopen(path, "wb");
+    if(!f) return false;
+    fprintf(f, "P6\n%d %d\n255\n", CP0_LCD_WIDTH, CP0_LCD_HEIGHT);
+    for(size_t i = 0; i < CP0_LCD_WIDTH * CP0_LCD_HEIGHT; i++) {
+        uint16_t c = cp0_io.lcd[i];
+        uint8_t rgb[3] = {
+            (uint8_t)((c >> 8) & 0xF8), (uint8_t)((c >> 3) & 0xFC), (uint8_t)((c << 3) & 0xF8)};
+        fwrite(rgb, 1, 3, f);
     }
     fclose(f);
     return true;
@@ -265,6 +321,7 @@ static int32_t cp0_io_thread(void* context) {
             uint8_t fb[CP0_FLIPPER_FB_SIZE];
             furi_mutex_acquire(cp0_io.mutex, FuriWaitForever);
             memcpy(fb, cp0_io.frame, sizeof(fb));
+            cp0_cjk_overlay_copy(&cp0_io.cjk_render, &cp0_io.cjk);
             cp0_io.dirty = false;
             furi_mutex_release(cp0_io.mutex);
             cp0_io_render(fb);

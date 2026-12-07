@@ -82,6 +82,7 @@ app and checks HID key reports).
 | `POCKETRF_FBDEV` | `/dev/fb0` | Framebuffer |
 | `POCKETRF_SCALE` | `fit` | `fit`: 2.5x, 320x160; `fill`: 320x170, stretched; `2`: 2x, 256x128, even pixels |
 | `POCKETRF_DRM` | the card behind `POCKETRF_FBDEV` | fbdev backend: draw through DRM so screen updates pause while the CC1101 reads RSSI; `/dev/dri/cardN` picks the card, `0` writes the framebuffer instead |
+| `POCKETRF_CJK_FONT` | `/usr/share/pocketrf/fonts/pocketrf-cjk.bin` | CJK glyph file |
 | `POCKETRF_KEYBOARD` | auto | evdev keyboard device |
 | `POCKETRF_SCRIPT` | | Key/screenshot script (works with any display backend) |
 | `POCKETRF_LOG_LEVEL` | saved setting | `trace`, `debug`, `info`, `warn`, `error` for this run |
@@ -101,6 +102,18 @@ app and checks HID key reports).
 | `POCKETRF_AUDIO_DEVICE` | `default` | ALSA device for the speaker |
 | `POCKETRF_I2C_EXTERNAL` | `/dev/i2c-1` | External I2C bus |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO UART |
+
+## Chinese and other non-ASCII text
+
+Flipper's fonts are ASCII only. Text in UTF-8 that they cannot draw (file
+names, and later a Chinese UI) uses `fonts/pocketrf-cjk.bin`, converted from
+Fusion Pixel Font (OFL-1.1, see `fonts/README.md`). One CJK character takes
+8x8 Flipper pixels, the line height of the Flipper fonts, so layouts stay as
+they are. In the 128x64 frame it is an 8 px glyph; on the LCD it is drawn
+from the 10 px glyph at twice its size (20 LCD pixels), at the LCD's own
+resolution instead of the blurrier 2.5x scaling. With `POCKETRF_SCALE=2` the
+8 px glyph, doubled, is used as is. Text in bold (FontPrimary) is drawn one
+LCD pixel bolder.
 
 ## Status and limits
 

@@ -344,7 +344,8 @@ set(PLATFORM_SRC
     ${CMAKE_SOURCE_DIR}/platform/cp0_drm.c
     ${CMAKE_SOURCE_DIR}/platform/backend_sdl.c
     ${CMAKE_SOURCE_DIR}/platform/backend_headless.c
-    ${CMAKE_SOURCE_DIR}/platform/u8g2_glue_cp0.c)
+    ${CMAKE_SOURCE_DIR}/platform/u8g2_glue_cp0.c
+    ${CMAKE_SOURCE_DIR}/platform/cp0_cjk.c)
 
 # Sources replaced or not applicable on Linux (fap loading is replaced by built-in apps)
 list(FILTER POCKETRF_APP_SOURCES EXCLUDE REGEX "/firmware_api/|/storage/storages/storage_ext\\.c$|/bt/bt_cli\\.c$")
@@ -393,7 +394,9 @@ add_executable(pocketrf
     ${POCKETRF_PLUGIN_OBJECTS})
 target_include_directories(pocketrf PRIVATE ${GEN} ${CMAKE_SOURCE_DIR}/platform ${POCKETRF_APP_INCLUDES})
 target_compile_definitions(pocketrf PRIVATE ${POCKETRF_APP_DEFINES}
-    POCKETRF_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/pocketrf/resources")
+    POCKETRF_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/pocketrf/resources"
+    POCKETRF_FONTS_DIR="${CMAKE_INSTALL_PREFIX}/share/pocketrf/fonts"
+    POCKETRF_SOURCE_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
 target_link_libraries(pocketrf PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(SDL2 QUIET sdl2)
@@ -404,6 +407,9 @@ if(SDL2_FOUND)
     target_link_libraries(pocketrf PRIVATE ${SDL2_LIBRARIES})
 endif()
 install(TARGETS pocketrf RUNTIME DESTINATION bin)
+# CJK glyphs (fonts/README.md): converted from Fusion Pixel Font, OFL-1.1
+install(FILES fonts/pocketrf-cjk.bin fonts/OFL.txt DESTINATION share/pocketrf/fonts)
+install(DIRECTORY fonts/LICENSES DESTINATION share/pocketrf/fonts)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)

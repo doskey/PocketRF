@@ -2,6 +2,7 @@
  * 128x64 u8g2 buffer and each SendBuffer hands it to the CardputerZero IO. */
 #include <u8g2_glue.h>
 #include "cp0_io.h"
+#include "cp0_cjk.h"
 
 static const u8x8_display_info_t cp0_display_info = {
     .chip_enable_level = 0,
@@ -62,6 +63,7 @@ void u8g2_Setup_st756x_flipper(
     u8g2_SetupDisplay(u8g2, cp0_display_cb, u8x8_cad_001, byte_cb, gpio_and_delay_cb);
     buf = u8g2_m_16_8_f(&tile_buf_height);
     u8g2_SetupBuffer(u8g2, buf, tile_buf_height, u8g2_ll_hvline_vertical_top_lsb, rotation);
+    cp0_cjk_setup(u8g2);
 }
 
 void u8x8_d_st756x_init(u8x8_t* u8x8, uint8_t contrast, uint8_t regulation_ratio, bool bias) {

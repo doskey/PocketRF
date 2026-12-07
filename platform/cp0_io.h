@@ -68,6 +68,9 @@ void cp0_io_last_frame(uint8_t out[CP0_FLIPPER_FB_SIZE]);
 /** Write the last frame as a 128x64 PGM file. */
 bool cp0_io_save_pgm(const char* path);
 
+/** Write the LCD image as last rendered as a 320x170 PPM (IO thread only). */
+bool cp0_io_save_lcd(const char* path);
+
 /** Status LED colour (drawn in the screen margin, the device has no RGB LED). */
 void cp0_io_set_led(uint8_t r, uint8_t g, uint8_t b);
 
