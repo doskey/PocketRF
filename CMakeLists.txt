@@ -254,7 +254,7 @@ set(POCKETRF_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext
 execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_apps.py
         --upstream ${UP} --appdir ${UP}/applications --appdir ${CP0}/apps
-        "--apps=${POCKETRF_APPS},cp0_help" "--skip=${POCKETRF_SKIP_APPS}" --out ${GEN}
+        "--apps=${POCKETRF_APPS},cp0_help,cp0_language" "--skip=${POCKETRF_SKIP_APPS}" --out ${GEN}
     RESULT_VARIABLE GEN_RESULT)
 if(NOT GEN_RESULT EQUAL 0)
     message(FATAL_ERROR "gen_apps.py failed")
@@ -346,7 +346,19 @@ set(PLATFORM_SRC
     ${CMAKE_SOURCE_DIR}/platform/backend_sdl.c
     ${CMAKE_SOURCE_DIR}/platform/backend_headless.c
     ${CMAKE_SOURCE_DIR}/platform/u8g2_glue_cp0.c
-    ${CMAKE_SOURCE_DIR}/platform/cp0_cjk.c)
+    ${CMAKE_SOURCE_DIR}/platform/cp0_cjk.c
+    ${CMAKE_SOURCE_DIR}/platform/cp0_i18n.c
+    ${GEN}/i18n_zh_hans.c)
+
+# UI translations: i18n/<lang>.po compiled into the binary
+add_custom_command(
+    OUTPUT ${GEN}/i18n_zh_hans.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py
+        ${CMAKE_SOURCE_DIR}/i18n/zh_Hans.po zh_hans ${GEN}/i18n_zh_hans.c
+        --font ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
+    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py ${CMAKE_SOURCE_DIR}/i18n/zh_Hans.po
+        ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
+    COMMENT "i18n: zh_Hans catalog")
 
 # Sources replaced or not applicable on Linux (fap loading is replaced by built-in apps)
 list(FILTER POCKETRF_APP_SOURCES EXCLUDE REGEX "/firmware_api/|/storage/storages/storage_ext\\.c$|/bt/bt_cli\\.c$")

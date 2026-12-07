@@ -1,0 +1,10 @@
+App(
+    appid="cp0_language",
+    name="Language",
+    apptype=FlipperAppType.SETTINGS,
+    entry_point="cp0_language_app",
+    requires=["gui"],
+    stack_size=1 * 1024,
+    order=5,
+    sources=["*.c"],
+)

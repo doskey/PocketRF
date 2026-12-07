@@ -4,6 +4,7 @@
 #include <flipper.h>
 #include <cp0_platform.h>
 #include "cp0_io.h"
+#include "cp0_i18n.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -45,6 +46,7 @@ int main(int argc, char** argv) {
     furi_init();
     furi_log_add_handler((FuriLogHandler){.callback = cp0_log_to_stderr, .context = NULL});
     furi_hal_init_early();
+    cp0_i18n_init();
     cp0_io_start();
 
     FuriThread* main_thread = furi_thread_alloc_ex("InitSrv", 4096, init_task, NULL);

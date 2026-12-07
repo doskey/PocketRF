@@ -2,6 +2,7 @@
 /* Backend side of the CardputerZero keyboard (see cp0_keyboard.h). All of
  * these run on the Cp0Io thread. */
 #include "cp0_io.h"
+#include "cp0_cjk.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -18,4 +19,4 @@ void cp0_kbd_type_char(char ch);
 bool cp0_kbd_tick(void);
 
 /** Draw the Esc hint/progress, if shown, into a Flipper-layout frame. */
-void cp0_kbd_draw_overlay(uint8_t* fb);
+void cp0_kbd_draw_overlay(uint8_t* fb, Cp0CjkOverlay* ov);

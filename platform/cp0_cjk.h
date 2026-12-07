@@ -56,6 +56,12 @@ bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy);
 /** LCD pixels to draw the sharp glyph above the centre of its cell. */
 int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g);
 
+/** Draw one character from the CJK font outside the canvas (8 px glyph into
+ *  u8g2's buffer; with ov, also listed there for its sharp version).
+ *  Returns its width, 0 if the font lacks it. */
+uint8_t cp0_cjk_draw_glyph(u8g2_t* u8g2, int x, int y, uint16_t cp, Cp0CjkOverlay* ov);
+uint8_t cp0_cjk_glyph_width(uint16_t cp);
+
 #ifdef __cplusplus
 }
 #endif

@@ -74,7 +74,12 @@ static int8_t cjk_width(u8g2_t* u8g2, uint16_t cp) {
     return rec ? (int8_t)rec[4] : 0;
 }
 
-static u8g2_uint_t cjk_draw(u8g2_t* u8g2, u8g2_uint_t ux, u8g2_uint_t uy, uint16_t cp) {
+static u8g2_uint_t cjk_draw_ov(
+    u8g2_t* u8g2,
+    u8g2_uint_t ux,
+    u8g2_uint_t uy,
+    uint16_t cp,
+    Cp0CjkOverlay* ov) {
     const uint8_t* rec = cjk_find(cp);
     if(!rec) return 0;
     uint8_t adv = rec[4];
@@ -95,9 +100,8 @@ static u8g2_uint_t cjk_draw(u8g2_t* u8g2, u8g2_uint_t ux, u8g2_uint_t uy, uint16
         for(int c = 0; c < adv; c++)
             if(small[r] & (0x80 >> c)) u8g2_DrawPixel(u8g2, x + c, top + r);
 
-    Cp0CjkOverlay* ov = &cjk.overlay;
     /* XOR text has no single colour; it stays in its 8 px form */
-    if(u8g2->draw_color > 1 || ov->count >= CP0_CJK_MAX_GLYPHS) return adv;
+    if(!ov || u8g2->draw_color > 1 || ov->count >= CP0_CJK_MAX_GLYPHS) return adv;
     Cp0CjkGlyph* g = &ov->glyph[ov->count++];
     g->x = x;
     g->top = top;
@@ -112,6 +116,19 @@ static u8g2_uint_t cjk_draw(u8g2_t* u8g2, u8g2_uint_t ux, u8g2_uint_t uy, uint16
             if(px >= 0 && px < 128 && py >= 0 && py < 64) ov->owner[py][px] = ov->count;
         }
     return adv;
+}
+
+static u8g2_uint_t cjk_draw(u8g2_t* u8g2, u8g2_uint_t ux, u8g2_uint_t uy, uint16_t cp) {
+    return cjk_draw_ov(u8g2, ux, uy, cp, &cjk.overlay);
+}
+
+uint8_t cp0_cjk_draw_glyph(u8g2_t* u8g2, int x, int y, uint16_t cp, Cp0CjkOverlay* ov) {
+    return cjk_draw_ov(u8g2, (u8g2_uint_t)x, (u8g2_uint_t)y, cp, ov);
+}
+
+uint8_t cp0_cjk_glyph_width(uint16_t cp) {
+    const uint8_t* rec = cjk_find(cp);
+    return rec ? rec[4] : 0;
 }
 
 /* Every pixel drawn after a glyph takes that pixel back from the overlay. */

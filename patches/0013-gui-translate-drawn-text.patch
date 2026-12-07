@@ -1,0 +1,457 @@
+diff --git a/applications/main/archive/views/archive_browser_view.c b/applications/main/archive/views/archive_browser_view.c
+index 06e3bca2..2d4b68ad 100644
+--- a/applications/main/archive/views/archive_browser_view.c
++++ b/applications/main/archive/views/archive_browser_view.c
+@@ -1,4 +1,5 @@
+ #include "assets_icons.h"
++#include <cp0_i18n.h>
+ #include "toolbox/path.h"
+ #include <furi.h>
+ #include "archive_browser_view.h"
+@@ -173,6 +174,8 @@ static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
+                 canvas, 2 + x_offset, 16 + i * FRAME_HEIGHT, ArchiveItemIcons[file_type]);
+         }
+ 
++        bool file_name = !custom_icon_data;
++        if(file_name) cp0_i18n_suppress(true); /* file names stay as they are */
+         elements_scrollable_text_line(
+             canvas,
+             15 + x_offset,
+@@ -181,6 +184,7 @@ static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
+             str_buf,
+             scroll_counter,
+             (model->item_idx != idx));
++        if(file_name) cp0_i18n_suppress(false);
+ 
+         furi_string_free(str_buf);
+     }
+diff --git a/applications/services/gui/canvas.c b/applications/services/gui/canvas.c
+index 2c42f608..2cfae4f1 100644
+--- a/applications/services/gui/canvas.c
++++ b/applications/services/gui/canvas.c
+@@ -6,6 +6,7 @@
+ #include <furi_hal.h>
+ #include <stdint.h>
+ #include <u8g2_glue.h>
++#include <cp0_i18n.h>
+ 
+ const CanvasFontParameters canvas_font_params[FontTotalNumber] = {
+     [FontPrimary] = {.leading_default = 12, .leading_min = 11, .height = 8, .descender = 2},
+@@ -178,8 +179,11 @@ void canvas_set_custom_u8g2_font(Canvas* canvas, const uint8_t* font) {
+ void canvas_draw_str(Canvas* canvas, int32_t x, int32_t y, const char* str) {
+     furi_check(canvas);
+     if(!str) return;
++    str = cp0_tr(str);
+     x += canvas->offset_x;
+     y += canvas->offset_y;
++    if(cp0_i18n_debug())
++        cp0_i18n_note_draw(str, x, u8g2_GetUTF8Width(&canvas->fb, str), u8g2_GetDisplayWidth(&canvas->fb));
+     u8g2_DrawUTF8(&canvas->fb, x, y, str);
+ }
+ 
+@@ -192,6 +196,7 @@ void canvas_draw_str_aligned(
+     const char* str) {
+     furi_check(canvas);
+     if(!str) return;
++    str = cp0_tr(str);
+     x += canvas->offset_x;
+     y += canvas->offset_y;
+ 
+@@ -223,12 +228,15 @@ void canvas_draw_str_aligned(
+         break;
+     }
+ 
++    if(cp0_i18n_debug())
++        cp0_i18n_note_draw(str, x, u8g2_GetUTF8Width(&canvas->fb, str), u8g2_GetDisplayWidth(&canvas->fb));
+     u8g2_DrawUTF8(&canvas->fb, x, y, str);
+ }
+ 
+ uint16_t canvas_string_width(Canvas* canvas, const char* str) {
+     furi_check(canvas);
+     if(!str) return 0;
++    str = cp0_tr(str);
+     return u8g2_GetUTF8Width(&canvas->fb, str);
+ }
+ 
+diff --git a/applications/services/gui/elements.c b/applications/services/gui/elements.c
+index e0ea7702..08005e1e 100644
+--- a/applications/services/gui/elements.c
++++ b/applications/services/gui/elements.c
+@@ -9,6 +9,7 @@
+ #include <gui/icon_animation_i.h>
+ 
+ #include <furi.h>
++#include <cp0_i18n.h>
+ 
+ #include <math.h>
+ #include <string.h>
+@@ -365,6 +366,26 @@ static size_t
+     }
+     while(result > 0 && result < text_size && ((uint8_t)text[result] & 0xC0) == 0x80) result--;
+ 
++    /* PocketRF: lines with non-ASCII (translated) text are cut at the last
++     * character that fits; such lines break without a dash. */
++    bool ascii = true;
++    for(size_t i = 0; i < text_size; i++) {
++        if((uint8_t)text[i] >= 0x80) ascii = false;
++    }
++    if(!ascii && len_px > px_left) {
++        size_t width = 0;
++        result = 0;
++        for(size_t i = 0; i < text_size;) {
++            size_t ch_len = 1;
++            uint16_t ch = elements_utf8_decode(&text[i], &ch_len);
++            width += canvas_glyph_width(canvas, ch);
++            if(width > px_left) break;
++            i += ch_len;
++            result = i;
++        }
++        if(result == 0) result = elements_utf8_next(text, 0);
++    }
++
+     furi_string_free(str);
+     return result;
+ }
+@@ -378,6 +399,8 @@ void elements_multiline_text_aligned(
+     const char* text) {
+     furi_check(canvas);
+     furi_check(text);
++    text = cp0_tr(text);
++    cp0_i18n_suppress(true);
+ 
+     size_t lines_count = 0;
+     size_t font_height = canvas_current_font_height(canvas);
+@@ -405,6 +428,10 @@ void elements_multiline_text_aligned(
+             line = furi_string_alloc_printf("%.*s", chars_fit, start);
+         } else if((y + font_height) > canvas_height(canvas)) {
+             line = furi_string_alloc_printf("%.*s...\n", chars_fit, start);
++        } else if(
++            (uint8_t)start[chars_fit] >= 0x80 ||
++            (chars_fit && (uint8_t)start[elements_utf8_prev(start, chars_fit)] >= 0x80)) {
++            line = furi_string_alloc_printf("%.*s\n", chars_fit, start);
+         } else {
+             chars_fit = elements_utf8_prev(start, chars_fit); // account for the dash
+             line = furi_string_alloc_printf("%.*s-\n", chars_fit, start);
+@@ -419,11 +446,14 @@ void elements_multiline_text_aligned(
+         start += chars_fit;
+         start += start[0] == '\n' ? 1 : 0;
+     }
++    cp0_i18n_suppress(false);
+ }
+ 
+ void elements_multiline_text(Canvas* canvas, int32_t x, int32_t y, const char* text) {
+     furi_check(canvas);
+     furi_check(text);
++    text = cp0_tr(text);
++    cp0_i18n_suppress(true);
+ 
+     size_t font_height = canvas_current_font_height(canvas);
+     FuriString* str;
+@@ -442,11 +472,14 @@ void elements_multiline_text(Canvas* canvas, int32_t x, int32_t y, const char* t
+         y += font_height;
+     } while(end && y < 64);
+     furi_string_free(str);
++    cp0_i18n_suppress(false);
+ }
+ 
+ void elements_multiline_text_framed(Canvas* canvas, int32_t x, int32_t y, const char* text) {
+     furi_check(canvas);
+     furi_check(text);
++    text = cp0_tr(text);
++    cp0_i18n_suppress(true);
+ 
+     size_t font_height = canvas_current_font_height(canvas);
+     size_t str_width = canvas_string_width(canvas, text);
+@@ -468,6 +501,7 @@ void elements_multiline_text_framed(Canvas* canvas, int32_t x, int32_t y, const
+     canvas_set_color(canvas, ColorBlack);
+     elements_multiline_text(canvas, x + 4, y - 1, text);
+     elements_frame(canvas, x, y - font_height, str_width + 8, font_height * lines + 4);
++    cp0_i18n_suppress(false);
+ }
+ 
+ void elements_slightly_rounded_frame(
+@@ -546,6 +580,8 @@ void elements_bubble_str(
+     Align vertical) {
+     furi_check(canvas);
+     furi_check(text);
++    text = cp0_tr(text);
++    cp0_i18n_suppress(true);
+ 
+     size_t font_height = canvas_current_font_height(canvas);
+     size_t str_width = canvas_string_width(canvas, text);
+@@ -670,12 +706,16 @@ void elements_bubble_str(
+     canvas_set_color(canvas, ColorBlack);
+     canvas_draw_line(canvas, x1, y1, x2, y2);
+     canvas_draw_line(canvas, x2, y2, x3, y3);
++    cp0_i18n_suppress(false);
+ }
+ 
+ void elements_string_fit_width(Canvas* canvas, FuriString* string, size_t width) {
+     furi_check(canvas);
+     furi_check(string);
+ 
++    const char* tr = cp0_tr(furi_string_get_cstr(string));
++    if(tr != furi_string_get_cstr(string)) furi_string_set_str(string, tr);
++    cp0_i18n_suppress(true);
+     size_t len_px = canvas_string_width(canvas, furi_string_get_cstr(string));
+     if(len_px > width) {
+         width -= canvas_string_width(canvas, "...");
+@@ -685,6 +725,7 @@ void elements_string_fit_width(Canvas* canvas, FuriString* string, size_t width)
+         } while(len_px > width && furi_string_size(string));
+         furi_string_cat(string, "...");
+     }
++    cp0_i18n_suppress(false);
+ }
+ 
+ void elements_scrollable_text_line(
+@@ -698,7 +739,8 @@ void elements_scrollable_text_line(
+     furi_check(canvas);
+     furi_check(string);
+ 
+-    FuriString* line = furi_string_alloc_set(string);
++    FuriString* line = furi_string_alloc_set_str(cp0_tr(furi_string_get_cstr(string)));
++    cp0_i18n_suppress(true);
+ 
+     size_t len_px = canvas_string_width(canvas, furi_string_get_cstr(line));
+     if(len_px > width) {
+@@ -743,6 +785,7 @@ void elements_scrollable_text_line(
+ 
+     canvas_draw_str(canvas, x, y, furi_string_get_cstr(line));
+     furi_string_free(line);
++    cp0_i18n_suppress(false);
+ }
+ 
+ void elements_text_box(
+@@ -756,6 +799,8 @@ void elements_text_box(
+     const char* text,
+     bool strip_to_dots) {
+     furi_check(canvas);
++    text = cp0_tr(text);
++    cp0_i18n_suppress(true);
+ 
+     ElementTextBoxLine line[ELEMENTS_MAX_LINES_NUM];
+     bool bold = false;
+@@ -965,4 +1010,5 @@ void elements_text_box(
+         }
+     }
+     canvas_set_font(canvas, FontSecondary);
++    cp0_i18n_suppress(false);
+ }
+diff --git a/applications/services/gui/modules/file_browser.c b/applications/services/gui/modules/file_browser.c
+index 477e1fb7..fdf074e6 100644
+--- a/applications/services/gui/modules/file_browser.c
++++ b/applications/services/gui/modules/file_browser.c
+@@ -6,6 +6,7 @@
+ #include <toolbox/path.h>
+ 
+ #include <furi.h>
++#include <cp0_i18n.h>
+ #include <furi_hal_resources.h>
+ 
+ #include <core/check.h>
+@@ -549,6 +550,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+             canvas_draw_icon(
+                 canvas, 2, Y_OFFSET + 1 + i * FRAME_HEIGHT, BrowserItemIcons[item_type]);
+         }
++        cp0_i18n_suppress(true); /* file names stay as they are */
+         elements_scrollable_text_line(
+             canvas,
+             15,
+@@ -557,6 +559,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+             filename,
+             scroll_counter,
+             (model->item_idx != idx));
++        cp0_i18n_suppress(false);
+     }
+ 
+     if(show_scrollbar) {
+diff --git a/applications/services/gui/modules/text_box.c b/applications/services/gui/modules/text_box.c
+index 4fc6cd70..d05b3b12 100644
+--- a/applications/services/gui/modules/text_box.c
++++ b/applications/services/gui/modules/text_box.c
+@@ -2,6 +2,7 @@
+ #include <gui/canvas.h>
+ #include <gui/elements.h>
+ #include <furi.h>
++#include <cp0_i18n.h>
+ #include <stdint.h>
+ 
+ #define TEXT_BOX_TEXT_WIDTH           (120)
+@@ -31,6 +32,7 @@ typedef struct {
+     int32_t text_offset;
+     FuriString* text_on_screen;
+     FuriString* text_line;
++    char* text_translated; /* PocketRF: owned translation of text, or NULL */
+ 
+     bool formatted;
+ } TextBoxModel;
+@@ -290,7 +292,9 @@ static void text_box_view_draw_callback(Canvas* canvas, void* _model) {
+     if(model->line_offset != model->scroll_pos) {
+         text_box_update_text_on_screen(canvas, model);
+     }
++    cp0_i18n_suppress(true);
+     elements_multiline_text(canvas, 3, 11, furi_string_get_cstr(model->text_on_screen));
++    cp0_i18n_suppress(false);
+ }
+ 
+ TextBox* text_box_alloc(void) {
+@@ -306,6 +310,7 @@ TextBox* text_box_alloc(void) {
+         TextBoxModel * model,
+         {
+             model->text = NULL;
++            model->text_translated = NULL;
+             model->text_on_screen = furi_string_alloc();
+             model->text_line = furi_string_alloc();
+             model->formatted = false;
+@@ -325,6 +330,7 @@ void text_box_free(TextBox* text_box) {
+         {
+             furi_string_free(model->text_on_screen);
+             furi_string_free(model->text_line);
++            free(model->text_translated);
+         },
+         true);
+     view_free(text_box->view);
+@@ -344,6 +350,8 @@ void text_box_reset(TextBox* text_box) {
+         TextBoxModel * model,
+         {
+             model->text = NULL;
++            free(model->text_translated);
++            model->text_translated = NULL;
+             model->font = TextBoxFontText;
+             model->focus = TextBoxFocusStart;
+             furi_string_reset(model->text_line);
+@@ -366,7 +374,9 @@ void text_box_set_text(TextBox* text_box, const char* text) {
+         text_box->view,
+         TextBoxModel * model,
+         {
+-            model->text = text;
++            free(model->text_translated);
++            model->text_translated = cp0_tr_dup(text);
++            model->text = model->text_translated ? model->text_translated : text;
+             model->formatted = false;
+         },
+         true);
+diff --git a/applications/services/gui/modules/text_input.c b/applications/services/gui/modules/text_input.c
+index 2cb36cff..693a613a 100644
+--- a/applications/services/gui/modules/text_input.c
++++ b/applications/services/gui/modules/text_input.c
+@@ -2,6 +2,7 @@
+ #include <gui/elements.h>
+ #include <assets_icons.h>
+ #include <furi.h>
++#include <cp0_i18n.h>
+ #include <cp0_keyboard.h>
+ 
+ struct TextInput {
+@@ -302,7 +303,9 @@ static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
+ 
+     canvas_draw_str(canvas, 2, 8, model->header);
+     elements_slightly_rounded_frame(canvas, 1, 12, 126, 15);
++    cp0_i18n_suppress(true); /* typed text stays as typed */
+     text_input_draw_text(canvas, model);
++    cp0_i18n_suppress(false);
+ 
+     canvas_set_font(canvas, FontKeyboard);
+ 
+diff --git a/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c b/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c
+index 866aad81..1b6fd42a 100644
+--- a/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c
++++ b/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c
+@@ -1,6 +1,7 @@
+ #include "widget_element_i.h"
+ #include <gui/elements.h>
+ #include <m-array.h>
++#include <cp0_i18n.h>
+ 
+ #define WIDGET_ELEMENT_TEXT_SCROLL_BAR_OFFSET (4)
+ 
+@@ -100,8 +101,23 @@ static void widget_element_text_scroll_fill_lines(Canvas* canvas, WidgetElement*
+                 reached_new_line = true;
+                 break;
+             } else {
+-                line_width += canvas_glyph_width(canvas, next_char);
+-                if(line_width > model->width) {
++                /* PocketRF: whole UTF-8 characters (translated text) */
++                uint8_t lead = (uint8_t)next_char;
++                size_t ch_len = lead < 0xC0 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
++                uint16_t ch = lead;
++                if(ch_len > 1) {
++                    ch = lead & (0x3F >> (ch_len - 1));
++                    for(size_t k = 1; k < ch_len; k++) {
++                        char cont = furi_string_get_char(model->text, char_i - 1 + k);
++                        if(((uint8_t)cont & 0xC0) != 0x80) {
++                            ch_len = k;
++                            break;
++                        }
++                        ch = (ch << 6) | ((uint8_t)cont & 0x3F);
++                    }
++                }
++                line_width += canvas_glyph_width(canvas, ch);
++                if(line_width > model->width && furi_string_size(line_tmp.text)) {
+                     furi_string_push_back(line_tmp.text, '\0');
+                     widget_element_text_scroll_add_line(element, &line_tmp);
+                     furi_string_right(model->text, char_i - 1);
+@@ -111,6 +127,10 @@ static void widget_element_text_scroll_fill_lines(Canvas* canvas, WidgetElement*
+                     break;
+                 } else {
+                     furi_string_push_back(line_tmp.text, next_char);
++                    for(size_t k = 1; k < ch_len; k++) {
++                        furi_string_push_back(
++                            line_tmp.text, furi_string_get_char(model->text, char_i++));
++                    }
+                 }
+             }
+         }
+@@ -131,6 +151,7 @@ static void widget_element_text_scroll_draw(Canvas* canvas, WidgetElement* eleme
+         model->text_formatted = true;
+     }
+ 
++    cp0_i18n_suppress(true);
+     uint8_t y = model->y;
+     uint8_t x = model->x;
+     uint16_t curr_line = 0;
+@@ -165,6 +186,7 @@ static void widget_element_text_scroll_draw(Canvas* canvas, WidgetElement* eleme
+                 model->scroll_pos_total);
+         }
+     }
++    cp0_i18n_suppress(false);
+ 
+     furi_mutex_release(element->model_mutex);
+ }
+@@ -232,7 +254,7 @@ WidgetElement* widget_element_text_scroll_create(
+     model->scroll_pos_current = 0;
+     model->scroll_pos_total = 1;
+     TextScrollLineArray_init(model->line_array);
+-    model->text = furi_string_alloc_set(text);
++    model->text = furi_string_alloc_set(cp0_tr(text));
+ 
+     WidgetElement* text_scroll = malloc(sizeof(WidgetElement));
+     text_scroll->parent = NULL;
+diff --git a/applications/services/loader/loader.c b/applications/services/loader/loader.c
+index 94d54b94..4cf6ec97 100644
+--- a/applications/services/loader/loader.c
++++ b/applications/services/loader/loader.c
+@@ -3,6 +3,7 @@
+ #include <applications.h>
+ #include <storage/storage.h>
+ #include <furi_hal.h>
++#include <cp0_i18n.h>
+ #include <assets_icons.h>
+ 
+ #include <dialogs/dialogs.h>
+@@ -431,6 +432,7 @@ static void loader_start_internal_app(
+     loader->app.thread =
+         furi_thread_alloc_ex(app->name, app->stack_size, app->app, loader->app.args);
+     furi_thread_set_appid(loader->app.thread, app->appid);
++    cp0_i18n_set_context(app->appid); /* PocketRF: translations of this app */
+ 
+     loader_start_app_thread(loader, app->flags);
+ }
+@@ -775,6 +777,7 @@ static void loader_do_app_closed(Loader* loader) {
+     }
+ 
+     furi_string_free(loader->app.launch_path);
++    cp0_i18n_set_context(NULL);
+ 
+     FURI_LOG_I(TAG, "Application stopped. Free heap: %zu", memmgr_get_free_heap());
+ 

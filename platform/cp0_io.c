@@ -215,7 +215,7 @@ void cp0_io_last_frame(uint8_t out[CP0_FLIPPER_FB_SIZE]) {
 bool cp0_io_save_pgm(const char* path) {
     uint8_t fb[CP0_FLIPPER_FB_SIZE];
     cp0_io_last_frame(fb);
-    cp0_kbd_draw_overlay(fb); /* as on the LCD */
+    cp0_kbd_draw_overlay(fb, NULL); /* as on the LCD */
     FILE* f = fopen(path, "wb");
     if(!f) return false;
     fprintf(f, "P5\n%d %d\n255\n", CP0_FLIPPER_WIDTH, CP0_FLIPPER_HEIGHT);
@@ -337,7 +337,7 @@ static int32_t cp0_io_thread(void* context) {
             cp0_cjk_overlay_copy(&cp0_io.cjk_render, &cp0_io.cjk);
             cp0_io.dirty = false;
             furi_mutex_release(cp0_io.mutex);
-            cp0_kbd_draw_overlay(fb);
+            cp0_kbd_draw_overlay(fb, &cp0_io.cjk_render);
             cp0_io_render(fb);
             cp0_io.backend->present(cp0_io.lcd);
         }
