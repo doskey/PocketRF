@@ -154,7 +154,7 @@ bool cp0_gadget_start(const Cp0GadgetConfig* config) {
     if(gadget.active) cp0_gadget_stop();
 
     if(access(GADGET_ROOT, F_OK) != 0) {
-        if(system("/sbin/modprobe libcomposite >/dev/null 2>&1") != 0 || access(GADGET_ROOT, F_OK) != 0) {
+        if(system("timeout 5 /sbin/modprobe libcomposite >/dev/null 2>&1") != 0 || access(GADGET_ROOT, F_OK) != 0) {
             FURI_LOG_E(TAG, "configfs gadget support unavailable (" GADGET_ROOT ")");
             return false;
         }
