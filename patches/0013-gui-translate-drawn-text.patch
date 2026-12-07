@@ -287,6 +287,61 @@ index 477e1fb7..fdf074e6 100644
      }
  
      if(show_scrollbar) {
+diff --git a/applications/services/gui/modules/menu.c b/applications/services/gui/modules/menu.c
+index 5e9452b5..ee9fdc6e 100644
+--- a/applications/services/gui/modules/menu.c
++++ b/applications/services/gui/modules/menu.c
+@@ -4,6 +4,7 @@
+ #include <assets_icons.h>
+ #include <furi.h>
+ #include <m-array.h>
++#include <cp0_i18n.h>
+ 
+ struct Menu {
+     View* view;
+@@ -30,6 +31,19 @@ static void menu_process_up(Menu* menu);
+ static void menu_process_down(Menu* menu);
+ static void menu_process_ok(Menu* menu);
+ 
++/* CJK labels sit one pixel lower than Latin capitals on the same
++ * baseline; raise them so they line up with the item icons. */
++static void menu_draw_label(Canvas* canvas, int32_t x, int32_t y, const char* label) {
++    const char* text = cp0_tr(label);
++    for(const char* p = text; *p; p++) {
++        if((uint8_t)*p >= 0x80) {
++            y -= 1;
++            break;
++        }
++    }
++    canvas_draw_str(canvas, x, y, label);
++}
++
+ static void menu_draw_callback(Canvas* canvas, void* _model) {
+     MenuModel* model = _model;
+ 
+@@ -45,19 +59,19 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
+         shift_position = (0 + position + items_count - 1) % items_count;
+         item = MenuItemArray_get(model->items, shift_position);
+         canvas_draw_icon_animation(canvas, 4, 3, item->icon);
+-        canvas_draw_str(canvas, 22, 14, item->label);
++        menu_draw_label(canvas, 22, 14, item->label);
+         // Second line main
+         canvas_set_font(canvas, FontPrimary);
+         shift_position = (1 + position + items_count - 1) % items_count;
+         item = MenuItemArray_get(model->items, shift_position);
+         canvas_draw_icon_animation(canvas, 4, 25, item->icon);
+-        canvas_draw_str(canvas, 22, 36, item->label);
++        menu_draw_label(canvas, 22, 36, item->label);
+         // Third line
+         canvas_set_font(canvas, FontSecondary);
+         shift_position = (2 + position + items_count - 1) % items_count;
+         item = MenuItemArray_get(model->items, shift_position);
+         canvas_draw_icon_animation(canvas, 4, 47, item->icon);
+-        canvas_draw_str(canvas, 22, 58, item->label);
++        menu_draw_label(canvas, 22, 58, item->label);
+         // Frame and scrollbar
+         elements_frame(canvas, 0, 21, 128 - 5, 21);
+         elements_scrollbar(canvas, position, items_count);
 diff --git a/applications/services/gui/modules/text_box.c b/applications/services/gui/modules/text_box.c
 index 4fc6cd70..d05b3b12 100644
 --- a/applications/services/gui/modules/text_box.c

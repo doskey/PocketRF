@@ -215,6 +215,11 @@ int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g) {
     return (g->rec[16] | g->rec[17]) ? 0 : 2;
 }
 
+/* Bold (FontPrimary) thickens strokes by one LCD pixel to the right and one
+ * up, so vertical and horizontal strokes both grow from 2 to 3 pixels and
+ * the 1-pixel-wide gaps of dense glyphs stay open. */
 bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy) {
-    return sharp_bit(g, gx, gy) || (g->bold && sharp_bit(g, gx - 1, gy));
+    if(sharp_bit(g, gx, gy)) return true;
+    if(!g->bold) return false;
+    return sharp_bit(g, gx - 1, gy) || sharp_bit(g, gx, gy + 1) || sharp_bit(g, gx - 1, gy + 1);
 }

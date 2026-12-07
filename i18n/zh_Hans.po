@@ -399,7 +399,7 @@ msgstr "移动"
 
 #. canvas_draw_str, canvas_draw_str_aligned
 #: upstream/applications/main/archive/views/archive_browser_view.c:248
-#: upstream/applications/services/gui/modules/menu.c:65
+#: upstream/applications/services/gui/modules/menu.c:79
 msgid "Empty"
 msgstr "空"
 
@@ -1742,8 +1742,8 @@ msgstr ""
 
 #. dialog_message_set_buttons, elements_button_right, infrared_brute_force_add_record
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_audio.c:91
-#: upstream/applications/settings/about/about.c:233
-#: upstream/applications/settings/about/about.c:235
+#: upstream/applications/settings/about/about.c:159
+#: upstream/applications/settings/about/about.c:161
 #: upstream/applications/settings/desktop_settings/views/desktop_settings_view_pin_setup_howto.c:23
 msgid "Next"
 msgstr "下一步"
@@ -5719,7 +5719,7 @@ msgstr "无信息"
 
 #. furi_string_cat_printf, snprintf
 #: upstream/applications/services/desktop/views/desktop_view_debug.c:80
-#: upstream/applications/settings/about/about.c:186
+#: upstream/applications/settings/about/about.c:118
 msgid "<none>"
 msgstr "<无>"
 
@@ -6169,55 +6169,57 @@ msgstr ""
 msgid "Flipper SD"
 msgstr ""
 
-#. furi_string_alloc_printf
-#: upstream/applications/settings/about/about.c:21
-#, c-format
-msgid "Product: %s\nModel: %s"
-msgstr "产品: %s\n型号: %s"
+#: upstream/applications/settings/about/about.c:23
+msgid "Author: doskey\nWebsite: doskey.net\nDevice: Cardputer Zero"
+msgstr "作者: doskey\n网站: doskey.net\n设备: Cardputer Zero"
 
-#. furi_string_alloc_printf
-#: upstream/applications/settings/about/about.c:27
-#, c-format
-msgid "FCC ID: %s\nIC: %s"
-msgstr ""
+#. dialog_message_set_header
+#: upstream/applications/settings/about/about.c:28
+msgid "PocketRF"
+msgstr "PocketRF"
 
-#: upstream/applications/settings/about/about.c:47
-msgid "Flipper Devices Inc.\nSuite B #551, 2803\nPhiladelphia Pike, Claymont\nDE, USA 19703\n"
-msgstr "Flipper Devices Inc.\nSuite B #551, 2803\nPhiladelphia Pike, Claymont\nDE, USA 19703\n"
+#: upstream/applications/settings/about/about.c:38
+msgid "For learning and authorized\ntesting only. Obey local\nlaws. Use at your own risk."
+msgstr "仅供学习和经授权的\n测试使用。请遵守当地\n无线电法规，风险自负。"
 
-#: upstream/applications/settings/about/about.c:61
-msgid "For all compliance\ncertificates, please visit:\nwww.flipp.dev/compliance"
-msgstr "全部合规认证证书\n请访问:\nwww.flipp.dev/compliance"
+#. dialog_message_set_header
+#: upstream/applications/settings/about/about.c:42
+msgid "Disclaimer"
+msgstr "免责声明"
+
+#: upstream/applications/settings/about/about.c:52
+msgid "Not affiliated with or\nendorsed by Flipper Devices.\nProvided as is, without\nany warranty."
+msgstr "本软件与 Flipper Devices\n无关，也未获其认可。\n按原样提供，不附带\n任何担保。"
 
 #. furi_string_cat_printf
-#: upstream/applications/settings/about/about.c:139
+#: upstream/applications/settings/about/about.c:71
 #, c-format
 msgid "%d.F%dB%dC%d %s:%s %s\n"
 msgstr ""
 
 #. furi_string_cat_printf
-#: upstream/applications/settings/about/about.c:148
+#: upstream/applications/settings/about/about.c:80
 msgid "Serial Number:\n"
 msgstr "序列号:\n"
 
 #. dialog_message_set_header
-#: upstream/applications/settings/about/about.c:154
+#: upstream/applications/settings/about/about.c:86
 msgid "HW Version Info:"
 msgstr "硬件版本信息:"
 
 #. furi_string_cat_printf
-#: upstream/applications/settings/about/about.c:173
+#: upstream/applications/settings/about/about.c:105
 msgid "No info\n"
 msgstr "无信息\n"
 
 #. dialog_message_set_header
-#: upstream/applications/settings/about/about.c:191
+#: upstream/applications/settings/about/about.c:123
 msgid "FW Version Info:"
 msgstr "固件版本信息:"
 
 #. dialog_message_set_buttons
-#: upstream/applications/settings/about/about.c:231
-#: upstream/applications/settings/about/about.c:235
+#: upstream/applications/settings/about/about.c:157
+#: upstream/applications/settings/about/about.c:161
 msgid "Prev."
 msgstr "上一页"
 
@@ -7293,6 +7295,27 @@ msgstr "得分: %u"
 
 # ---- entries for one app (msgctxt) and strings from outside the sources ----
 
+#, c-format
+msgid "Author: doskey\nWebsite: doskey.net\nDevice: %s"
+msgstr "作者: doskey\n网站: doskey.net\n设备: %s"
+
+msgid "For learning and authorized\ntesting only. Obey your local\nradio laws. Use at your own risk."
+msgstr "仅供学习和经授权的\n测试使用。请遵守当地\n无线电法规，风险自负。"
+
+#, c-format
+msgid "Product: %s\nModel: %s"
+msgstr "产品: %s\n型号: %s"
+
+#, c-format
+msgid "FCC ID: %s\nIC: %s"
+msgstr ""
+
+msgid "Flipper Devices Inc.\nSuite B #551, 2803\nPhiladelphia Pike, Claymont\nDE, USA 19703\n"
+msgstr "Flipper Devices Inc.\nSuite B #551, 2803\nPhiladelphia Pike, Claymont\nDE, USA 19703\n"
+
+msgid "For all compliance\ncertificates, please visit:\nwww.flipp.dev/compliance"
+msgstr "全部合规认证证书\n请访问:\nwww.flipp.dev/compliance"
+
 msgctxt "infrared"
 msgid "Flipper"
 msgstr "本机"
@@ -7523,4 +7546,8 @@ msgstr "留下来"
 msgctxt "subghz"
 msgid "AM"
 msgstr "AM"
+
+msgctxt "cp0_language"
+msgid "Language"
+msgstr "语言"
 
