@@ -11,9 +11,16 @@
 
 #define TAG "Cp0Kbd"
 
+/* Overlay states: 1..100 is the Esc-hold progress. */
+#define CP0_KBD_OVERLAY_NAV_HELP  200
+#define CP0_KBD_OVERLAY_TEXT_HELP 201
+#define CP0_KBD_OVERLAY_HEX_HELP  202
+
 #define CP0_KBD_EXIT_HOLD_MS  5000
 #define CP0_KBD_HOLD_SHOW_MS  400 /* start the exit progress bar after this */
-#define CP0_KBD_HINT_MS       2000
+#define CP0_KBD_HINT_MS       4000 /* Esc help card */
+#define CP0_KBD_TYPE_HELP_MS  3000 /* typing help when a text/hex screen opens */
+#define CP0_KBD_HELP_KEY_MS   10000 /* Fn+H */
 #define CP0_KBD_TAP_MS        20 /* > INPUT_DEBOUNCE_TICKS on each edge */
 #define CP0_KBD_KICK_TIMEOUT  1000
 #define CP0_KBD_TAP_QUEUE     8
@@ -39,7 +46,9 @@ static struct {
 
     bool esc_down;
     uint32_t esc_tick;
-    uint32_t hint_until;
+    volatile uint8_t help_request; /* from set_mode: help to show, or 255 to clear */
+    uint8_t help; /* Cp0KbdOverlay* help card shown until help_until */
+    uint32_t help_until;
     uint8_t shown; /* last overlay state, to redraw on change */
 } kbd;
 
@@ -54,6 +63,9 @@ void cp0_kbd_set_mode(Cp0KbdMode mode) {
     kbd.kick_active = false;
     kbd.kick_swallow = false;
     kbd.mode = mode;
+    kbd.help_request = mode == Cp0KbdModeText ? CP0_KBD_OVERLAY_TEXT_HELP :
+                       mode == Cp0KbdModeHex  ? CP0_KBD_OVERLAY_HEX_HELP :
+                                                255;
 }
 
 bool cp0_kbd_kick_event(uint8_t input_key, uint8_t input_type) {
@@ -100,8 +112,19 @@ static void cp0_kbd_update_upper(void) {
     }
 }
 
-static void cp0_kbd_show_hint(void) {
-    kbd.hint_until = furi_get_tick() + CP0_KBD_HINT_MS;
+static void cp0_kbd_show_help(uint8_t help, uint32_t ms) {
+    kbd.help = help;
+    kbd.help_until = furi_get_tick() + ms;
+}
+
+static uint8_t cp0_kbd_mode_help(void) {
+    return kbd.mode == Cp0KbdModeText ? CP0_KBD_OVERLAY_TEXT_HELP :
+           kbd.mode == Cp0KbdModeHex  ? CP0_KBD_OVERLAY_HEX_HELP :
+                                        CP0_KBD_OVERLAY_NAV_HELP;
+}
+
+static bool cp0_kbd_help_visible(void) {
+    return kbd.help && (int32_t)(kbd.help_until - furi_get_tick()) > 0;
 }
 
 /* Typing mode: a key press (or autorepeat) becomes an edit action. */
@@ -184,13 +207,25 @@ void cp0_kbd_key(int code, int value, bool builtin) {
             if(kbd.mode != Cp0KbdModeNavigate) {
                 cp0_kbd_tap(Cp0KeyBack);
             } else {
-                cp0_kbd_show_hint();
+                cp0_kbd_show_help(CP0_KBD_OVERLAY_NAV_HELP, CP0_KBD_HINT_MS);
+            }
+        }
+        return;
+    case KEY_HELP: /* Fn+H: show or hide the key help */
+        if(value == 1) {
+            if(cp0_kbd_help_visible()) {
+                kbd.help = 0;
+            } else {
+                cp0_kbd_show_help(cp0_kbd_mode_help(), CP0_KBD_HELP_KEY_MS);
             }
         }
         return;
     default:
         break;
     }
+
+    /* Any other key puts the help card away (and still does its job). */
+    if(value == 1) kbd.help = 0;
 
     if(value == 0) {
         if(kbd.pressed_as[code] != Cp0KeyNone) {
@@ -236,12 +271,22 @@ static uint8_t cp0_kbd_overlay_state(uint32_t now) {
         uint32_t p = held >= CP0_KBD_EXIT_HOLD_MS ? 100 : 1 + held * 99 / CP0_KBD_EXIT_HOLD_MS;
         return (uint8_t)p;
     }
-    if((int32_t)(kbd.hint_until - now) > 0) return 200; /* hint text */
+    if(kbd.help && (int32_t)(kbd.help_until - now) > 0) return kbd.help;
     return 0;
 }
 
 bool cp0_kbd_tick(void) {
     uint32_t now = furi_get_tick();
+
+    uint8_t request = kbd.help_request;
+    if(request) {
+        kbd.help_request = 0;
+        if(request == 255) {
+            if(kbd.help != CP0_KBD_OVERLAY_NAV_HELP) kbd.help = 0;
+        } else {
+            cp0_kbd_show_help(request, CP0_KBD_TYPE_HELP_MS);
+        }
+    }
 
     if(kbd.esc_down && now - kbd.esc_tick >= CP0_KBD_EXIT_HOLD_MS) {
         FURI_LOG_I(TAG, "Esc held %d ms: exit", CP0_KBD_EXIT_HOLD_MS);
@@ -303,6 +348,62 @@ static uint8_t cp0_kbd_u8x8_cb(u8x8_t* u8x8, uint8_t msg, uint8_t arg_int, void*
     return 0;
 }
 
+static void cp0_kbd_draw_card(u8g2_t* u8g2, int x, int y, int w, int h) {
+    u8g2_SetDrawColor(u8g2, 0);
+    u8g2_DrawBox(u8g2, x, y, w, h);
+    u8g2_SetDrawColor(u8g2, 1);
+    u8g2_DrawRFrame(u8g2, x, y, w, h, 3);
+}
+
+static void cp0_kbd_draw_centered(u8g2_t* u8g2, int y, const char* text) {
+    u8g2_DrawStr(u8g2, (128 - u8g2_GetStrWidth(u8g2, text)) / 2, y, text);
+}
+
+/* A key cap: a small frame with its letter. */
+static void cp0_kbd_draw_cap(u8g2_t* u8g2, int x, int y, const char* label) {
+    u8g2_DrawRFrame(u8g2, x, y, 11, 11, 2);
+    u8g2_DrawStr(u8g2, x + (12 - u8g2_GetStrWidth(u8g2, label)) / 2, y + 9, label);
+}
+
+/* Up/Down/Left/Right as F/X/Z/C (in their places on the keyboard), Enter
+ * OK, Space Back, Esc held to exit. */
+static void cp0_kbd_draw_nav_help(u8g2_t* u8g2) {
+    cp0_kbd_draw_card(u8g2, 1, 1, 126, 62);
+    const int cx = 19, cy = 4;
+    cp0_kbd_draw_cap(u8g2, cx, cy, "F");
+    cp0_kbd_draw_cap(u8g2, cx - 13, cy + 12, "Z");
+    cp0_kbd_draw_cap(u8g2, cx + 13, cy + 12, "C");
+    cp0_kbd_draw_cap(u8g2, cx, cy + 24, "X");
+    u8g2_DrawStr(u8g2, 50, 14, "F X Z C");
+    u8g2_DrawStr(u8g2, 88, 14, "Move");
+    u8g2_DrawStr(u8g2, 50, 27, "Enter");
+    u8g2_DrawStr(u8g2, 88, 27, "OK");
+    u8g2_DrawStr(u8g2, 50, 40, "Space");
+    u8g2_DrawStr(u8g2, 88, 40, "Back");
+    u8g2_DrawHLine(u8g2, 6, 46, 116);
+    cp0_kbd_draw_centered(u8g2, 57, "Hold Esc for 5 s to exit");
+}
+
+static void cp0_kbd_draw_type_help(u8g2_t* u8g2, bool hex) {
+    cp0_kbd_draw_card(u8g2, 1, 1, 126, 62);
+    cp0_kbd_draw_centered(u8g2, 10, hex ? "Type 0-9 and A-F" : "Type on the keyboard");
+    u8g2_DrawHLine(u8g2, 6, 13, 116);
+    static const char* const text_rows[][2] = {
+        {"Shift", "capitals"},
+        {"Sym+E", "_"},
+        {"Bksp", "delete"},
+        {"Fn+Z / C", "move cursor"},
+        {"Enter", "save"},
+        {"Esc", "cancel"},
+    };
+    int y = 21;
+    for(size_t i = hex ? 2 : 0; i < COUNT_OF(text_rows); i++) {
+        u8g2_DrawStr(u8g2, 8, y, text_rows[i][0]);
+        u8g2_DrawStr(u8g2, 56, y, text_rows[i][1]);
+        y += 8;
+    }
+}
+
 void cp0_kbd_draw_overlay(uint8_t* fb) {
     uint8_t state = kbd.shown;
     if(!state) return;
@@ -313,20 +414,20 @@ void cp0_kbd_draw_overlay(uint8_t* fb) {
     u8g2_SetFont(&u8g2, u8g2_font_haxrcorp4089_tr);
     u8g2_SetFontMode(&u8g2, 1);
 
-    const int x = 4, y = 44, w = 120, h = 17;
-    u8g2_SetDrawColor(&u8g2, 0);
-    u8g2_DrawBox(&u8g2, x, y, w, h);
-    u8g2_SetDrawColor(&u8g2, 1);
-    u8g2_DrawRFrame(&u8g2, x, y, w, h, 3);
-
-    const char* text = state == 200 ? "Hold Esc for 5 s to exit" : "Keep holding Esc to exit";
-    int tw = u8g2_GetStrWidth(&u8g2, text);
-    if(state == 200) {
-        u8g2_DrawStr(&u8g2, x + (w - tw) / 2, y + 12, text);
-    } else {
-        u8g2_DrawStr(&u8g2, x + (w - tw) / 2, y + 9, text);
-        int bw = (w - 8) * state / 100;
-        u8g2_DrawFrame(&u8g2, x + 4, y + 11, w - 8, 4);
-        u8g2_DrawBox(&u8g2, x + 4, y + 11, bw, 4);
+    if(state == CP0_KBD_OVERLAY_NAV_HELP) {
+        cp0_kbd_draw_nav_help(&u8g2);
+        return;
     }
+    if(state == CP0_KBD_OVERLAY_TEXT_HELP || state == CP0_KBD_OVERLAY_HEX_HELP) {
+        cp0_kbd_draw_type_help(&u8g2, state == CP0_KBD_OVERLAY_HEX_HELP);
+        return;
+    }
+
+    /* Esc held: progress to the exit */
+    const int x = 4, y = 44, w = 120, h = 17;
+    cp0_kbd_draw_card(&u8g2, x, y, w, h);
+    const char* text = "Keep holding Esc to exit";
+    u8g2_DrawStr(&u8g2, x + (w - u8g2_GetStrWidth(&u8g2, text)) / 2, y + 9, text);
+    u8g2_DrawFrame(&u8g2, x + 4, y + 11, w - 8, 4);
+    u8g2_DrawBox(&u8g2, x + 4, y + 11, (w - 8) * state / 100, 4);
 }
