@@ -2,6 +2,8 @@
  * actions, the Esc hold-to-exit, and its on-screen hint. See cp0_keyboard.h. */
 #include "cp0_keyboard_io.h"
 #include "cp0_keymap.h"
+#include "cp0_cjk.h"
+#include "cp0_i18n.h"
 #include <cp0_keyboard.h>
 #include <furi.h>
 #include <input/input.h>
@@ -303,7 +305,36 @@ static uint8_t cp0_kbd_u8x8_cb(u8x8_t* u8x8, uint8_t msg, uint8_t arg_int, void*
     return 0;
 }
 
-void cp0_kbd_draw_overlay(uint8_t* fb) {
+/* Text in the hint: ASCII from the u8g2 font, the rest from the CJK font
+ * (also listed in ov, if given, so the LCD shows it sharp). */
+static int cp0_kbd_text(u8g2_t* u8g2, int x, int y, const char* s, Cp0CjkOverlay* ov, bool draw) {
+    int w = 0;
+    for(size_t i = 0; s[i];) {
+        uint8_t c = (uint8_t)s[i];
+        uint16_t cp = c;
+        size_t n = 1;
+        if(c >= 0xE0 && s[i + 1] && s[i + 2]) {
+            cp = ((c & 0x0F) << 12) | ((s[i + 1] & 0x3F) << 6) | (s[i + 2] & 0x3F);
+            n = 3;
+        } else if(c >= 0xC0 && s[i + 1]) {
+            cp = ((c & 0x1F) << 6) | (s[i + 1] & 0x3F);
+            n = 2;
+        }
+        if(cp < 0x80) {
+            if(draw) {
+                w += u8g2_DrawGlyph(u8g2, x + w, y, cp);
+            } else {
+                w += u8g2_GetGlyphWidth(u8g2, cp);
+            }
+        } else {
+            w += draw ? cp0_cjk_draw_glyph(u8g2, x + w, y, cp, ov) : cp0_cjk_glyph_width(cp);
+        }
+        i += n;
+    }
+    return w;
+}
+
+void cp0_kbd_draw_overlay(uint8_t* fb, Cp0CjkOverlay* ov) {
     uint8_t state = kbd.shown;
     if(!state) return;
 
@@ -319,12 +350,13 @@ void cp0_kbd_draw_overlay(uint8_t* fb) {
     u8g2_SetDrawColor(&u8g2, 1);
     u8g2_DrawRFrame(&u8g2, x, y, w, h, 3);
 
-    const char* text = state == 200 ? "Hold Esc for 5 s to exit" : "Keep holding Esc to exit";
-    int tw = u8g2_GetStrWidth(&u8g2, text);
+    const char* text =
+        cp0_tr(state == 200 ? "Hold Esc for 5 s to exit" : "Keep holding Esc to exit");
+    int tw = cp0_kbd_text(&u8g2, 0, 0, text, NULL, false);
     if(state == 200) {
-        u8g2_DrawStr(&u8g2, x + (w - tw) / 2, y + 12, text);
+        cp0_kbd_text(&u8g2, x + (w - tw) / 2, y + 12, text, ov, true);
     } else {
-        u8g2_DrawStr(&u8g2, x + (w - tw) / 2, y + 9, text);
+        cp0_kbd_text(&u8g2, x + (w - tw) / 2, y + 9, text, ov, true);
         int bw = (w - 8) * state / 100;
         u8g2_DrawFrame(&u8g2, x + 4, y + 11, w - 8, 4);
         u8g2_DrawBox(&u8g2, x + 4, y + 11, bw, 4);

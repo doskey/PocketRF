@@ -15,6 +15,12 @@ v2026.11.10 (`fusion-pixel-8px-monospaced-zh_hans.bdf` and
     scripts/make_cjk_font.py fusion-pixel-8px-monospaced-zh_hans.bdf \
         fusion-pixel-10px-monospaced-zh_hans.bdf fonts/pocketrf-cjk.bin
 
+`pocketrf-cjk12.bin` holds the 12 px glyphs of the same characters (full
+width only), drawn at 24 LCD pixels for large text such as the main menu:
+
+    scripts/make_cjk_font12.py fusion-pixel-12px-monospaced-zh_hans.bdf \
+        fonts/pocketrf-cjk.bin fonts/pocketrf-cjk12.bin
+
 ## Licence
 
 Fusion Pixel Font is Copyright (c) 2022, TakWolf, licensed under the SIL Open
@@ -24,6 +30,6 @@ converted subset is a Modified Version under the OFL and is therefore named
 (`/usr/share/pocketrf/fonts`), not compiled into the GPLv3 program.
 
 Fusion Pixel Font includes glyphs from other fonts; their licences are in
-`LICENSES/` (Ark Pixel Font and Boutique Bitmap: OFL 1.1; Galmuri and
+`LICENSES/` (Ark Pixel Font and Boutique Bitmap: OFL 1.1; Cubic 11, Galmuri and
 Miseki Bitmap: OFL 1.1; Misaki: free use, copy, modification and
 redistribution).

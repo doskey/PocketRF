@@ -128,7 +128,7 @@ ignored, so names stay valid for the apps.
 ## Chinese and other non-ASCII text
 
 Flipper's fonts are ASCII only. Text in UTF-8 that they cannot draw (file
-names, and later a Chinese UI) uses `fonts/pocketrf-cjk.bin`, converted from
+names, and the Chinese UI) uses `fonts/pocketrf-cjk.bin`, converted from
 Fusion Pixel Font (OFL-1.1, see `fonts/README.md`). One CJK character takes
 8x8 Flipper pixels, the line height of the Flipper fonts, so layouts stay as
 they are. In the 128x64 frame it is an 8 px glyph; on the LCD it is drawn
@@ -136,6 +136,35 @@ from the 10 px glyph at twice its size (20 LCD pixels), at the LCD's own
 resolution instead of the blurrier 2.5x scaling. With `POCKETRF_SCALE=2` the
 8 px glyph, doubled, is used as is. Text in bold (FontPrimary) is drawn one
 LCD pixel bolder.
+
+## Language
+
+Settings > Language switches the whole UI between English (default) and
+Simplified Chinese (简体中文); the choice is saved in `~/.pocketrf/language`
+(`POCKETRF_LANG=en|zh-Hans` overrides it for one run). Apps keep their
+English strings: text is translated where it is drawn (patch 0013 hooks the
+canvas and the GUI elements), so file names, keys and logic are untouched,
+and file names or typed text are never translated.
+
+Translations live in `i18n/zh_Hans.po` (gettext format, compiled into the
+binary by `scripts/i18n_gen.py`, which also checks every character against
+the CJK font):
+
+- `msgctxt "<app id>"` limits an entry to one app's screens.
+- Entries flagged `c-format` match drawn text with the values filled in
+  (`Keys found: %d/%d`); `%1$s` in the translation reorders them.
+- Text with several lines that has no entry of its own is translated line by
+  line, and every line of an entry also counts as an entry.
+- One CJK character is 8 Flipper pixels wide: check the width against the
+  128x64 layout. `POCKETRF_I18N_MISSES=<file>` logs drawn text that has no
+  translation and text drawn past the screen edge.
+
+After app sources change, `scripts/i18n_extract.py build/generated/apps.cmake
+build/pocketrf.pot --extra build/generated/applications.c --extra
+targets/cp0/apps --extra platform --po i18n/zh_Hans.po` adds the new strings
+to the catalog (with file:line references for context) and keeps the
+translations. Card parsers of the NFC "supported cards" plugins (foreign
+transit cards) stay in English.
 
 ## Status and limits
 

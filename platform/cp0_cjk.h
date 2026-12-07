@@ -22,15 +22,20 @@ extern "C" {
 #endif
 
 #define CP0_CJK_MAX_GLYPHS 512
+/* Large text: a full-width character takes a 10x10 Flipper-pixel cell and
+ * shows its 12 px glyph doubled (24 LCD pixels). */
+#define CP0_CJK_LARGE_CELL 10
 
 typedef struct {
     int16_t x; /* Flipper pixels: left edge of the character cell */
-    int16_t top; /* top row of the cell (baseline - 7); the cell is 8 rows */
-    uint8_t adv; /* cell width in Flipper pixels (8, or 4 for narrow glyphs) */
+    int16_t top; /* top row of the cell (baseline - rows + 1) */
+    uint8_t adv; /* cell width in Flipper pixels (8, 4 for narrow glyphs, 10 large) */
+    uint8_t rows; /* cell height: 8, or 10 for large text */
     uint8_t fg; /* 1: glyph pixels are set, 0: glyph pixels are cleared */
     uint8_t bold;
-    uint8_t under[8]; /* frame pixels of the cell before the glyph, bit 7 = column 0 */
+    uint16_t under[CP0_CJK_LARGE_CELL]; /* frame pixels of the cell before the glyph, bit 15 = column 0 */
     const uint8_t* rec; /* font record */
+    const uint8_t* rec12; /* 12 px record for large text, else NULL */
 } Cp0CjkGlyph;
 
 typedef struct {
@@ -55,6 +60,18 @@ bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy);
 
 /** LCD pixels to draw the sharp glyph above the centre of its cell. */
 int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g);
+
+/** Large CJK text (main menu) while set; GUI thread only. */
+void cp0_cjk_set_large(bool large);
+
+/** The pixel the frame shows for a glyph at cell column c, row r. */
+bool cp0_cjk_frame_glyph_bit(const Cp0CjkGlyph* g, int c, int r);
+
+/** Draw one character from the CJK font outside the canvas (8 px glyph into
+ *  u8g2's buffer; with ov, also listed there for its sharp version).
+ *  Returns its width, 0 if the font lacks it. */
+uint8_t cp0_cjk_draw_glyph(u8g2_t* u8g2, int x, int y, uint16_t cp, Cp0CjkOverlay* ov);
+uint8_t cp0_cjk_glyph_width(uint16_t cp);
 
 #ifdef __cplusplus
 }
