@@ -43,16 +43,33 @@ static bool fbdev_is_keyboard(int fd) {
     return (bits[KEY_ENTER / bpl] >> (KEY_ENTER % bpl)) & 1;
 }
 
+static bool fbdev_has_key(int fd, int code) {
+    unsigned long bits[(KEY_MAX + 1) / (8 * sizeof(unsigned long)) + 1];
+    memset(bits, 0, sizeof(bits));
+    if(ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0) return false;
+    const size_t bpl = 8 * sizeof(unsigned long);
+    return (bits[code / bpl] >> (code % bpl)) & 1;
+}
+
 /* Take the keyboard exclusively while we run, so the launcher (which keeps
  * its own handle) does not act on our keys. Released when the fd closes. */
-static int fbdev_grab(int fd) {
-    if(fd >= 0 && ioctl(fd, EVIOCGRAB, (void*)1) != 0) {
+static void fbdev_add_keyboard(int fd) {
+    if(fbdev.kbd_count >= MAX_KEYBOARDS) {
+        close(fd);
+        return;
+    }
+    if(ioctl(fd, EVIOCGRAB, (void*)1) != 0) {
         /* someone else grabbed it: still read what we get */
     }
+    /* The built-in keyboard (tca8418) has no '-' key: its Sym layer sends
+     * symbols as borrowed codes. A full keyboard has KEY_MINUS. */
     char name[64] = {0};
-    fbdev.kbd_builtin[fbdev.kbd_count] = ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0 &&
-                                         strstr(name, "tca8418") != NULL;
-    return fd;
+    ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name);
+    bool builtin = strstr(name, "tca8418") != NULL || !fbdev_has_key(fd, KEY_MINUS);
+    FURI_LOG_I("Cp0Fbdev", "keyboard \"%s\"%s", name, builtin ? " (built-in, Sym layer)" : "");
+    fbdev.kbd_builtin[fbdev.kbd_count] = builtin;
+    fbdev.kbd_fd[fbdev.kbd_count] = fd;
+    fbdev.kbd_count++;
 }
 
 static void fbdev_open_keyboards(void) {
@@ -61,13 +78,13 @@ static void fbdev_open_keyboards(void) {
         if(!env[i]) continue;
         int fd = open(env[i], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if(fd >= 0) {
-            fbdev.kbd_fd[fbdev.kbd_count++] = fbdev_grab(fd);
+            fbdev_add_keyboard(fd);
             return;
         }
     }
     int fd = open("/dev/input/by-path/platform-3f804000.i2c-event", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if(fd >= 0) {
-        fbdev.kbd_fd[fbdev.kbd_count++] = fbdev_grab(fd);
+        fbdev_add_keyboard(fd);
         return;
     }
     for(int i = 0; i < 32 && fbdev.kbd_count < MAX_KEYBOARDS; i++) {
@@ -76,7 +93,7 @@ static void fbdev_open_keyboards(void) {
         fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if(fd < 0) continue;
         if(fbdev_is_keyboard(fd)) {
-            fbdev.kbd_fd[fbdev.kbd_count++] = fbdev_grab(fd);
+            fbdev_add_keyboard(fd);
         } else {
             close(fd);
         }
