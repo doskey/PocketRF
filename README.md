@@ -72,6 +72,28 @@ Tests: `ctest --test-dir build` runs the furi smoke test and the BLE test
 an RPC ping over the serial service, then switches to the Bluetooth remote
 app and checks HID key reports).
 
+## Keys
+
+| Key | In menus and apps | In text and hex entry screens |
+|---|---|---|
+| F / X / Z / C (or Sym arrows) | Up / Down / Left / Right | F/X/Z/C type letters; Sym arrows move the cursor (Up = start, Down = end) |
+| Enter | OK | Save |
+| Space | Back | Types a space (the Flipper keyboard's Shift+_) |
+| Backspace | Back | Deletes before the cursor, or the selection |
+| Letters, digits | | Type into the field and light up the soft key; Shift / Caps Lock set the case shown |
+| Shift + arrows, Ctrl+A | | Select text; typing or Backspace replaces it |
+| Esc | Shows "Hold Esc for 5 s to exit" | Back (cancel) |
+| Esc held 5 s | Exits PocketRF | Exits PocketRF |
+| Ctrl+Q | Exits PocketRF | Exits PocketRF |
+
+The same key help is in Settings > Help on the device.
+
+Sym-layer symbols arrive from the keyboard driver as borrowed key codes
+(Sym+E is `KEY_SCROLLLOCK`); PocketRF turns them back into characters with
+the same table as the driver's console keymap, so Sym+E types `_`.
+Characters the Flipper keyboard does not have (for example `-` or `.`) are
+ignored, so names stay valid for the apps.
+
 ## Environment variables
 
 | Variable | Default | Meaning |

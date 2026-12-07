@@ -1,0 +1,566 @@
+diff --git a/applications/services/gui/modules/byte_input.c b/applications/services/gui/modules/byte_input.c
+index be94ed9..6493b62 100644
+--- a/applications/services/gui/modules/byte_input.c
++++ b/applications/services/gui/modules/byte_input.c
+@@ -2,6 +2,7 @@
+ 
+ #include <gui/elements.h>
+ #include <furi.h>
++#include <cp0_keyboard.h>
+ #include <assets_icons.h>
+ 
+ /** ByteInput type */
+@@ -615,6 +616,73 @@ static void byte_input_handle_ok(ByteInputModel* model) {
+     }
+ }
+ 
++/* CardputerZero keyboard: highlight the typed hex key and enter it, as if it
++ * were picked on the soft keyboard. */
++static bool byte_input_select_key(ByteInputModel* model, uint8_t value) {
++    for(int8_t row = 0; row < keyboard_row_count; row++) {
++        const ByteInputKey* keys = byte_input_get_row(row);
++        for(uint8_t column = 0; column < byte_input_get_row_size(row); column++) {
++            if(keys[column].value == value) {
++                model->selected_row = row;
++                model->selected_column = column;
++                return true;
++            }
++        }
++    }
++    return false;
++}
++
++static void byte_input_apply(ByteInputModel* model, const Cp0KbdAction* action) {
++    if(!model->bytes || !model->bytes_count) return;
++    if(model->selected_row == -1) byte_input_transition_from_keyboard(model);
++    switch(action->kind) {
++    case Cp0KbdActChar: {
++        char c = action->ch;
++        if(c >= 'a' && c <= 'f') c = c - 'a' + 'A';
++        bool hex = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F');
++        if(hex && byte_input_select_key(model, (uint8_t)c)) byte_input_handle_ok(model);
++        break;
++    }
++    case Cp0KbdActBackspace:
++        /* Step back one digit and clear it. */
++        if(model->selected_byte > 0 || !model->selected_high_nibble) {
++            byte_input_dec_selected_byte_mini(model);
++        }
++        byte_input_set_nibble(
++            model->bytes, model->selected_byte, '0', model->selected_high_nibble);
++        byte_input_select_key(model, backspace_symbol);
++        byte_input_call_changed_callback(model);
++        break;
++    case Cp0KbdActDelete:
++        byte_input_set_nibble(
++            model->bytes, model->selected_byte, '0', model->selected_high_nibble);
++        byte_input_call_changed_callback(model);
++        break;
++    case Cp0KbdActLeft:
++        byte_input_dec_selected_byte_mini(model);
++        break;
++    case Cp0KbdActRight:
++        byte_input_inc_selected_byte_mini(model);
++        break;
++    case Cp0KbdActHome:
++        while(model->selected_byte > 0)
++            byte_input_dec_selected_byte(model);
++        model->selected_high_nibble = true;
++        break;
++    case Cp0KbdActEnd:
++        while(model->selected_byte < model->bytes_count - 1)
++            byte_input_inc_selected_byte(model);
++        model->selected_high_nibble = false;
++        break;
++    case Cp0KbdActEnter:
++        byte_input_select_key(model, enter_symbol);
++        byte_input_call_input_callback(model);
++        break;
++    default:
++        break;
++    }
++}
++
+ /** Draw callback
+  *
+  * @param      canvas  The canvas
+@@ -732,6 +800,19 @@ static bool byte_input_view_input_callback(InputEvent* event, void* context) {
+     furi_assert(byte_input);
+     bool consumed = false;
+ 
++    if(cp0_kbd_kick_event(event->key, event->type)) {
++        Cp0KbdAction action;
++        with_view_model(
++            byte_input->view,
++            ByteInputModel * model,
++            {
++                while(cp0_kbd_take(&action))
++                    byte_input_apply(model, &action);
++            },
++            true);
++        return true;
++    }
++
+     if(event->type == InputTypeShort || event->type == InputTypeRepeat) {
+         switch(event->key) {
+         case InputKeyLeft:
+@@ -808,6 +889,16 @@ static void byte_input_reset_model_input_data(ByteInputModel* model) {
+     model->first_visible_byte = 0;
+ }
+ 
++static void byte_input_view_enter(void* context) {
++    UNUSED(context);
++    cp0_kbd_set_mode(Cp0KbdModeHex);
++}
++
++static void byte_input_view_exit(void* context) {
++    UNUSED(context);
++    cp0_kbd_set_mode(Cp0KbdModeNavigate);
++}
++
+ ByteInput* byte_input_alloc(void) {
+     ByteInput* byte_input = malloc(sizeof(ByteInput));
+     byte_input->view = view_alloc();
+@@ -815,6 +906,8 @@ ByteInput* byte_input_alloc(void) {
+     view_allocate_model(byte_input->view, ViewModelTypeLocking, sizeof(ByteInputModel));
+     view_set_draw_callback(byte_input->view, byte_input_view_draw_callback);
+     view_set_input_callback(byte_input->view, byte_input_view_input_callback);
++    view_set_enter_callback(byte_input->view, byte_input_view_enter);
++    view_set_exit_callback(byte_input->view, byte_input_view_exit);
+ 
+     with_view_model(
+         byte_input->view,
+diff --git a/applications/services/gui/modules/text_input.c b/applications/services/gui/modules/text_input.c
+index 753f0b3..2cb36cf 100644
+--- a/applications/services/gui/modules/text_input.c
++++ b/applications/services/gui/modules/text_input.c
+@@ -2,6 +2,7 @@
+ #include <gui/elements.h>
+ #include <assets_icons.h>
+ #include <furi.h>
++#include <cp0_keyboard.h>
+ 
+ struct TextInput {
+     View* view;
+@@ -19,7 +20,11 @@ typedef struct {
+     char* text_buffer;
+     size_t text_buffer_size;
+     size_t minimum_length;
+-    bool clear_default_text;
++    /* CardputerZero: an edit cursor and a selection (anchor..cursor). The
++     * Flipper's "clear default text" is a select-all. */
++    size_t cursor;
++    size_t anchor;
++    bool selecting;
+ 
+     TextInputCallback callback;
+     void* callback_context;
+@@ -132,10 +137,6 @@ static char get_selected_char(TextInputModel* model) {
+     return get_row(model->selected_row)[model->selected_column].text;
+ }
+ 
+-static bool char_is_lowercase(char letter) {
+-    return letter >= 0x61 && letter <= 0x7A;
+-}
+-
+ static char char_to_uppercase(const char letter) {
+     if(letter == '_') {
+         return 0x20;
+@@ -146,46 +147,162 @@ static char char_to_uppercase(const char letter) {
+     }
+ }
+ 
++static size_t text_input_length(const TextInputModel* model) {
++    return model->text_buffer ? strlen(model->text_buffer) : 0;
++}
++
++static void text_input_clamp(TextInputModel* model) {
++    size_t len = text_input_length(model);
++    if(model->cursor > len) model->cursor = len;
++    if(model->anchor > len) model->anchor = len;
++}
++
++static bool text_input_has_selection(const TextInputModel* model) {
++    return model->selecting && model->anchor != model->cursor;
++}
++
++static void text_input_selection(const TextInputModel* model, size_t* lo, size_t* hi) {
++    *lo = MIN(model->anchor, model->cursor);
++    *hi = MAX(model->anchor, model->cursor);
++}
++
++static void text_input_delete_range(TextInputModel* model, size_t lo, size_t hi) {
++    size_t len = text_input_length(model);
++    if(hi > len) hi = len;
++    if(lo < hi) memmove(model->text_buffer + lo, model->text_buffer + hi, len - hi + 1);
++    model->cursor = lo;
++    model->selecting = false;
++}
++
++static void text_input_delete_selection(TextInputModel* model) {
++    size_t lo, hi;
++    text_input_selection(model, &lo, &hi);
++    text_input_delete_range(model, lo, hi);
++}
++
++static void text_input_insert(TextInputModel* model, char c) {
++    if(!model->text_buffer) return;
++    text_input_clamp(model);
++    if(text_input_has_selection(model)) text_input_delete_selection(model);
++    model->selecting = false;
++    size_t len = text_input_length(model);
++    if(len < model->text_buffer_size - 1) {
++        memmove(
++            model->text_buffer + model->cursor + 1,
++            model->text_buffer + model->cursor,
++            len - model->cursor + 1);
++        model->text_buffer[model->cursor++] = c;
++    }
++}
++
+ static void text_input_backspace_cb(TextInputModel* model) {
+-    uint8_t text_length = model->clear_default_text ? 1 : strlen(model->text_buffer);
+-    if(text_length > 0) {
+-        model->text_buffer[text_length - 1] = 0;
++    if(!model->text_buffer) return;
++    text_input_clamp(model);
++    if(text_input_has_selection(model)) {
++        text_input_delete_selection(model);
++    } else if(model->cursor > 0) {
++        text_input_delete_range(model, model->cursor - 1, model->cursor);
+     }
++    model->selecting = false;
+ }
+ 
+-static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
+-    TextInputModel* model = _model;
+-    uint8_t text_length = model->text_buffer ? strlen(model->text_buffer) : 0;
+-    uint8_t needed_string_width = canvas_width(canvas) - 8;
+-    uint8_t start_pos = 4;
++static void text_input_move(TextInputModel* model, size_t to, bool extend) {
++    if(extend) {
++        if(!model->selecting) {
++            model->anchor = model->cursor;
++            model->selecting = true;
++        }
++    } else {
++        model->selecting = false;
++    }
++    model->cursor = to;
++}
+ 
+-    const char* text = model->text_buffer;
++/* Width of text[from..to) in the current font. */
++static size_t text_input_width(Canvas* canvas, const char* text, size_t from, size_t to) {
++    char part[256];
++    size_t n = MIN(to - from, sizeof(part) - 1);
++    memcpy(part, text + from, n);
++    part[n] = 0;
++    return canvas_string_width(canvas, part);
++}
+ 
+-    canvas_clear(canvas);
+-    canvas_set_color(canvas, ColorBlack);
++static void text_input_draw_part(
++    Canvas* canvas,
++    uint8_t x,
++    uint8_t y,
++    const char* text,
++    size_t from,
++    size_t to) {
++    char part[256];
++    size_t n = MIN(to - from, sizeof(part) - 1);
++    memcpy(part, text + from, n);
++    part[n] = 0;
++    canvas_draw_str(canvas, x, y, part);
++}
+ 
+-    canvas_draw_str(canvas, 2, 8, model->header);
+-    elements_slightly_rounded_frame(canvas, 1, 12, 126, 15);
++/* Text box with the cursor kept in view (the Flipper shows only the tail). */
++static void text_input_draw_text(Canvas* canvas, TextInputModel* model) {
++    const char* text = model->text_buffer ? model->text_buffer : "";
++    text_input_clamp(model);
++    size_t len = strlen(text);
++    size_t avail = canvas_width(canvas) - 8;
++    uint8_t start_pos = 4;
+ 
+-    if(canvas_string_width(canvas, text) > needed_string_width) {
++    size_t first = 0;
++    while(first < model->cursor &&
++          text_input_width(canvas, text, first, model->cursor) + (first ? 8 : 0) + 3 > avail) {
++        first++;
++    }
++    if(first) {
+         canvas_draw_str(canvas, start_pos, 22, "...");
+         start_pos += 6;
+-        needed_string_width -= 8;
++        avail -= 8;
+     }
+-
+-    while(text != 0 && canvas_string_width(canvas, text) > needed_string_width) {
+-        text++;
++    size_t last = len;
++    if(text_input_width(canvas, text, first, last) > avail) {
++        avail -= 8;
++        while(last > model->cursor && text_input_width(canvas, text, first, last) > avail) {
++            last--;
++        }
++        canvas_draw_str(
++            canvas, start_pos + text_input_width(canvas, text, first, last) + 3, 22, "...");
+     }
+ 
+-    if(model->clear_default_text) {
+-        elements_slightly_rounded_box(
+-            canvas, start_pos - 1, 14, canvas_string_width(canvas, text) + 2, 10);
+-        canvas_set_color(canvas, ColorWhite);
++    text_input_draw_part(canvas, start_pos, 22, text, first, last);
++
++    if(text_input_has_selection(model)) {
++        size_t lo, hi;
++        text_input_selection(model, &lo, &hi);
++        lo = MAX(lo, first);
++        hi = MIN(hi, last);
++        if(lo < hi) {
++            uint8_t x = start_pos + text_input_width(canvas, text, first, lo);
++            elements_slightly_rounded_box(
++                canvas, x - 1, 14, text_input_width(canvas, text, lo, hi) + 2, 10);
++            canvas_set_color(canvas, ColorWhite);
++            text_input_draw_part(canvas, x, 22, text, lo, hi);
++            canvas_set_color(canvas, ColorBlack);
++        }
+     } else {
+-        canvas_draw_str(canvas, start_pos + canvas_string_width(canvas, text) + 1, 22, "|");
+-        canvas_draw_str(canvas, start_pos + canvas_string_width(canvas, text) + 2, 22, "|");
++        uint8_t x = start_pos + text_input_width(canvas, text, first, model->cursor);
++        if(model->cursor == len) {
++            canvas_draw_str(canvas, x + 1, 22, "|");
++            canvas_draw_str(canvas, x + 2, 22, "|");
++        } else {
++            canvas_draw_box(canvas, x - 1, 14, 1, 10);
++        }
+     }
+-    canvas_draw_str(canvas, start_pos, 22, text);
++}
++
++static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
++    TextInputModel* model = _model;
++    canvas_clear(canvas);
++    canvas_set_color(canvas, ColorBlack);
++
++    canvas_draw_str(canvas, 2, 8, model->header);
++    elements_slightly_rounded_frame(canvas, 1, 12, 126, 15);
++    text_input_draw_text(canvas, model);
+ 
+     canvas_set_font(canvas, FontKeyboard);
+ 
+@@ -238,8 +355,8 @@ static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
+                     canvas_set_color(canvas, ColorBlack);
+                 }
+ 
+-                if(model->clear_default_text ||
+-                   (text_length == 0 && char_is_lowercase(keys[column].text))) {
++                /* Case follows the physical Shift / Caps Lock. */
++                if(cp0_kbd_upper()) {
+                     canvas_draw_glyph(
+                         canvas,
+                         keyboard_origin_x + keys[column].x,
+@@ -306,37 +423,112 @@ static void text_input_handle_right(TextInput* text_input, TextInputModel* model
+     }
+ }
+ 
++static void text_input_enter(TextInput* text_input, TextInputModel* model) {
++    size_t text_length = text_input_length(model);
++    if(model->validator_callback &&
++       (!model->validator_callback(
++           model->text_buffer, model->validator_text, model->validator_callback_context))) {
++        model->validator_message_visible = true;
++        furi_timer_start(text_input->timer, furi_kernel_get_tick_frequency() * 4);
++    } else if(model->callback != 0 && text_length >= model->minimum_length) {
++        model->callback(model->callback_context);
++    }
++}
++
+ static void text_input_handle_ok(TextInput* text_input, TextInputModel* model, bool shift) {
+     char selected = get_selected_char(model);
+-    size_t text_length = strlen(model->text_buffer);
+ 
+-    bool toggle_case = text_length == 0 || model->clear_default_text;
+-    if(shift) toggle_case = !toggle_case;
+-    if(toggle_case) {
++    bool upper = cp0_kbd_upper();
++    if(shift) upper = !upper;
++    if(upper) {
+         selected = char_to_uppercase(selected);
+     }
+ 
+     if(selected == ENTER_KEY) {
+-        if(model->validator_callback &&
+-           (!model->validator_callback(
+-               model->text_buffer, model->validator_text, model->validator_callback_context))) {
+-            model->validator_message_visible = true;
+-            furi_timer_start(text_input->timer, furi_kernel_get_tick_frequency() * 4);
+-        } else if(model->callback != 0 && text_length >= model->minimum_length) {
+-            model->callback(model->callback_context);
+-        }
++        text_input_enter(text_input, model);
+     } else if(selected == BACKSPACE_KEY) {
+         text_input_backspace_cb(model);
+     } else {
+-        if(model->clear_default_text) {
+-            text_length = 0;
++        text_input_insert(model, selected);
++    }
++}
++
++/* Highlight the soft key for a typed character; false if it has none. */
++static bool text_input_select_key(TextInputModel* model, char c) {
++    if(c == ' ') c = '_'; /* Shift+_ is the space on the Flipper keyboard */
++    if(c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
++    for(uint8_t row = 0; row < keyboard_row_count; row++) {
++        const TextInputKey* keys = get_row(row);
++        for(uint8_t column = 0; column < get_row_size(row); column++) {
++            if(keys[column].text == c) {
++                model->selected_row = row;
++                model->selected_column = column;
++                return true;
++            }
+         }
+-        if(text_length < (model->text_buffer_size - 1)) {
+-            model->text_buffer[text_length] = selected;
+-            model->text_buffer[text_length + 1] = 0;
++    }
++    return false;
++}
++
++/* One action from the CardputerZero keyboard (GUI thread). */
++static void text_input_apply(
++    TextInput* text_input,
++    TextInputModel* model,
++    const Cp0KbdAction* action) {
++    if(!model->text_buffer) return;
++    text_input_clamp(model);
++    size_t len = text_input_length(model);
++    size_t lo, hi;
++    text_input_selection(model, &lo, &hi);
++    bool has_selection = text_input_has_selection(model);
++
++    switch(action->kind) {
++    case Cp0KbdActChar:
++        if(text_input_select_key(model, action->ch)) text_input_insert(model, action->ch);
++        break;
++    case Cp0KbdActBackspace:
++        text_input_select_key(model, BACKSPACE_KEY);
++        text_input_backspace_cb(model);
++        break;
++    case Cp0KbdActDelete:
++        if(has_selection) {
++            text_input_delete_selection(model);
++        } else if(model->cursor < len) {
++            text_input_delete_range(model, model->cursor, model->cursor + 1);
++        }
++        break;
++    case Cp0KbdActLeft:
++        if(has_selection && !action->shift) {
++            text_input_move(model, lo, false);
++        } else if(model->cursor > 0) {
++            text_input_move(model, model->cursor - 1, action->shift);
++        }
++        break;
++    case Cp0KbdActRight:
++        if(has_selection && !action->shift) {
++            text_input_move(model, hi, false);
++        } else if(model->cursor < len) {
++            text_input_move(model, model->cursor + 1, action->shift);
+         }
++        break;
++    case Cp0KbdActHome:
++        text_input_move(model, 0, action->shift);
++        break;
++    case Cp0KbdActEnd:
++        text_input_move(model, len, action->shift);
++        break;
++    case Cp0KbdActSelectAll:
++        model->anchor = 0;
++        model->cursor = len;
++        model->selecting = true;
++        break;
++    case Cp0KbdActEnter:
++        text_input_select_key(model, ENTER_KEY);
++        text_input_enter(text_input, model);
++        break;
++    default:
++        break;
+     }
+-    model->clear_default_text = false;
+ }
+ 
+ static bool text_input_view_input_callback(InputEvent* event, void* context) {
+@@ -348,6 +540,19 @@ static bool text_input_view_input_callback(InputEvent* event, void* context) {
+     // Acquire model
+     TextInputModel* model = view_get_model(text_input->view);
+ 
++    if(cp0_kbd_kick_event(event->key, event->type)) {
++        Cp0KbdAction action;
++        while(cp0_kbd_take(&action)) {
++            if(model->validator_message_visible) {
++                model->validator_message_visible = false;
++                if(action.kind == Cp0KbdActEnter) continue;
++            }
++            text_input_apply(text_input, model, &action);
++        }
++        view_commit_model(text_input->view, true);
++        return true;
++    }
++
+     if((!(event->type == InputTypePress) && !(event->type == InputTypeRelease)) &&
+        model->validator_message_visible) {
+         model->validator_message_visible = false;
+@@ -440,6 +645,16 @@ void text_input_timer_callback(void* context) {
+         true);
+ }
+ 
++static void text_input_view_enter(void* context) {
++    UNUSED(context);
++    cp0_kbd_set_mode(Cp0KbdModeText);
++}
++
++static void text_input_view_exit(void* context) {
++    UNUSED(context);
++    cp0_kbd_set_mode(Cp0KbdModeNavigate);
++}
++
+ TextInput* text_input_alloc(void) {
+     TextInput* text_input = malloc(sizeof(TextInput));
+     text_input->view = view_alloc();
+@@ -447,6 +662,8 @@ TextInput* text_input_alloc(void) {
+     view_allocate_model(text_input->view, ViewModelTypeLocking, sizeof(TextInputModel));
+     view_set_draw_callback(text_input->view, text_input_view_draw_callback);
+     view_set_input_callback(text_input->view, text_input_view_input_callback);
++    view_set_enter_callback(text_input->view, text_input_view_enter);
++    view_set_exit_callback(text_input->view, text_input_view_exit);
+ 
+     text_input->timer = furi_timer_alloc(text_input_timer_callback, FuriTimerTypeOnce, text_input);
+ 
+@@ -489,7 +706,9 @@ void text_input_reset(TextInput* text_input) {
+             model->selected_row = 0;
+             model->selected_column = 0;
+             model->minimum_length = 1;
+-            model->clear_default_text = false;
++            model->cursor = 0;
++            model->anchor = 0;
++            model->selecting = false;
+             model->text_buffer = NULL;
+             model->text_buffer_size = 0;
+             model->callback = NULL;
+@@ -523,7 +742,9 @@ void text_input_set_result_callback(
+             model->callback_context = callback_context;
+             model->text_buffer = text_buffer;
+             model->text_buffer_size = text_buffer_size;
+-            model->clear_default_text = clear_default_text;
++            model->cursor = text_buffer ? strlen(text_buffer) : 0;
++            model->anchor = 0;
++            model->selecting = clear_default_text && model->cursor > 0;
+             if(text_buffer && text_buffer[0] != '\0') {
+                 // Set focus on Save
+                 model->selected_row = 2;

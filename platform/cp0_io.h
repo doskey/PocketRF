@@ -49,16 +49,10 @@ void cp0_io_frame(const uint8_t* buffer);
 /** Report a key change from a backend. `ch` is the typed character or 0. */
 void cp0_io_key(Cp0Key key, bool pressed);
 
-/** Queue a typed character for text input (Unicode code point). */
-void cp0_io_char(uint32_t ch);
-
-/** Read a queued typed character, returns false when empty. */
-bool cp0_io_char_get(uint32_t* ch);
-
 /** Start the IO service thread. Call after furi_init(). */
 void cp0_io_start(void);
 
-/** True once a quit was requested (Ctrl+Q / Fn+Esc / window close). */
+/** True once a quit was requested (Ctrl+Q / Esc held 5 s / window close). */
 bool cp0_io_quit_requested(void);
 void cp0_io_request_quit(void);
 
