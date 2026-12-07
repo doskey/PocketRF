@@ -105,7 +105,7 @@ static void cp0_kbd_show_hint(void) {
 }
 
 /* Typing mode: a key press (or autorepeat) becomes an edit action. */
-static void cp0_kbd_text_key(int code) {
+static void cp0_kbd_text_key(int code, bool builtin) {
     bool shift = kbd.shift_l || kbd.shift_r;
     switch(code) {
     case KEY_ENTER:
@@ -139,13 +139,18 @@ static void cp0_kbd_text_key(int code) {
         if(code == KEY_A) cp0_kbd_push(Cp0KbdActSelectAll, 0);
         return;
     }
-    char ch = (char)cp0_keymap_char(code, shift);
+    char ch = builtin ? cp0_keymap_sym_char(code) : 0;
+    if(ch) {
+        cp0_kbd_push(Cp0KbdActChar, ch);
+        return;
+    }
+    ch = (char)cp0_keymap_char(code, shift);
     if(ch == '\b' || ch == 0) return;
     if(isalpha((unsigned char)ch)) ch = kbd.upper ? toupper(ch) : tolower(ch);
     cp0_kbd_push(Cp0KbdActChar, ch);
 }
 
-void cp0_kbd_key(int code, int value) {
+void cp0_kbd_key(int code, int value, bool builtin) {
     if(code < 0 || code > KEY_MAX) return;
     bool pressed = value != 0;
 
@@ -201,7 +206,7 @@ void cp0_kbd_key(int code, int value) {
     }
 
     if(kbd.mode != Cp0KbdModeNavigate) {
-        cp0_kbd_text_key(code);
+        cp0_kbd_text_key(code, builtin);
         return;
     }
 

@@ -7,8 +7,9 @@
 
 void cp0_kbd_init(void);
 
-/** A Linux key event: value 1 press, 0 release, 2 autorepeat. */
-void cp0_kbd_key(int code, int value);
+/** A Linux key event: value 1 press, 0 release, 2 autorepeat. `builtin`:
+ *  from the CardputerZero keyboard, whose Sym layer borrows key codes. */
+void cp0_kbd_key(int code, int value, bool builtin);
 
 /** A typed character from a test script (typing mode only). */
 void cp0_kbd_type_char(char ch);

@@ -15,6 +15,9 @@
 #include "cp0_io.h"
 #include "cp0_keyboard_io.h"
 #include <linux/input-event-codes.h>
+
+/* Scripts play the CardputerZero keyboard (its Sym layer included). */
+#define cp0_kbd_key_h(code, value) cp0_kbd_key((code), (value), true)
 #include <cp0_platform.h>
 #include <furi.h>
 #include <stdio.h>
@@ -60,7 +63,7 @@ static int headless_keyboard_code(const char* name) {
         {"home", KEY_HOME},     {"end", KEY_END},       {"f", KEY_F},
         {"x", KEY_X},           {"z", KEY_Z},           {"c", KEY_C},
         {"a", KEY_A},           {"capslock", KEY_CAPSLOCK}, {"shift", KEY_LEFTSHIFT},
-        {"minus", KEY_MINUS},   {"dot", KEY_DOT},
+        {"sym+e", KEY_SCROLLLOCK}, {"sym+r", KEY_KP7},
     };
     for(size_t i = 0; i < COUNT_OF(keys); i++) {
         if(strcmp(name, keys[i].name) == 0) return keys[i].code;
@@ -78,17 +81,17 @@ static void headless_keyboard_tap(const char* name) {
     if(code && !shift && !ctrl) {
         /* held briefly, so a navigation key registers as a button press */
         headless.held_code = code;
-        cp0_kbd_key(code, 1);
+        cp0_kbd_key_h(code, 1);
         headless.release_at_us = cp0_time_us() + 80 * 1000;
         return;
     }
     if(code) {
-        if(shift) cp0_kbd_key(KEY_LEFTSHIFT, 1);
-        if(ctrl) cp0_kbd_key(KEY_LEFTCTRL, 1);
-        cp0_kbd_key(code, 1);
-        cp0_kbd_key(code, 0);
-        if(ctrl) cp0_kbd_key(KEY_LEFTCTRL, 0);
-        if(shift) cp0_kbd_key(KEY_LEFTSHIFT, 0);
+        if(shift) cp0_kbd_key_h(KEY_LEFTSHIFT, 1);
+        if(ctrl) cp0_kbd_key_h(KEY_LEFTCTRL, 1);
+        cp0_kbd_key_h(code, 1);
+        cp0_kbd_key_h(code, 0);
+        if(ctrl) cp0_kbd_key_h(KEY_LEFTCTRL, 0);
+        if(shift) cp0_kbd_key_h(KEY_LEFTSHIFT, 0);
         return;
     }
     FURI_LOG_W(TAG, "unknown key %s", name);
@@ -122,7 +125,7 @@ void cp0_script_poll(void) {
     uint64_t now = cp0_time_us();
     if(headless.held_code) {
         if(now < headless.release_at_us) return;
-        cp0_kbd_key(headless.held_code, 0);
+        cp0_kbd_key_h(headless.held_code, 0);
         headless.held_code = 0;
         headless.resume_at_us = now + 150 * 1000;
         return;
@@ -168,11 +171,11 @@ void cp0_script_poll(void) {
     } else if((strcmp(cmd, "keydown") == 0 || strcmp(cmd, "keyup") == 0) &&
               sscanf(line, "%*s %199s", arg) == 1) {
         int code = headless_keyboard_code(arg);
-        if(code) cp0_kbd_key(code, cmd[3] == 'd' ? 1 : 0);
+        if(code) cp0_kbd_key_h(code, cmd[3] == 'd' ? 1 : 0);
     } else if(strcmp(cmd, "keyhold") == 0 && sscanf(line, "%*s %199s %d", arg, &ms) == 2) {
         headless.held_code = headless_keyboard_code(arg);
         if(headless.held_code) {
-            cp0_kbd_key(headless.held_code, 1);
+            cp0_kbd_key_h(headless.held_code, 1);
             headless.release_at_us = now + (uint64_t)ms * 1000;
         }
     } else if(strcmp(cmd, "shot") == 0 && sscanf(line, "%*s %199s", arg) == 1) {

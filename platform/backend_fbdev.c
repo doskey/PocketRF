@@ -27,6 +27,7 @@ static struct {
     struct fb_fix_screeninfo fix;
     int kbd_fd[MAX_KEYBOARDS];
     size_t kbd_count;
+    bool kbd_builtin[MAX_KEYBOARDS]; /* the CardputerZero keyboard (tca8418) */
     bool bgr;
     uint8_t* saved;
     uint16_t* last; /* last frame written, to skip unchanged rows */
@@ -48,6 +49,9 @@ static int fbdev_grab(int fd) {
     if(fd >= 0 && ioctl(fd, EVIOCGRAB, (void*)1) != 0) {
         /* someone else grabbed it: still read what we get */
     }
+    char name[64] = {0};
+    fbdev.kbd_builtin[fbdev.kbd_count] = ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0 &&
+                                         strstr(name, "tca8418") != NULL;
     return fd;
 }
 
@@ -196,7 +200,8 @@ static void fbdev_poll(void) {
         ssize_t n;
         while((n = read(fbdev.kbd_fd[i], ev, sizeof(ev))) > 0) {
             for(ssize_t e = 0; e < n / (ssize_t)sizeof(ev[0]); e++) {
-                if(ev[e].type == EV_KEY) cp0_kbd_key(ev[e].code, ev[e].value);
+                if(ev[e].type == EV_KEY)
+                    cp0_kbd_key(ev[e].code, ev[e].value, fbdev.kbd_builtin[i]);
             }
         }
     }
