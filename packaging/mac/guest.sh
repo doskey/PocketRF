@@ -26,6 +26,13 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -y --no-instal
 [[ -e /usr/include/drm/drm.h ]] || sudo ln -sfn libdrm /usr/include/drm
 make -s -C upstream/lib/heatshrink heatshrink >>"$out/deps.log" 2>&1
 export PATH="$PWD/upstream/lib/heatshrink:$PATH"
+# scripts/apply_patches.sh compares upstream with git trees, but this export has
+# no .git: record the pinned files (and the heatshrink build) as a throwaway repo.
+if [[ ! -e upstream/.git ]]; then
+    git -C upstream init -q
+    git -C upstream add -A
+    git -C upstream -c user.name=build -c user.email=build@localhost commit -qm pinned --no-gpg-sign
+fi
 
 step=build
 echo "     building the package with packaging/build_deb.sh"
