@@ -7325,3 +7325,198 @@ msgctxt "about"
 msgid "Next"
 msgstr "下一页"
 
+msgid "What ya\nlookin at?!"
+msgstr "看什么\n看?!"
+
+msgid "I miss you"
+msgstr "我想你"
+
+msgid "my friend..."
+msgstr "我的朋友..."
+
+msgid "Why are you\nalways away?"
+msgstr "你为什么\n总不在?"
+
+msgid "Sup"
+msgstr "嗨"
+
+msgid "What just"
+msgstr "刚才发生了"
+
+msgid "happened?"
+msgstr "什么?"
+
+msgid "Idk"
+msgstr "不知道"
+
+msgid "I have to rest"
+msgstr "我得休息了"
+
+msgid "but not today"
+msgstr "但不是今天"
+
+msgid "Adios."
+msgstr "再见。"
+
+msgid "Forgot something..."
+msgstr "忘了点东西..."
+
+msgid "Am I a joke\nto you?!?!"
+msgstr "你当我是\n开玩笑?!?!"
+
+msgid "My dude"
+msgstr "老兄"
+
+msgid "No mistakes,"
+msgstr "没有错误,"
+
+msgid "only happy\n accidents"
+msgstr "只有快乐的\n 意外"
+
+msgid "I'll just get\nback to work"
+msgstr "我还是\n回去干活吧"
+
+msgid "Predictable twist"
+msgstr "意料之中的反转"
+
+msgid "SENPAI !!!"
+msgstr "前辈!!!"
+
+msgid "SHOWTIME!"
+msgstr "表演时间!"
+
+msgid "In a lucid dream,\nI could walk..."
+msgstr "在清醒梦里,\n我能走路..."
+
+msgid "OH MY GOD!"
+msgstr "天哪!"
+
+msgid "Just a dream..."
+msgstr "只是个梦..."
+
+msgid "I am happy,\nmy friend!"
+msgstr "我很开心,\n朋友!"
+
+msgid "So long and\nthanks for\nall the fish!"
+msgstr "再见了,\n谢谢你送的\n那些鱼!"
+
+msgid "I wish I could"
+msgstr "真希望我能"
+
+msgid "swim all day"
+msgstr "整天游泳"
+
+msgid "GOOD JOB!"
+msgstr "干得好!"
+
+msgid "Mess with\nthe best,"
+msgstr "敢惹高手\n的人,"
+
+msgid "die like\nthe rest."
+msgstr "下场都\n一样。"
+
+msgid "I am busy rn"
+msgstr "我正忙着"
+
+msgid "Thanks, man!"
+msgstr "谢啦,兄弟!"
+
+msgid "I feel so sick!\nI'm dying..."
+msgstr "我好难受!\n快不行了..."
+
+msgid "Need an\nSD card"
+msgstr "需要\nSD 卡"
+
+msgid "Take the red pill"
+msgstr "吃下红色药丸"
+
+msgid "I can joke better"
+msgstr "我讲笑话更好笑"
+
+msgid "All by myself"
+msgstr "孤单一人"
+
+msgid "Don't want"
+msgstr "不想"
+
+msgid "to be"
+msgstr "再这样"
+
+msgid "anymore"
+msgstr "下去了"
+
+msgid "Nevermind"
+msgstr "没关系"
+
+msgid "I'll find"
+msgstr "我会找到"
+
+msgid "Someone like"
+msgstr "一个像"
+
+msgid "youuuuu"
+msgstr "你一样的人~"
+
+msgid "I wish nothing"
+msgstr "我别无所求"
+
+msgid "but the best"
+msgstr "只愿你"
+
+msgid "for you"
+msgstr "一切都好"
+
+msgid "What have I"
+msgstr "我究竟"
+
+msgid "become"
+msgstr "变成了什么"
+
+msgid "My dearest"
+msgstr "我最亲爱的"
+
+msgid "friend"
+msgstr "朋友"
+
+msgid "Everyone"
+msgstr "每个人"
+
+msgid "I know"
+msgstr "我知道"
+
+msgid "goes away"
+msgstr "都会离开"
+
+msgid "in the\n end"
+msgstr "到了\n 最后"
+
+msgid "We could\n have been"
+msgstr "我们本可以\n 一起"
+
+msgid "so good\n together"
+msgstr "多么\n 美好"
+
+msgid "We could\n have lived"
+msgstr "我们本可以\n 永远"
+
+msgid "this dance\n forever"
+msgstr "跳着\n 这支舞"
+
+msgid "But now"
+msgstr "可现在"
+
+msgid "who's gonna"
+msgstr "谁还会"
+
+msgid "dance with"
+msgstr "陪我"
+
+msgid "me?"
+msgstr "跳舞?"
+
+msgid "Please"
+msgstr "求你"
+
+msgid "stay"
+msgstr "留下来"
+
