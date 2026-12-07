@@ -1,0 +1,74 @@
+diff --git a/lib/u8g2/u8g2.h b/lib/u8g2/u8g2.h
+index c37f3b93..730d3bfb 100644
+--- a/lib/u8g2/u8g2.h
++++ b/lib/u8g2/u8g2.h
+@@ -3741,6 +3741,20 @@ void u8g2_SetFont(u8g2_t* u8g2, const uint8_t* font);
+ void u8g2_SetFontMode(u8g2_t* u8g2, uint8_t is_transparent);
+ 
+ uint8_t u8g2_IsGlyph(u8g2_t* u8g2, uint16_t requested_encoding);
++
++/* PocketRF: glyphs missing from the current font (CJK and other non-ASCII
++   text) are drawn and measured by these callbacks when set. u8g2_clear_hook
++   runs after u8g2_ClearBuffer. */
++typedef u8g2_uint_t (*u8g2_fallback_draw_cb)(
++    u8g2_t* u8g2,
++    u8g2_uint_t x,
++    u8g2_uint_t y,
++    uint16_t encoding);
++typedef int8_t (*u8g2_fallback_width_cb)(u8g2_t* u8g2, uint16_t encoding);
++typedef void (*u8g2_clear_cb)(u8g2_t* u8g2);
++extern u8g2_fallback_draw_cb u8g2_fallback_draw;
++extern u8g2_fallback_width_cb u8g2_fallback_width;
++extern u8g2_clear_cb u8g2_clear_hook;
+ int8_t u8g2_GetGlyphWidth(u8g2_t* u8g2, uint16_t requested_encoding);
+ u8g2_uint_t u8g2_DrawGlyph(u8g2_t* u8g2, u8g2_uint_t x, u8g2_uint_t y, uint16_t encoding);
+ int8_t u8g2_GetStrX(u8g2_t* u8g2, const char* s); /* for u8g compatibility */
+diff --git a/lib/u8g2/u8g2_buffer.c b/lib/u8g2/u8g2_buffer.c
+index 45855bd5..5b90a42c 100644
+--- a/lib/u8g2/u8g2_buffer.c
++++ b/lib/u8g2/u8g2_buffer.c
+@@ -43,6 +43,7 @@ void u8g2_ClearBuffer(u8g2_t* u8g2) {
+     cnt *= u8g2->tile_buf_height;
+     cnt *= 8;
+     memset(u8g2->tile_buf_ptr, 0, cnt);
++    if(u8g2_clear_hook != NULL) u8g2_clear_hook(u8g2);
+ }
+ 
+ /*============================================*/
+diff --git a/lib/u8g2/u8g2_font.c b/lib/u8g2/u8g2_font.c
+index 339551ee..41fc425e 100644
+--- a/lib/u8g2/u8g2_font.c
++++ b/lib/u8g2/u8g2_font.c
+@@ -678,10 +678,16 @@ static u8g2_uint_t
+     const uint8_t* glyph_data = u8g2_font_get_glyph_data(u8g2, encoding);
+     if(glyph_data != NULL) {
+         dx = u8g2_font_decode_glyph(u8g2, glyph_data);
++    } else if(u8g2_fallback_draw != NULL) {
++        dx = u8g2_fallback_draw(u8g2, x, y, encoding);
+     }
+     return dx;
+ }
+ 
++u8g2_fallback_draw_cb u8g2_fallback_draw = NULL;
++u8g2_fallback_width_cb u8g2_fallback_width = NULL;
++u8g2_clear_cb u8g2_clear_hook = NULL;
++
+ uint8_t u8g2_IsGlyph(u8g2_t* u8g2, uint16_t requested_encoding) {
+     /* updated to new code */
+     if(u8g2_font_get_glyph_data(u8g2, requested_encoding) != NULL) return 1;
+@@ -691,7 +697,14 @@ uint8_t u8g2_IsGlyph(u8g2_t* u8g2, uint16_t requested_encoding) {
+ /* side effect: updates u8g2->font_decode and u8g2->glyph_x_offset */
+ int8_t u8g2_GetGlyphWidth(u8g2_t* u8g2, uint16_t requested_encoding) {
+     const uint8_t* glyph_data = u8g2_font_get_glyph_data(u8g2, requested_encoding);
+-    if(glyph_data == NULL) return 0;
++    if(glyph_data == NULL) {
++        int8_t w = u8g2_fallback_width != NULL ? u8g2_fallback_width(u8g2, requested_encoding) : 0;
++        if(w > 0) {
++            u8g2->font_decode.glyph_width = w;
++            u8g2->glyph_x_offset = 0;
++        }
++        return w;
++    }
+ 
+     u8g2_font_setup_decode(u8g2, glyph_data);
+     u8g2->glyph_x_offset =

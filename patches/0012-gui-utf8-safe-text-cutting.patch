@@ -1,0 +1,228 @@
+diff --git a/applications/services/gui/elements.c b/applications/services/gui/elements.c
+index f4caf7da..e0ea7702 100644
+--- a/applications/services/gui/elements.c
++++ b/applications/services/gui/elements.c
+@@ -26,6 +26,46 @@ typedef struct {
+     const char* text;
+ } ElementTextBoxLine;
+ 
++/* PocketRF: cut strings only between UTF-8 characters, so CJK text is
++   never split inside a character. */
++static size_t elements_utf8_prev(const char* s, size_t i) {
++    while(i > 0) {
++        i--;
++        if(((uint8_t)s[i] & 0xC0) != 0x80) break;
++    }
++    return i;
++}
++
++static size_t elements_utf8_next(const char* s, size_t i) {
++    if(!s[i]) return i;
++    i++;
++    while(s[i] && ((uint8_t)s[i] & 0xC0) == 0x80) i++;
++    return i;
++}
++
++/* Code point of the UTF-8 character at s and its length in bytes. A byte
++   that does not start a valid sequence stands for itself, as before. */
++static uint16_t elements_utf8_decode(const char* s, size_t* len) {
++    uint8_t b = (uint8_t)s[0];
++    size_t n = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
++    uint32_t cp = n == 1 ? b : (b & (0x3F >> (n - 1)));
++    for(size_t k = 1; k < n; k++) {
++        uint8_t c = (uint8_t)s[k];
++        if((c & 0xC0) != 0x80) {
++            *len = 1;
++            return b;
++        }
++        cp = (cp << 6) | (c & 0x3F);
++    }
++    *len = n;
++    return cp > 0xFFFF ? 0xFFFF : (uint16_t)cp;
++}
++
++static void elements_utf8_drop_last(FuriString* string) {
++    furi_string_left(
++        string, elements_utf8_prev(furi_string_get_cstr(string), furi_string_size(string)));
++}
++
+ void elements_progress_bar(Canvas* canvas, int32_t x, int32_t y, size_t width, float progress) {
+     furi_check(canvas);
+     furi_check((progress >= 0.0f) && (progress <= 1.0f));
+@@ -323,6 +363,7 @@ static size_t
+     } else {
+         result = text_size;
+     }
++    while(result > 0 && result < text_size && ((uint8_t)text[result] & 0xC0) == 0x80) result--;
+ 
+     furi_string_free(str);
+     return result;
+@@ -365,7 +406,7 @@ void elements_multiline_text_aligned(
+         } else if((y + font_height) > canvas_height(canvas)) {
+             line = furi_string_alloc_printf("%.*s...\n", chars_fit, start);
+         } else {
+-            chars_fit -= 1; // account for the dash
++            chars_fit = elements_utf8_prev(start, chars_fit); // account for the dash
+             line = furi_string_alloc_printf("%.*s-\n", chars_fit, start);
+         }
+         canvas_draw_str_aligned(canvas, x, y, horizontal, vertical, furi_string_get_cstr(line));
+@@ -639,9 +680,9 @@ void elements_string_fit_width(Canvas* canvas, FuriString* string, size_t width)
+     if(len_px > width) {
+         width -= canvas_string_width(canvas, "...");
+         do {
+-            furi_string_left(string, furi_string_size(string) - 1);
++            elements_utf8_drop_last(string);
+             len_px = canvas_string_width(canvas, furi_string_get_cstr(string));
+-        } while(len_px > width);
++        } while(len_px > width && furi_string_size(string));
+         furi_string_cat(string, "...");
+     }
+ }
+@@ -665,25 +706,33 @@ void elements_scrollable_text_line(
+             width -= canvas_string_width(canvas, "...");
+         }
+ 
+-        // Calculate scroll size
+-        size_t scroll_size = furi_string_size(line);
++        // Calculate scroll size: characters (not bytes) to scroll over
++        const char* text = furi_string_get_cstr(line);
++        size_t chars = 0;
++        for(size_t i = 0; text[i]; i = elements_utf8_next(text, i)) chars++;
++        size_t scroll_size = chars;
+         size_t right_width = 0;
+-        for(size_t i = scroll_size; i > 0; i--) {
+-            right_width += canvas_glyph_width(canvas, furi_string_get_char(line, i));
++        for(size_t i = furi_string_size(line); i > 0 && scroll_size;) {
++            i = elements_utf8_prev(text, i);
++            FuriString* ch = furi_string_alloc_set_str(text + i);
++            furi_string_left(ch, elements_utf8_next(text, i) - i);
++            right_width += canvas_string_width(canvas, furi_string_get_cstr(ch));
++            furi_string_free(ch);
+             if(right_width > width) break;
+             scroll_size--;
+-            if(!scroll_size) break;
+         }
+         // Ensure that we have something to scroll
+         if(scroll_size) {
+             scroll_size += 3;
+             scroll = scroll % scroll_size;
+-            furi_string_right(line, scroll);
++            size_t offset = 0;
++            for(size_t i = 0; i < scroll; i++) offset = elements_utf8_next(text, offset);
++            furi_string_right(line, offset);
+         }
+ 
+         len_px = canvas_string_width(canvas, furi_string_get_cstr(line));
+-        while(len_px > width) {
+-            furi_string_left(line, furi_string_size(line) - 1);
++        while(len_px > width && furi_string_size(line)) {
++            elements_utf8_drop_last(line);
+             len_px = canvas_string_width(canvas, furi_string_get_cstr(line));
+         }
+ 
+@@ -773,13 +822,20 @@ void elements_text_box(
+             }
+             continue;
+         }
++        size_t ch_len = 1;
++        uint16_t ch = elements_utf8_decode(&text[i], &ch_len);
+         if(text[i] != '\n') {
+-            line_width += canvas_glyph_width(canvas, text[i]);
++            line_width += canvas_glyph_width(canvas, ch);
++        }
++        if(ch_len > 1 && line_width <= width) {
++            i += ch_len - 1;
++            line_len += ch_len - 1;
+         }
+         // Process new line
+         if(text[i] == '\n' || text[i] == '\0' || line_width > width) {
+             if(line_width > width) {
+-                line_width -= canvas_glyph_width(canvas, text[i--]);
++                line_width -= canvas_glyph_width(canvas, ch);
++                i--;
+                 line_len--;
+             }
+             if(text[i] == '\0') {
+@@ -881,28 +937,31 @@ void elements_text_box(
+                     continue;
+                 }
+             }
++            size_t ch_len = 1;
++            uint16_t ch = elements_utf8_decode(&line[i].text[j], &ch_len);
+             if(inverse) {
+                 canvas_draw_box(
+                     canvas,
+                     line[i].x - 1,
+                     line[i].y - line[i].height - 1,
+-                    canvas_glyph_width(canvas, line[i].text[j]) + 1,
++                    canvas_glyph_width(canvas, ch) + 1,
+                     line[i].height + line[i].descender + 2);
+                 canvas_invert_color(canvas);
+-                canvas_draw_glyph(canvas, line[i].x, line[i].y, line[i].text[j]);
++                canvas_draw_glyph(canvas, line[i].x, line[i].y, ch);
+                 canvas_invert_color(canvas);
+             } else {
+                 if((i == line_num - 1) && strip_to_dots) {
+-                    size_t next_symbol_width = canvas_glyph_width(canvas, line[i].text[j]);
++                    size_t next_symbol_width = canvas_glyph_width(canvas, ch);
+                     if((line[i].x + (int32_t)next_symbol_width + (int32_t)dots_width) >
+                        (x + (int32_t)width)) {
+                         canvas_draw_str(canvas, line[i].x, line[i].y, "...");
+                         break;
+                     }
+                 }
+-                canvas_draw_glyph(canvas, line[i].x, line[i].y, line[i].text[j]);
++                canvas_draw_glyph(canvas, line[i].x, line[i].y, ch);
+             }
+-            line[i].x += canvas_glyph_width(canvas, line[i].text[j]);
++            line[i].x += canvas_glyph_width(canvas, ch);
++            j += ch_len - 1;
+         }
+     }
+     canvas_set_font(canvas, FontSecondary);
+diff --git a/applications/services/gui/modules/text_box.c b/applications/services/gui/modules/text_box.c
+index 8b7056a0..4fc6cd70 100644
+--- a/applications/services/gui/modules/text_box.c
++++ b/applications/services/gui/modules/text_box.c
+@@ -109,6 +109,24 @@ static bool text_box_start_of_text_reached(TextBoxModel* model) {
+     return model->text_offset == 0;
+ }
+ 
++/* PocketRF: one UTF-8 character (code point and byte length), so CJK lines
++   are measured right and never broken inside a character. */
++static uint16_t text_box_utf8_decode(const char* s, size_t* len) {
++    uint8_t b = (uint8_t)s[0];
++    size_t n = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
++    uint32_t cp = n == 1 ? b : (b & (0x3F >> (n - 1)));
++    for(size_t k = 1; k < n; k++) {
++        uint8_t c = (uint8_t)s[k];
++        if((c & 0xC0) != 0x80) {
++            *len = 1;
++            return b;
++        }
++        cp = (cp << 6) | (c & 0x3F);
++    }
++    *len = n;
++    return cp > 0xFFFF ? 0xFFFF : (uint16_t)cp;
++}
++
+ static void text_box_seek_next_line(Canvas* canvas, TextBoxModel* model) {
+     size_t line_width = 0;
+ 
+@@ -118,12 +136,14 @@ static void text_box_seek_next_line(Canvas* canvas, TextBoxModel* model) {
+             model->text_offset++;
+             break;
+         } else {
+-            size_t glyph_width = canvas_glyph_width(canvas, symb);
++            size_t symb_len = 1;
++            uint16_t ch = text_box_utf8_decode(&model->text[model->text_offset], &symb_len);
++            size_t glyph_width = canvas_glyph_width(canvas, ch);
+             if(line_width + glyph_width > TEXT_BOX_TEXT_WIDTH) {
+                 break;
+             }
+             line_width += glyph_width;
+-            model->text_offset++;
++            model->text_offset += symb_len;
+         }
+     }
+ }

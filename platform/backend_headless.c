@@ -9,6 +9,7 @@
  *   keyhold <name> <ms>  hold a keyboard key (e.g. keyhold esc 5200)
  *   keydown/keyup <name> press or release a keyboard key (script goes on)
  *   shot <file.pgm>      save the current 128x64 frame
+ *   lcd <file.ppm>       save the LCD image (320x170, as on the device)
  *   mark <text>          log a marker line (to line up logs with the script)
  *   quit                 exit PocketRF (exit code 0)
  */
@@ -180,6 +181,8 @@ void cp0_script_poll(void) {
         }
     } else if(strcmp(cmd, "shot") == 0 && sscanf(line, "%*s %199s", arg) == 1) {
         if(!cp0_io_save_pgm(arg)) FURI_LOG_E(TAG, "cannot write %s", arg);
+    } else if(strcmp(cmd, "lcd") == 0 && sscanf(line, "%*s %199s", arg) == 1) {
+        if(!cp0_io_save_lcd(arg)) FURI_LOG_E(TAG, "cannot write %s", arg);
     } else if(strcmp(cmd, "mark") == 0) {
         FURI_LOG_I(TAG, "MARK %s", line + 4);
     } else if(strcmp(cmd, "quit") == 0) {
