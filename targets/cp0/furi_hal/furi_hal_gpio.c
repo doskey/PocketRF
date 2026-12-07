@@ -84,6 +84,21 @@ static int soc_chip(void) {
     return soc_chip_fd;
 }
 
+/* Who holds a line we could not get (e.g. "pocketrf" from another instance,
+ * a UART or LED driver), for the log. */
+static void soc_holder(uint16_t offset, char* out, size_t out_size) {
+    struct gpio_v2_line_info info;
+    memset(&info, 0, sizeof(info));
+    info.offset = offset;
+    if(ioctl(soc_chip(), GPIO_V2_GET_LINEINFO_IOCTL, &info) != 0) {
+        snprintf(out, out_size, "unknown");
+    } else if(info.consumer[0]) {
+        snprintf(out, out_size, "\"%.*s\"", (int)sizeof(info.consumer), info.consumer);
+    } else {
+        snprintf(out, out_size, "%s", (info.flags & GPIO_V2_LINE_FLAG_USED) ? "a kernel driver" : "nobody");
+    }
+}
+
 static void soc_release(Cp0SocLine* line) {
     if(line->fd >= 0) {
         close(line->fd);
@@ -149,12 +164,17 @@ static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
          * (iButton polls G22, which the NFC Cap overlay holds as CS2) */
         static uint64_t reported;
         if(offset >= 64 || !(reported & (1ull << offset))) {
+            int err = errno;
+            char holder[48] = "";
+            if(err == EBUSY) soc_holder(offset, holder, sizeof(holder));
             FURI_LOG_E(
                 TAG,
-                "request G%u failed: %s%s",
+                "request G%u failed: %s%s%s%s",
                 offset,
-                strerror(errno),
-                offset == 22 && errno == EBUSY ? " (NFC Cap chip select; iButton needs G22 free)" : "");
+                strerror(err),
+                holder[0] ? ", held by " : "",
+                holder,
+                offset == 22 && err == EBUSY ? " (NFC Cap chip select; iButton needs G22 free)" : "");
             if(offset < 64) reported |= 1ull << offset;
         }
         return;

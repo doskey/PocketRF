@@ -496,8 +496,14 @@ static void storage_ext_install_resources(const char* root) {
     resources_dest = root;
     resources_src_len = strlen(src);
     resources_copied = 0;
+    FURI_LOG_I(TAG, "checking resources from %s", src);
+    uint32_t start = furi_get_tick();
     nftw(src, resources_cb, 16, FTW_PHYS);
-    if(resources_copied) FURI_LOG_I(TAG, "installed %u resource files from %s", resources_copied, src);
+    FURI_LOG_I(
+        TAG,
+        "installed %u resource files in %lu ms",
+        resources_copied,
+        (unsigned long)(furi_get_tick() - start));
 }
 
 void storage_ext_init(StorageData* storage) {

@@ -78,7 +78,8 @@ static void nfc_overlay(void) {
     if(access("/usr/bin/dtoverlay", X_OK) != 0) return;
     for(size_t n = 0; n < COUNT_OF(nfc_overlay_names) && access(dev, F_OK) != 0; n++) {
         char cmd[128];
-        snprintf(cmd, sizeof(cmd), "/usr/bin/dtoverlay %s >/dev/null 2>&1", nfc_overlay_names[n]);
+        /* never let a stuck dtoverlay hold up the start */
+        snprintf(cmd, sizeof(cmd), "timeout 5 /usr/bin/dtoverlay %s >/dev/null 2>&1", nfc_overlay_names[n]);
         if(system(cmd) != 0) continue;
         FURI_LOG_I(TAG, "loaded overlay %s for %s", nfc_overlay_names[n], dev);
         for(int i = 0; i < 40 && access(dev, F_OK) != 0; i++) {
@@ -90,7 +91,7 @@ static void nfc_overlay(void) {
 
 /* GPIO14/15 (Cap RF switch / GDO0) are the UART pins; put them back. */
 static bool pins_are_alt5(void) {
-    FILE* p = popen("/usr/bin/pinctrl get 14 2>/dev/null", "r");
+    FILE* p = popen("timeout 2 /usr/bin/pinctrl get 14 2>/dev/null", "r");
     if(!p) return false;
     char line[128] = {0};
     /* The FreeRTOS tick (SIGALRM) interrupts the pipe read: retry on EINTR. */
@@ -114,7 +115,9 @@ void cp0_cap_power_on(void) {
         cap_state = "external";
         return;
     }
+    FURI_LOG_I(TAG, "power on: checking UART pins");
     uart_pins_were_alt5 = access("/usr/bin/pinctrl", X_OK) == 0 && pins_are_alt5();
+    FURI_LOG_I(TAG, "UART pins %s, switching Cap power", uart_pins_were_alt5 ? "alt5" : "not alt5");
     led_set("ext_usb_gpio_fun", false);
     furi_hal_gpio_write(&gpio_ext_pc3, true);
     furi_hal_gpio_init(&gpio_ext_pc3, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
@@ -128,7 +131,9 @@ void cp0_cap_power_on(void) {
     }
     /* both chips answer about 12 ms after power-up; leave margin */
     cp0_sleep_us(30000);
+    FURI_LOG_I(TAG, "NFC overlay");
     nfc_overlay();
+    FURI_LOG_I(TAG, "panel restore");
     cp0_panel_restore();
     FURI_LOG_I(TAG, "Cap power %s", cap_state);
 }
@@ -177,7 +182,7 @@ bool cp0_panel_restore(void) {
 void cp0_cap_power_off(void) {
     if(!cap_powered) return;
     cap_powered = false;
-    if(uart_pins_were_alt5 && system("/usr/bin/pinctrl set 14,15 a5 >/dev/null 2>&1") != 0) {
+    if(uart_pins_were_alt5 && system("timeout 2 /usr/bin/pinctrl set 14,15 a5 >/dev/null 2>&1") != 0) {
     }
     cp0_panel_restore();
 }
