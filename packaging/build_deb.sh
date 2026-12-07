@@ -68,14 +68,18 @@ rm -rf "$STAGE"
 DESTDIR="$STAGE" cmake --install "$BUILD_DIR" >/dev/null
 # APPLaunch layout: binary, .desktop entry and icon under /usr/share/APPLaunch
 mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/share/APPLaunch/bin" "$STAGE/usr/share/APPLaunch/applications" \
-    "$STAGE/usr/share/APPLaunch/share/images" "$STAGE/etc/sudoers.d" "$STAGE/usr/share/doc/$PACKAGE"
+    "$STAGE/usr/share/APPLaunch/share/images" "$STAGE/usr/share/$PACKAGE" "$STAGE/usr/share/doc/$PACKAGE"
 mv "$STAGE/usr/bin/pocketrf" "$STAGE/usr/share/APPLaunch/bin/$BIN_NAME"
 ln -s "../share/APPLaunch/bin/$BIN_NAME" "$STAGE/usr/bin/pocketrf"
 ${STRIP:-$( [[ "$ARCH" == arm64 && "$HOST_ARCH" != arm64 ]] && echo aarch64-linux-gnu-strip || echo strip)} \
     "$STAGE/usr/share/APPLaunch/bin/$BIN_NAME"
 install -m 644 "$HERE/deb/pocketrf.desktop" "$STAGE/usr/share/APPLaunch/applications/pocketrf.desktop"
 install -m 644 "$HERE/deb/images/pocketrf.png" "$STAGE/usr/share/APPLaunch/share/images/pocketrf.png"
-install -m 440 "$HERE/deb/pocketrf.sudoers" "$STAGE/etc/sudoers.d/pocketrf"
+# The sudoers rule ships outside /etc (app stores accept only package-named
+# files there); postinst copies it to /etc/sudoers.d/pocketrf, postrm removes it.
+install -m 644 "$HERE/deb/pocketrf.sudoers" "$STAGE/usr/share/$PACKAGE/pocketrf.sudoers"
+install -m 755 "$HERE/deb/postinst" "$STAGE/DEBIAN/postinst"
+install -m 755 "$HERE/deb/postrm" "$STAGE/DEBIAN/postrm"
 install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
 
