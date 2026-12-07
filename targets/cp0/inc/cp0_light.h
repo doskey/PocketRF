@@ -4,6 +4,11 @@
  * backlight through sysfs. */
 #include <stdint.h>
 
+/** Put the LCD backlight back to the level it had when PocketRF started
+ *  (exit path, no furi calls). The Flipper dims it to 0 when idle, and the
+ *  launcher does not turn it back on. */
+void cp0_light_restore_backlight(void);
+
 /** Called periodically by the IO thread to advance blinking. */
 void cp0_light_tick(void);
 

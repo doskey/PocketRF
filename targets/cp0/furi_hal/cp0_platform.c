@@ -4,6 +4,7 @@
 #include <task.h>
 #include <cp0_usb_gadget.h>
 #include <cp0_cap.h>
+#include <cp0_light.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,6 +168,7 @@ static void cp0_platform_leave(void) {
     /* hand a borrowed USB controller back to the system's own gadget */
     cp0_gadget_stop();
     cp0_cap_power_off();
+    cp0_light_restore_backlight();
     fflush(stdout);
     fflush(stderr);
 }

@@ -18,7 +18,8 @@ static struct {
     char backlight[128];
     int backlight_max;
     int backlight_last;
-} light = {.backlight_last = -1};
+    int backlight_start; /* sysfs level found at start, -1 unknown */
+} light = {.backlight_last = -1, .backlight_start = -1};
 
 static void light_backlight_find(void) {
     const char* base = "/sys/class/backlight";
@@ -55,7 +56,25 @@ static void light_backlight_set(uint8_t value) {
 
 void furi_hal_light_init(void) {
     light_backlight_find();
-    if(light.backlight_max) FURI_LOG_I(TAG, "backlight %s", light.backlight);
+    if(!light.backlight_max) return;
+    FILE* f = fopen(light.backlight, "r");
+    if(f) {
+        if(fscanf(f, "%d", &light.backlight_start) != 1) light.backlight_start = -1;
+        fclose(f);
+    }
+    /* Started while the screen was dark (e.g. after a crash): come back lit. */
+    if(light.backlight_start == 0) light.backlight_start = -1;
+    FURI_LOG_I(TAG, "backlight %s, level %d", light.backlight, light.backlight_start);
+}
+
+void cp0_light_restore_backlight(void) {
+    if(!light.backlight_max) return;
+    int level = light.backlight_start >= 0 ? light.backlight_start :
+                                             light.backlight_max * 6 / 10;
+    FILE* f = fopen(light.backlight, "w");
+    if(!f) return;
+    fprintf(f, "%d", level);
+    fclose(f);
 }
 
 static void light_show(const uint8_t rgb[3]) {
