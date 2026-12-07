@@ -92,6 +92,8 @@ if [ -z "${STORE:-}" ]; then
 fi
 install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
+install -m 644 "$ROOT/README.zh-CN.md" "$STAGE/usr/share/doc/$PACKAGE/README.zh-CN.md"
+install -m 644 "$ROOT/NOTICE" "$STAGE/usr/share/doc/$PACKAGE/NOTICE"
 
 asound="libasound2t64 | libasound2"
 depends="libc6, libdbus-1-3, $asound"
