@@ -1,0 +1,50 @@
+PocketRF
+Copyright (C) 2026 doskey (https://doskey.net)
+
+PocketRF is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 (see LICENSE). It is distributed WITHOUT ANY WARRANTY.
+
+Trademarks
+----------
+PocketRF is an independent project. It is not affiliated with, endorsed by or
+sponsored by Flipper Devices Inc. or M5Stack. "Flipper" and "Flipper Zero" are
+trademarks of Flipper Devices Inc.; "M5Stack" and "Cardputer" are trademarks
+of M5Stack Technology Co., Ltd. These names are used only to describe where
+the applications come from and which hardware PocketRF runs on.
+
+Upstream firmware
+-----------------
+upstream/ (git submodule)
+  Flipper Zero firmware, https://github.com/flipperdevices/flipperzero-firmware
+  Copyright (C) Flipper Devices Inc. and contributors.
+  GNU General Public License v3.0. Its own third-party libraries keep their
+  licences, listed in that repository.
+
+patches/
+  Changes to the upstream firmware, under the same licence (GPLv3).
+
+Third-party code in this repository
+-----------------------------------
+targets/cp0/freertos_port/
+  FreeRTOS Kernel V10.5.1 Linux port, based on the FreeRTOS POSIX port.
+  Copyright (C) 2020 Cambridge Consultants Ltd; Copyright (C) 2021
+  Amazon.com, Inc. or its affiliates. MIT License (text in each file).
+
+targets/cp0/print/printf_tiny.c, printf_tiny.h
+  Copy of the upstream firmware's lib/print/printf_tiny.c.
+  Copyright (C) 2014-2019 Marco Paland, PALANDesign Hannover, Germany.
+  MIT License (text in the file).
+
+Fonts
+-----
+fonts/pocketrf-cjk.bin, fonts/pocketrf-cjk12.bin ("PocketRF CJK")
+  Converted from Fusion Pixel Font, https://github.com/TakWolf/fusion-pixel-font
+  Copyright (c) 2022, TakWolf. SIL Open Font License 1.1, with the Reserved
+  Font Name "Fusion Pixel" (fonts/OFL.txt). This subset is a Modified Version
+  under the OFL and is therefore not named "Fusion Pixel". It is installed as
+  a separate data file, not compiled into the GPLv3 program.
+  Fusion Pixel Font includes glyphs from Ark Pixel Font, Boutique Bitmap 7x7
+  and 9x9, Cubic 11, Galmuri, Miseki Bitmap (all SIL OFL 1.1) and Misaki
+  (free use, copy, modification and redistribution); their licences are in
+  fonts/LICENSES/.
