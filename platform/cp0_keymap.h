@@ -1,23 +1,30 @@
 #pragma once
-/* Linux keycode -> Flipper button / typed character, shared by evdev and SDL. */
+/* Linux keycode -> Flipper button (navigation) / typed character (text entry). */
 #include "cp0_io.h"
 #include <linux/input-event-codes.h>
 #include <stdint.h>
 
 static inline Cp0Key cp0_keymap_button(int code) {
     switch(code) {
+    /* F/X/Z/C sit around the Space key and need no Sym lock. */
     case KEY_UP:
+    case KEY_F:
         return Cp0KeyUp;
     case KEY_DOWN:
+    case KEY_X:
         return Cp0KeyDown;
     case KEY_LEFT:
+    case KEY_Z:
         return Cp0KeyLeft;
     case KEY_RIGHT:
+    case KEY_C:
         return Cp0KeyRight;
     case KEY_ENTER:
     case KEY_KPENTER:
         return Cp0KeyOk;
-    case KEY_ESC:
+    /* Space is right below Enter. Esc is not Back: short press shows a
+     * hint and a 5 s hold exits (cp0_keyboard.c). */
+    case KEY_SPACE:
     case KEY_BACKSPACE:
         return Cp0KeyBack;
     default:

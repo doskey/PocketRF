@@ -1,4 +1,5 @@
 #include "cp0_io.h"
+#include "cp0_keyboard_io.h"
 #include <cp0_gpio.h>
 #include <cp0_platform.h>
 #include <cp0_light.h>
@@ -73,7 +74,6 @@ static struct {
     volatile bool dirty;
     volatile uint32_t led; /* 0x00RRGGBB */
     volatile bool quit;
-    FuriMessageQueue* chars;
     uint16_t lcd[CP0_LCD_WIDTH * CP0_LCD_HEIGHT];
 } cp0_io;
 
@@ -156,6 +156,7 @@ void cp0_io_last_frame(uint8_t out[CP0_FLIPPER_FB_SIZE]) {
 bool cp0_io_save_pgm(const char* path) {
     uint8_t fb[CP0_FLIPPER_FB_SIZE];
     cp0_io_last_frame(fb);
+    cp0_kbd_draw_overlay(fb); /* as on the LCD */
     FILE* f = fopen(path, "wb");
     if(!f) return false;
     fprintf(f, "P5\n%d %d\n255\n", CP0_FLIPPER_WIDTH, CP0_FLIPPER_HEIGHT);
@@ -194,14 +195,6 @@ void cp0_io_key(Cp0Key key, bool pressed) {
     default:
         break;
     }
-}
-
-void cp0_io_char(uint32_t ch) {
-    if(cp0_io.chars) furi_message_queue_put(cp0_io.chars, &ch, 0);
-}
-
-bool cp0_io_char_get(uint32_t* ch) {
-    return cp0_io.chars && furi_message_queue_get(cp0_io.chars, ch, 0) == FuriStatusOk;
 }
 
 /* Async-signal-safe: SIGTERM/SIGINT/SIGHUP take the normal quit path. */
@@ -257,6 +250,7 @@ static int32_t cp0_io_thread(void* context) {
         cp0_io.backend->poll();
         if(cp0_io.backend != &cp0_io_backend_headless) cp0_script_poll();
         cp0_light_tick();
+        if(cp0_kbd_tick()) cp0_io.dirty = true;
         if(cp0_io.quit) {
             FURI_LOG_I(TAG, "quit requested");
             cp0_platform_exit(0);
@@ -267,6 +261,7 @@ static int32_t cp0_io_thread(void* context) {
             memcpy(fb, cp0_io.frame, sizeof(fb));
             cp0_io.dirty = false;
             furi_mutex_release(cp0_io.mutex);
+            cp0_kbd_draw_overlay(fb);
             cp0_io_render(fb);
             cp0_io.backend->present(cp0_io.lcd);
         }
@@ -284,7 +279,7 @@ void cp0_io_start(void) {
         if(strcmp(theme, cp0_themes[i].name) == 0) cp0_io.theme = &cp0_themes[i];
     }
     cp0_io.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
-    cp0_io.chars = furi_message_queue_alloc(64, sizeof(uint32_t));
+    cp0_kbd_init();
     cp0_io.backend = cp0_io_pick_backend();
     cp0_crash_hook = cp0_io_restore;
     if(cp0_io.backend != &cp0_io_backend_headless) cp0_script_open();

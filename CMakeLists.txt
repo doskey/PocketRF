@@ -340,6 +340,7 @@ install(DIRECTORY ${POCKETRF_RES_DIR}/ DESTINATION share/pocketrf/resources)
 # Platform: display/keyboard backends and startup
 set(PLATFORM_SRC
     ${CMAKE_SOURCE_DIR}/platform/cp0_io.c
+    ${CMAKE_SOURCE_DIR}/platform/cp0_keyboard.c
     ${CMAKE_SOURCE_DIR}/platform/backend_fbdev.c
     ${CMAKE_SOURCE_DIR}/platform/cp0_drm.c
     ${CMAKE_SOURCE_DIR}/platform/backend_sdl.c

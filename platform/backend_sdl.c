@@ -1,5 +1,6 @@
 /* Desktop development backend: an SDL2 window showing the CardputerZero LCD. */
 #include "cp0_io.h"
+#include "cp0_keyboard_io.h"
 #include <furi.h>
 
 #ifdef POCKETRF_HAVE_SDL
@@ -85,10 +86,10 @@ static void sdl_poll(void) {
             }
             Cp0Key key = sdl_key(e.key.keysym.sym);
             if(key != Cp0KeyNone) cp0_io_key(key, e.type == SDL_KEYDOWN);
-            if(e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_BACKSPACE) cp0_io_char('\b');
+            if(e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_BACKSPACE) cp0_kbd_type_char((char)'\b');
         } else if(e.type == SDL_TEXTINPUT) {
             for(const char* p = e.text.text; *p; p++) {
-                if((unsigned char)*p < 0x80) cp0_io_char((unsigned char)*p);
+                if((unsigned char)*p < 0x80) cp0_kbd_type_char((char)(unsigned char)*p);
             }
         }
     }

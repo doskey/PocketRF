@@ -1,6 +1,7 @@
 /* Device backend: /dev/fb0 for the picture, evdev for the keyboard. */
 #include "cp0_io.h"
-#include "cp0_keymap.h"
+#include "cp0_keyboard_io.h"
+#include <linux/input.h>
 #include "cp0_drm.h"
 #include <furi.h>
 
@@ -26,13 +27,11 @@ static struct {
     struct fb_fix_screeninfo fix;
     int kbd_fd[MAX_KEYBOARDS];
     size_t kbd_count;
-    bool shift;
     bool bgr;
     uint8_t* saved;
     uint16_t* last; /* last frame written, to skip unchanged rows */
     bool last_valid;
     bool drm;
-    bool ctrl;
 } fbdev = {.fb_fd = -1};
 
 static bool fbdev_is_keyboard(int fd) {
@@ -191,36 +190,13 @@ static void fbdev_present(const uint16_t* rgb565) {
     fbdev.last_valid = fbdev.last != NULL;
 }
 
-static void fbdev_handle_key(int code, int value) {
-    if(code == KEY_LEFTSHIFT || code == KEY_RIGHTSHIFT) {
-        fbdev.shift = value != 0;
-        return;
-    }
-    if(code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) {
-        fbdev.ctrl = value != 0;
-        return;
-    }
-    if(value == 2) return; /* autorepeat: Flipper's input service makes its own */
-    bool pressed = value == 1;
-    if(fbdev.ctrl && code == KEY_Q) {
-        cp0_io_key(Cp0KeyQuit, pressed);
-        return;
-    }
-    Cp0Key key = cp0_keymap_button(code);
-    if(key != Cp0KeyNone) cp0_io_key(key, pressed);
-    if(pressed) {
-        uint32_t ch = cp0_keymap_char(code, fbdev.shift);
-        if(ch) cp0_io_char(ch);
-    }
-}
-
 static void fbdev_poll(void) {
     for(size_t i = 0; i < fbdev.kbd_count; i++) {
         struct input_event ev[32];
         ssize_t n;
         while((n = read(fbdev.kbd_fd[i], ev, sizeof(ev))) > 0) {
             for(ssize_t e = 0; e < n / (ssize_t)sizeof(ev[0]); e++) {
-                if(ev[e].type == EV_KEY) fbdev_handle_key(ev[e].code, ev[e].value);
+                if(ev[e].type == EV_KEY) cp0_kbd_key(ev[e].code, ev[e].value);
             }
         }
     }
