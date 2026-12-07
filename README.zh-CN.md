@@ -1,14 +1,45 @@
-# PocketRF
+<p align="center">
+  <img src="docs/images/logo.png" alt="PocketRF" width="360">
+</p>
 
-[English](README.md)
+<h3 align="center">把 Flipper Zero 的应用装进 Cardputer Zero。</h3>
+
+<p align="center">
+  Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙等工具，<br>
+  来自 Flipper Zero 官方固件，原生运行在 M5Stack Cardputer Zero 上。
+</p>
+
+<p align="center">
+  <a href="#安装">安装</a> ·
+  <a href="#功能">功能</a> ·
+  <a href="#硬件要求">硬件</a> ·
+  <a href="#按键">按键</a> ·
+  <a href="#编译">编译</a> ·
+  <a href="#免责声明">免责声明</a> ·
+  <a href="CONTRIBUTING.md">参与贡献</a>
+  <br>
+  <a href="README.md">English</a> · 简体中文
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="license: GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
+  <img alt="platform: Cardputer Zero (arm64)" src="https://img.shields.io/badge/platform-Cardputer%20Zero%20%28arm64%29-orange">
+  <a href="https://github.com/doskey/PocketRF/releases"><img alt="release" src="https://img.shields.io/github/v/release/doskey/PocketRF"></a>
+  <a href="https://github.com/doskey/PocketRF/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/doskey/PocketRF"></a>
+  <img alt="language: English | 简体中文" src="https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey">
+</p>
+
+<p align="center">
+  <img src="docs/images/main-menu-zh.png" alt="C0 上的 PocketRF 中文主菜单" width="720">
+  <br>
+  <img src="docs/images/menus-en.png" alt="PocketRF 英文菜单" width="720">
+</p>
+
+## 简介
 
 PocketRF 把 Flipper Zero 官方固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面可选英文或简体中文。它直接使用未修改的上游固件（git 子模块），加上少量补丁和一层 Linux 硬件适配。
 
 PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也未获其认可或赞助。"Flipper" 和 "Flipper Zero" 是 Flipper Devices Inc. 的商标，这里只用来说明应用的来源。
-
-![英文主菜单](docs/images/menus-en.png)
-
-![中文主菜单](docs/images/main-menu-zh.png)
 
 ## 免责声明
 

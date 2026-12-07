@@ -1,6 +1,41 @@
-# PocketRF
+<p align="center">
+  <img src="docs/images/logo.png" alt="PocketRF" width="360">
+</p>
 
-[简体中文](README.zh-CN.md)
+<h3 align="center">Flipper Zero apps, in your Cardputer Zero.</h3>
+
+<p align="center">
+  Sub-GHz, NFC, infrared, iButton, Bad USB, U2F, GPIO and Bluetooth tools from the<br>
+  official Flipper Zero firmware, running natively on the M5Stack Cardputer Zero.
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#hardware">Hardware</a> ·
+  <a href="#keys">Keys</a> ·
+  <a href="#build">Build</a> ·
+  <a href="#disclaimer">Disclaimer</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+  <br>
+  English · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="license: GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
+  <img alt="platform: Cardputer Zero (arm64)" src="https://img.shields.io/badge/platform-Cardputer%20Zero%20%28arm64%29-orange">
+  <a href="https://github.com/doskey/PocketRF/releases"><img alt="release" src="https://img.shields.io/github/v/release/doskey/PocketRF"></a>
+  <a href="https://github.com/doskey/PocketRF/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/doskey/PocketRF"></a>
+  <img alt="language: English | 简体中文" src="https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey">
+</p>
+
+<p align="center">
+  <img src="docs/images/main-menu-zh.png" alt="PocketRF main menu on the C0 (Simplified Chinese)" width="720">
+  <br>
+  <img src="docs/images/menus-en.png" alt="PocketRF menus (English)" width="720">
+</p>
+
+## About
 
 PocketRF brings the applications of the official Flipper Zero firmware to the
 M5Stack Cardputer Zero (C0, Raspberry Pi CM0, aarch64 Linux): Sub-GHz, NFC,
@@ -13,10 +48,6 @@ PocketRF is an independent project. It is not affiliated with, endorsed by or
 sponsored by Flipper Devices Inc. or M5Stack. "Flipper" and "Flipper Zero" are
 trademarks of Flipper Devices Inc.; they are used here only to say where the
 applications come from.
-
-![Main menu, English](docs/images/menus-en.png)
-
-![Main menu, Simplified Chinese](docs/images/main-menu-zh.png)
 
 ## Disclaimer
 
