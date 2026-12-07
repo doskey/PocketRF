@@ -86,6 +86,8 @@ app and checks HID key reports).
 | Esc held 5 s | Exits PocketRF | Exits PocketRF |
 | Ctrl+Q | Exits PocketRF | Exits PocketRF |
 
+The same key help is in Settings > Help on the device.
+
 Sym-layer symbols arrive from the keyboard driver as borrowed key codes
 (Sym+E is `KEY_SCROLLLOCK`); PocketRF turns them back into characters with
 the same table as the driver's console keymap, so Sym+E types `_`.
