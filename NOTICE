@@ -16,10 +16,17 @@ the applications come from and which hardware PocketRF runs on.
 Upstream firmware
 -----------------
 upstream/ (git submodule)
-  Flipper Zero firmware, https://github.com/flipperdevices/flipperzero-firmware
-  Copyright (C) Flipper Devices Inc. and contributors.
+  Unleashed Flipper Zero firmware, https://github.com/DarkFlippers/unleashed-firmware
+  based on https://github.com/flipperdevices/flipperzero-firmware
+  Copyright (C) Flipper Devices Inc., the Unleashed developers and contributors.
   GNU General Public License v3.0. Its own third-party libraries keep their
   licences, listed in that repository.
+
+packs/all-the-plugins/ (git submodule)
+  Community apps collected by xMasterX, https://github.com/xMasterX/all-the-plugins
+  Each app keeps its own licence and authors, listed in the app's folder and in
+  that repository. Apps are built as separate plugin files
+  (/usr/lib/pocketrf/fap) and loaded at run time.
 
 patches/
   Changes to the upstream firmware, under the same licence (GPLv3).
