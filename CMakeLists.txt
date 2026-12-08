@@ -143,7 +143,7 @@ if(NOT POCKETRF_GIT_COMMIT)
     set(POCKETRF_GIT_COMMIT "unknown")
 endif()
 string(TIMESTAMP POCKETRF_BUILD_DATE "%d-%m-%Y")
-set(POCKETRF_VERSION "0.1.6")
+set(POCKETRF_VERSION "0.2.0")
 configure_file(${CP0}/inc/version.inc.h.in ${CMAKE_BINARY_DIR}/generated/version.inc.h)
 
 # Protobuf (RPC) version, upstream takes it from the protobuf repo's git tag;
@@ -201,7 +201,7 @@ set(HS ${UP}/lib/heatshrink)
 list(APPEND FLIPPER_LIBS_SRC ${HS}/heatshrink_encoder.c ${HS}/heatshrink_decoder.c)
 list(FILTER FLIPPER_LIBS_SRC EXCLUDE REGEX "/toolbox/profiler\\.c$|/u8g2/u8g2_glue\\.c$")  # Cortex-M DWT cycle counter
 list(APPEND FLIPPER_LIBS_SRC ${UP}/lib/microtar/src/microtar.c)
-foreach(f aes bignum bignum_core ecdsa ecp ecp_curves md md5 platform_util ripemd160 sha1 sha256 des)
+foreach(f aes asn1parse asn1write bignum bignum_core constant_time ecdsa ecp ecp_curves md md5 platform_util ripemd160 sha1 sha256 des)
     list(APPEND FLIPPER_LIBS_SRC ${UP}/lib/mbedtls/library/${f}.c)
 endforeach()
 # Protocol libraries (NFC, Sub-GHz, IR, iButton, JS...) and RPC protobufs
@@ -395,6 +395,13 @@ foreach(entry ${POCKETRF_PLUGINS})
     list(APPEND POCKETRF_PLUGIN_OBJECTS ${obj})
 endforeach()
 set_source_files_properties(${POCKETRF_PLUGIN_OBJECTS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+# Firmware API version (the Z0 api_symbols.csv) and native app ABI tag
+file(STRINGS ${UP}/targets/f7/api_symbols.csv POCKETRF_API_LINE REGEX "^Version,")
+string(REGEX MATCH "([0-9]+)\\.([0-9]+)" _ "${POCKETRF_API_LINE}")
+set(POCKETRF_API_MAJOR ${CMAKE_MATCH_1})
+set(POCKETRF_API_MINOR ${CMAKE_MATCH_2})
+set(POCKETRF_FAP_ABI "pocketrf-fap-1/${CMAKE_SYSTEM_PROCESSOR}")
+message(STATUS "Firmware API ${POCKETRF_API_MAJOR}.${POCKETRF_API_MINOR}, app ABI ${POCKETRF_FAP_ABI}")
 add_executable(pocketrf
     ${CMAKE_SOURCE_DIR}/platform/main.c
     ${UP}/furi/flipper.c
@@ -409,8 +416,27 @@ target_include_directories(pocketrf PRIVATE ${GEN} ${CMAKE_SOURCE_DIR}/platform 
 target_compile_definitions(pocketrf PRIVATE ${POCKETRF_APP_DEFINES}
     POCKETRF_RESOURCES_DIR="${CMAKE_INSTALL_PREFIX}/share/pocketrf/resources"
     POCKETRF_FONTS_DIR="${CMAKE_INSTALL_PREFIX}/share/pocketrf/fonts"
-    POCKETRF_SOURCE_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
-target_link_libraries(pocketrf PRIVATE -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m -Wl,--gc-sections)
+    POCKETRF_SOURCE_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts"
+    POCKETRF_API_MAJOR=${POCKETRF_API_MAJOR}
+    POCKETRF_API_MINOR=${POCKETRF_API_MINOR}
+    POCKETRF_FAP_ABI="${POCKETRF_FAP_ABI}"
+    POCKETRF_FAP_DIR="${CMAKE_INSTALL_PREFIX}/lib/pocketrf/fap")
+# App-pack plugins (.fap/.fal shared objects, scripts/gen_packs.py) resolve the
+# firmware API against this executable, so every library object is kept and
+# exported.
+add_custom_command(
+    OUTPUT ${GEN}/api_keep.c ${GEN}/api_exports.list
+    COMMAND ${CMAKE_COMMAND} -E env NM=${CMAKE_NM} ${Python3_EXECUTABLE}
+        ${CMAKE_SOURCE_DIR}/scripts/gen_api_keep.py ${UP}/targets/f7/api_symbols.csv ${GEN}/api_keep.c
+        $<TARGET_FILE:freertos> $<TARGET_FILE:furi> $<TARGET_FILE:cp0_hal> $<TARGET_FILE:cp0_ble> $<TARGET_FILE:flipper_libs>
+    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/gen_api_keep.py ${UP}/targets/f7/api_symbols.csv
+        freertos furi cp0_hal cp0_ble flipper_libs
+    COMMENT "Firmware API keep-list for app-pack plugins")
+target_sources(pocketrf PRIVATE ${GEN}/api_keep.c)
+target_link_libraries(pocketrf PRIVATE
+    -Wl,--start-group freertos furi cp0_hal cp0_ble flipper_libs -Wl,--end-group m dl -Wl,--gc-sections
+    -Wl,--dynamic-list=${GEN}/api_exports.list)
+set_property(TARGET pocketrf APPEND PROPERTY LINK_DEPENDS ${GEN}/api_exports.list)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(SDL2 QUIET sdl2)
 endif()
@@ -423,6 +449,11 @@ install(TARGETS pocketrf RUNTIME DESTINATION bin)
 # CJK glyphs (fonts/README.md): converted from Fusion Pixel Font, OFL-1.1
 install(FILES fonts/pocketrf-cjk.bin fonts/pocketrf-cjk12.bin fonts/OFL.txt DESTINATION share/pocketrf/fonts)
 install(DIRECTORY fonts/LICENSES DESTINATION share/pocketrf/fonts)
+
+option(POCKETRF_PACKS "App packs as native plugins (target pocketrf_packs)" ON)
+if(POCKETRF_PACKS)
+    include(cmake/packs.cmake)
+endif()
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)

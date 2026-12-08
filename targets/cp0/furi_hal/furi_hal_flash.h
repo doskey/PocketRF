@@ -23,7 +23,11 @@ typedef union {
     } obs[FURI_HAL_FLASH_OB_TOTAL_VALUES];
 } FuriHalFlashRawOptionByteData;
 
+#ifdef __cplusplus
+static_assert(
+#else
 _Static_assert(
+#endif
     sizeof(FuriHalFlashRawOptionByteData) == FURI_HAL_FLASH_OB_RAW_SIZE_BYTES,
     "UpdateManifestOptionByteData size error");
 

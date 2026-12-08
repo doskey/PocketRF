@@ -87,6 +87,21 @@ if [ -z "${STORE:-}" ]; then
     mkdir -p "$STAGE/etc/sudoers.d"
     install -m 440 "$HERE/deb/pocketrf.sudoers" "$STAGE/etc/sudoers.d/pocketrf"
 fi
+# App packs (packs/apps.list) as native plugins under /usr/lib/pocketrf/fap.
+# Apps that do not build or need symbols PocketRF lacks are left out and
+# listed in the report; PACKS=0 skips them.
+if [ "${PACKS:-1}" != 0 ]; then
+    cross=""
+    [[ "$ARCH" == arm64 && "$HOST_ARCH" != arm64 ]] && cross=aarch64-linux-gnu-
+    keep_going=(-k 0)
+    [ -f "$BUILD_DIR/build.ninja" ] || keep_going=(-k)
+    cmake --build "$BUILD_DIR" --target pocketrf_packs -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" \
+        -- "${keep_going[@]}" > "$BUILD_DIR/packs_build.log" 2>&1 || true
+    NM=${cross}nm python3 "$ROOT/scripts/stage_packs.py" --map "$BUILD_DIR/packs_map.txt" --exe "$EXE" \
+        --out "$STAGE/usr/lib/pocketrf/fap" --report "$BUILD_DIR/packs_report.txt"
+    find "$STAGE/usr/lib/pocketrf/fap" \( -name '*.fap' -o -name '*.fal' \) -exec ${cross}strip --strip-unneeded {} +
+    install -m 644 "$BUILD_DIR/packs_report.txt" "$STAGE/usr/share/doc/$PACKAGE/app-packs.txt"
+fi
 install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PACKAGE/README.md"
 install -m 644 "$ROOT/README.zh-CN.md" "$STAGE/usr/share/doc/$PACKAGE/README.zh-CN.md"

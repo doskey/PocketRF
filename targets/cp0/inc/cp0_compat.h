@@ -7,6 +7,13 @@
 #define _ATTRIBUTE(attrs) __attribute__(attrs)
 #endif
 #define FURI_HAL_TARGET_CP0 1
+/* newlib <sys/cdefs.h> names that some apps use */
+#ifndef __packed
+#define __packed __attribute__((packed))
+#endif
+#ifndef __FBSDID
+#define __FBSDID(s) struct __hack
+#endif
 
 /* Flipper code expects malloc() to return zeroed memory and to crash instead of
  * returning NULL. Route upstream allocations through cp0_zalloc without

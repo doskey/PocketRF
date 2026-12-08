@@ -1,13 +1,15 @@
-/* PocketRF builds every app and plugin into the binary, so ARM .fap/.fal ELF
- * files are never loaded:
- *  - .fap apps: any path reports "target mismatch" and the loader shows its
- *    normal error dialog.
- *  - .fal plugins: a path ending in <appid>.fal is served from the built-in
- *    plugin table (CP0_BUILTIN_PLUGINS), so PluginManager, NFC card parsers
- *    and JS modules keep working unchanged. */
+/* Flipper app files on PocketRF:
+ *  - Firmware apps and their plugins are built into the binary. A path ending
+ *    in <appid>.fal is served from the built-in plugin table
+ *    (CP0_BUILTIN_PLUGINS), so PluginManager, NFC card parsers and JS modules
+ *    keep working unchanged.
+ *  - Apps from the app packs are native shared objects with the Flipper's
+ *    file names (.fap, .fal): see cp0_native_fap.c. Flipper Zero (ARM) files
+ *    report "target mismatch" and the loader shows its normal error dialog. */
 #include <flipper_application/flipper_application.h>
 #include <loader/firmware_api/firmware_api.h>
 #include <cp0_builtin_plugins.h>
+#include <cp0_native_fap.h>
 #include <cp0_platform.h>
 
 #include <stdio.h>
@@ -19,6 +21,7 @@
 struct FlipperApplication {
     FlipperApplicationManifest manifest;
     const Cp0BuiltinPlugin* plugin;
+    Cp0NativeFap native; /* loaded app pack file, when not built in */
 };
 
 static const Cp0BuiltinPlugin* builtin_plugin_by_path(const char* path) {
@@ -73,7 +76,7 @@ const char* flipper_application_preload_status_to_string(FlipperApplicationPrelo
     case FlipperApplicationPreloadStatusSuccess:
         return "Success";
     case FlipperApplicationPreloadStatusInvalidFile:
-        return ".fap files are not supported, apps are built in";
+        return "Not a PocketRF app (Flipper Zero files cannot run here)";
     case FlipperApplicationPreloadStatusNotEnoughMemory:
         return "Not enough memory";
     case FlipperApplicationPreloadStatusInvalidManifest:
@@ -114,15 +117,23 @@ void flipper_application_free(FlipperApplication* app) {
 FlipperApplicationPreloadStatus
     flipper_application_preload(FlipperApplication* app, const char* path) {
     app->plugin = builtin_plugin_by_path(path);
-    if(!app->plugin) return FlipperApplicationPreloadStatusTargetMismatch;
-    memset(&app->manifest, 0, sizeof(app->manifest));
-    snprintf(app->manifest.name, sizeof(app->manifest.name), "%s", app->plugin->appid);
-    return FlipperApplicationPreloadStatusSuccess;
+    if(app->plugin) {
+        memset(&app->manifest, 0, sizeof(app->manifest));
+        snprintf(app->manifest.name, sizeof(app->manifest.name), "%s", app->plugin->appid);
+        return FlipperApplicationPreloadStatusSuccess;
+    }
+    return cp0_native_fap_load(&app->native, path, &app->manifest);
 }
 
 FlipperApplicationPreloadStatus
     flipper_application_preload_manifest(FlipperApplication* app, const char* path) {
-    return flipper_application_preload(app, path);
+    app->plugin = builtin_plugin_by_path(path);
+    if(app->plugin) {
+        memset(&app->manifest, 0, sizeof(app->manifest));
+        snprintf(app->manifest.name, sizeof(app->manifest.name), "%s", app->plugin->appid);
+        return FlipperApplicationPreloadStatusSuccess;
+    }
+    return cp0_native_fap_read_manifest(path, &app->manifest);
 }
 
 const FlipperApplicationManifest* flipper_application_get_manifest(FlipperApplication* app) {
@@ -130,23 +141,28 @@ const FlipperApplicationManifest* flipper_application_get_manifest(FlipperApplic
 }
 
 FlipperApplicationLoadStatus flipper_application_map_to_memory(FlipperApplication* app) {
-    return app->plugin ? FlipperApplicationLoadStatusSuccess :
-                         FlipperApplicationLoadStatusUnspecifiedError;
+    if(app->plugin || app->native.handle) return FlipperApplicationLoadStatusSuccess;
+    return FlipperApplicationLoadStatusUnspecifiedError;
 }
 
 FuriThread* flipper_application_alloc_thread(FlipperApplication* app, const char* args) {
-    UNUSED(app);
-    UNUSED(args);
-    furi_crash("fap threads are not supported");
+    furi_check(app->native.app_entry);
+    return furi_thread_alloc_ex(
+        app->manifest.name,
+        cp0_native_fap_stack_size(&app->manifest),
+        app->native.app_entry,
+        (void*)args);
 }
 
 bool flipper_application_is_plugin(FlipperApplication* app) {
-    return app->plugin != NULL;
+    return app->plugin != NULL || app->native.plugin_entry != NULL;
 }
 
 const FlipperAppPluginDescriptor*
     flipper_application_plugin_get_descriptor(FlipperApplication* app) {
-    return app->plugin ? app->plugin->entry_point() : NULL;
+    if(app->plugin) return app->plugin->entry_point();
+    if(app->native.plugin_entry) return app->native.plugin_entry();
+    return NULL;
 }
 
 bool flipper_application_load_name_and_icon(
@@ -154,11 +170,18 @@ bool flipper_application_load_name_and_icon(
     Storage* storage,
     uint8_t** icon_ptr,
     FuriString* item_name) {
-    UNUSED(path);
     UNUSED(storage);
-    UNUSED(icon_ptr);
-    UNUSED(item_name);
-    return false;
+    FlipperApplicationManifest manifest;
+    char real[1024];
+    if(!cp0_native_fap_host_path(furi_string_get_cstr(path), real, sizeof(real))) return false;
+    if(cp0_native_fap_read_manifest(real, &manifest) != FlipperApplicationPreloadStatusSuccess) {
+        return false;
+    }
+    if(manifest.has_icon && icon_ptr && *icon_ptr) {
+        memcpy(*icon_ptr, manifest.icon, FAP_MANIFEST_MAX_ICON_SIZE);
+    }
+    furi_string_set(item_name, manifest.name);
+    return true;
 }
 
 /* JS FFI: firmware API symbols (api_symbols.csv) by name hash, full width. */
