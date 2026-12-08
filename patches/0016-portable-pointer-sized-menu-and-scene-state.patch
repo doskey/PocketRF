@@ -1,0 +1,66 @@
+diff --git a/applications/services/loader/loader_menu.c b/applications/services/loader/loader_menu.c
+index 94d0d9c6a..268dca2a2 100644
+--- a/applications/services/loader/loader_menu.c
++++ b/applications/services/loader/loader_menu.c
+@@ -49,13 +49,28 @@ static void loader_menu_applications_callback(void* context, uint32_t index) {
+     loader_menu_start(name);
+ }
+ 
++/* PocketRF: submenu indexes are 32-bit, too small for a name pointer on
++ * aarch64. The index is the position in FLIPPER_EXTSETTINGS_APPS, or
++ * LOADER_MENU_BUILTIN_SETTING + the position in FLIPPER_SETTINGS_APPS. */
++#define LOADER_MENU_BUILTIN_SETTING (0x10000U)
++
++static const char* loader_menu_setting_name(uint32_t index) {
++    if(index >= LOADER_MENU_BUILTIN_SETTING) {
++        index -= LOADER_MENU_BUILTIN_SETTING;
++        return index < FLIPPER_SETTINGS_APPS_COUNT ? FLIPPER_SETTINGS_APPS[index].name : NULL;
++    }
++    return index < FLIPPER_EXTSETTINGS_APPS_COUNT ? FLIPPER_EXTSETTINGS_APPS[index].name : NULL;
++}
++
+ static void
+     loader_menu_settings_menu_callback(void* context, InputType input_type, uint32_t index) {
+     UNUSED(context);
++    const char* name = loader_menu_setting_name(index);
++    if(!name) return;
+     if(input_type == InputTypeShort) {
+-        loader_menu_start((const char*)index);
++        loader_menu_start(name);
+     } else if(input_type == InputTypeLong) {
+-        archive_favorites_handle_setting_pin_unpin((const char*)index, NULL);
++        archive_favorites_handle_setting_pin_unpin(name, NULL);
+     }
+ }
+ 
+@@ -116,7 +131,7 @@ static void loader_menu_build_submenu(Submenu* submenu, LoaderMenu* loader_menu)
+         submenu_add_item_ex(
+             submenu,
+             FLIPPER_EXTSETTINGS_APPS[i].name,
+-            (uint32_t)FLIPPER_EXTSETTINGS_APPS[i].name,
++            i,
+             loader_menu_settings_menu_callback,
+             loader_menu);
+     }
+@@ -124,7 +139,7 @@ static void loader_menu_build_submenu(Submenu* submenu, LoaderMenu* loader_menu)
+         submenu_add_item_ex(
+             submenu,
+             FLIPPER_SETTINGS_APPS[i].name,
+-            (uint32_t)FLIPPER_SETTINGS_APPS[i].name,
++            LOADER_MENU_BUILTIN_SETTING + i,
+             loader_menu_settings_menu_callback,
+             loader_menu);
+     }
+diff --git a/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c b/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c
+index 231741320..96e8512f2 100644
+--- a/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c
++++ b/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c
+@@ -214,7 +214,7 @@ bool findmy_scene_config_import_on_event(void* context, SceneManagerEvent event)
+                 break;
+             }
+             scene_manager_set_scene_state(
+-                app->scene_manager, FindMySceneConfigImportResult, (uint32_t)error);
++                app->scene_manager, FindMySceneConfigImportResult, (uintptr_t)error);
+             scene_manager_next_scene(app->scene_manager, FindMySceneConfigImportResult);
+         }
+         furi_string_free(path);

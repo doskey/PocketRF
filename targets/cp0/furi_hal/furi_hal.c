@@ -1,5 +1,7 @@
 /* CardputerZero furi_hal bring-up order (mirrors targets/f7/furi_hal/furi_hal.c). */
 #include <furi_hal.h>
+/* No longer in Unleashed's furi_hal_region.h; still part of the CardputerZero HAL. */
+void furi_hal_region_init(void);
 #include <furi.h>
 #include <cp0_cap.h>
 

@@ -8,6 +8,7 @@ extern const ElfApiInterface cp0_static_api_interface;
 
 const ElfApiInterface* const application_api_interface = &cp0_static_api_interface; /* JS */
 const ElfApiInterface* const nfc_application_api_interface = &cp0_static_api_interface;
+const ElfApiInterface* const subghz_application_api_interface = &cp0_static_api_interface;
 
 /* JS modules export their API to other JS modules the same way. */
 const ElfApiInterface js_event_loop_hashtable_api_interface = {0};

@@ -1,5 +1,5 @@
 diff --git a/furi/core/check.h b/furi/core/check.h
-index a2b7dd18..8166b841 100644
+index a2b7dd18e..8166b8418 100644
 --- a/furi/core/check.h
 +++ b/furi/core/check.h
 @@ -24,6 +24,9 @@ extern "C" {

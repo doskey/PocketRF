@@ -1,5 +1,5 @@
 diff --git a/lib/drivers/cc1101_regs.h b/lib/drivers/cc1101_regs.h
-index aaf9062a..a1d9b9df 100644
+index aaf9062a8..a1d9b9df4 100644
 --- a/lib/drivers/cc1101_regs.h
 +++ b/lib/drivers/cc1101_regs.h
 @@ -186,12 +186,18 @@ typedef enum {
@@ -23,10 +23,10 @@ index aaf9062a..a1d9b9df 100644
      CC1101Status status;
      uint8_t status_raw;
 diff --git a/lib/nfc/protocols/mf_ultralight/mf_ultralight.h b/lib/nfc/protocols/mf_ultralight/mf_ultralight.h
-index caf25cee..2d5b8d43 100644
+index faafe37c6..f3bb6af5e 100644
 --- a/lib/nfc/protocols/mf_ultralight/mf_ultralight.h
 +++ b/lib/nfc/protocols/mf_ultralight/mf_ultralight.h
-@@ -151,7 +151,8 @@ typedef struct FURI_PACKED {
+@@ -212,7 +212,8 @@ typedef struct FURI_PACKED {
              bool strg_mod_en                   : 1;
              bool rfui2                         : 1;
              uint8_t mirror_byte                : 2;
@@ -36,10 +36,10 @@ index caf25cee..2d5b8d43 100644
          };
      } mirror;
      uint8_t rfui1;
-@@ -175,6 +176,8 @@ typedef struct FURI_PACKED {
-     uint8_t rfui3[2];
- } MfUltralightConfigPages;
- 
+@@ -239,6 +240,8 @@ typedef struct FURI_PACKED {
+ // Precompiled FAPs reach into this struct directly (page[] above all), and the API minor-version
+ // bump they are loaded against does not force a rebuild. Everything up to auth_attempts must keep
+ // the upstream field order so those offsets stay put; new fields go after it, never in the middle.
 +_Static_assert(sizeof(MfUltralightConfigPages) == 16, "MfUltralightConfigPages must overlay 4 pages");
 +
  typedef struct {

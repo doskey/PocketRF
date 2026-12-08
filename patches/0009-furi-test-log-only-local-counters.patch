@@ -1,124 +1,120 @@
-The event-loop test logs counters from a concurrently running peer.
-Log only the local counts on both backends. All checks and operations stay intact.
-
+diff --git a/applications/debug/unit_tests/tests/furi/furi_event_loop_test.c b/applications/debug/unit_tests/tests/furi/furi_event_loop_test.c
+index 08e0e8ad2..32e556357 100644
 --- a/applications/debug/unit_tests/tests/furi/furi_event_loop_test.c
 +++ b/applications/debug/unit_tests/tests/furi/furi_event_loop_test.c
-@@ -65,11 +65,7 @@
+@@ -65,11 +65,7 @@ static void test_furi_event_loop_producer_message_queue_callback(
      TestFuriEventLoopData* data = context;
      furi_check(data->message_queue == object);
-
+ 
 -    FURI_LOG_I(
 -        TAG,
 -        "producer MessageQueue: %lu %lu",
 -        data->producer.message_queue_count,
 -        data->consumer.message_queue_count);
 +    FURI_LOG_I(TAG, "producer MessageQueue: %lu", data->producer.message_queue_count);
-
+ 
      if(data->producer.message_queue_count == MESSAGE_COUNT / 2) {
          furi_event_loop_unsubscribe(data->producer.event_loop, data->message_queue);
-@@ -105,13 +101,8 @@
+@@ -105,13 +101,8 @@ static void test_furi_event_loop_producer_stream_buffer_callback(
      furi_check(data->stream_buffer == object);
-
+ 
      TestFuriEventLoopThread* producer = &data->producer;
 -    TestFuriEventLoopThread* consumer = &data->consumer;
--
+ 
 -    FURI_LOG_I(
 -        TAG,
 -        "producer StreamBuffer: %lu %lu",
 -        producer->stream_buffer_count,
 -        consumer->stream_buffer_count);
-+
 +    FURI_LOG_I(TAG, "producer StreamBuffer: %lu", producer->stream_buffer_count);
-
+ 
      if(producer->stream_buffer_count == MESSAGE_COUNT / 2) {
          furi_event_loop_unsubscribe(producer->event_loop, data->stream_buffer);
-@@ -147,9 +138,8 @@
+@@ -147,9 +138,8 @@ static void
      furi_check(data->event_flag == object);
-
+ 
      const uint32_t producer_flags = (1UL << data->producer.event_flag_count);
 -    const uint32_t consumer_flags = (1UL << data->consumer.event_flag_count);
--
+ 
 -    FURI_LOG_I(TAG, "producer EventFlag: 0x%06lX 0x%06lX", producer_flags, consumer_flags);
-+
 +    FURI_LOG_I(TAG, "producer EventFlag: 0x%06lX", producer_flags);
-
+ 
      furi_check(furi_event_flag_set(data->event_flag, producer_flags) & producer_flags);
-
-@@ -182,10 +172,8 @@
+ 
+@@ -182,10 +172,8 @@ static void
      furi_check(data->semaphore == object);
-
+ 
      TestFuriEventLoopThread* producer = &data->producer;
 -    TestFuriEventLoopThread* consumer = &data->consumer;
--
+ 
 -    FURI_LOG_I(
 -        TAG, "producer Semaphore: %lu %lu", producer->semaphore_count, consumer->semaphore_count);
-+
 +    FURI_LOG_I(TAG, "producer Semaphore: %lu", producer->semaphore_count);
      furi_check(furi_semaphore_release(data->semaphore) == FuriStatusOk);
-
+ 
      if(producer->semaphore_count == MESSAGE_COUNT / 2) {
-@@ -267,11 +255,7 @@
+@@ -267,11 +255,7 @@ static void test_furi_event_loop_consumer_message_queue_callback(
          furi_message_queue_get(data->message_queue, &data->consumer.message_queue_count, 0) ==
          FuriStatusOk);
-
+ 
 -    FURI_LOG_I(
 -        TAG,
 -        "consumer MessageQueue: %lu %lu",
 -        data->producer.message_queue_count,
 -        data->consumer.message_queue_count);
 +    FURI_LOG_I(TAG, "consumer MessageQueue: %lu", data->consumer.message_queue_count);
-
+ 
      if(data->consumer.message_queue_count == MESSAGE_COUNT / 2) {
          furi_event_loop_unsubscribe(data->consumer.event_loop, data->message_queue);
-@@ -297,7 +281,6 @@
+@@ -297,7 +281,6 @@ static void test_furi_event_loop_consumer_stream_buffer_callback(
      TestFuriEventLoopData* data = context;
      furi_check(data->stream_buffer == object);
-
+ 
 -    TestFuriEventLoopThread* producer = &data->producer;
      TestFuriEventLoopThread* consumer = &data->consumer;
-
+ 
      furi_delay_us(furi_hal_random_get() % 100);
-@@ -307,11 +290,7 @@
+@@ -307,11 +290,7 @@ static void test_furi_event_loop_consumer_stream_buffer_callback(
              data->stream_buffer, &consumer->stream_buffer_count, sizeof(uint32_t), 0) ==
          sizeof(uint32_t));
-
+ 
 -    FURI_LOG_I(
 -        TAG,
 -        "consumer StreamBuffer: %lu %lu",
 -        producer->stream_buffer_count,
 -        consumer->stream_buffer_count);
 +    FURI_LOG_I(TAG, "consumer StreamBuffer: %lu", consumer->stream_buffer_count);
-
+ 
      if(consumer->stream_buffer_count == MESSAGE_COUNT / 2) {
          furi_event_loop_unsubscribe(consumer->event_loop, data->stream_buffer);
-@@ -338,14 +317,13 @@
-
+@@ -338,14 +317,13 @@ static void
+ 
      furi_delay_us(furi_hal_random_get() % 100);
-
+ 
 -    const uint32_t producer_flags = (1UL << data->producer.event_flag_count);
      const uint32_t consumer_flags = (1UL << data->consumer.event_flag_count);
-
+ 
      furi_check(
          furi_event_flag_wait(data->event_flag, consumer_flags, FuriFlagWaitAny, 0) &
          consumer_flags);
-
+ 
 -    FURI_LOG_I(TAG, "consumer EventFlag: 0x%06lX 0x%06lX", producer_flags, consumer_flags);
 +    FURI_LOG_I(TAG, "consumer EventFlag: 0x%06lX", consumer_flags);
-
+ 
      if(data->consumer.event_flag_count == EVENT_FLAG_COUNT / 2) {
          furi_event_loop_unsubscribe(data->consumer.event_loop, data->event_flag);
-@@ -375,13 +353,11 @@
-
+@@ -375,13 +353,11 @@ static void
+ 
      furi_delay_us(furi_hal_random_get() % 100);
-
+ 
 -    TestFuriEventLoopThread* producer = &data->producer;
      TestFuriEventLoopThread* consumer = &data->consumer;
-
+ 
      furi_check(furi_semaphore_acquire(data->semaphore, 0) == FuriStatusOk);
-
+ 
 -    FURI_LOG_I(
 -        TAG, "consumer Semaphore: %lu %lu", producer->semaphore_count, consumer->semaphore_count);
 +    FURI_LOG_I(TAG, "consumer Semaphore: %lu", consumer->semaphore_count);
-
+ 
      if(consumer->semaphore_count == MESSAGE_COUNT / 2) {
          furi_event_loop_unsubscribe(consumer->event_loop, data->semaphore);

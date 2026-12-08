@@ -688,3 +688,22 @@ const FuriHalNfcTechBase furi_hal_nfc_iso15693 = {
             .idle = furi_hal_nfc_iso15693_listener_sleep,
         },
 };
+
+/* Unleashed: choose how the listener decodes reader commands. */
+FuriHalNfcError furi_hal_nfc_iso15693_detect_mode(void) {
+    if(!furi_hal_nfc_iso15693_listener) return FuriHalNfcErrorCommunication;
+    iso15693_parser_detect_mode(furi_hal_nfc_iso15693_listener->parser);
+    return FuriHalNfcErrorNone;
+}
+
+FuriHalNfcError furi_hal_nfc_iso15693_force_1outof4(void) {
+    if(!furi_hal_nfc_iso15693_listener) return FuriHalNfcErrorCommunication;
+    iso15693_parser_force_1outof4(furi_hal_nfc_iso15693_listener->parser);
+    return FuriHalNfcErrorNone;
+}
+
+FuriHalNfcError furi_hal_nfc_iso15693_force_1outof256(void) {
+    if(!furi_hal_nfc_iso15693_listener) return FuriHalNfcErrorCommunication;
+    iso15693_parser_force_1outof256(furi_hal_nfc_iso15693_listener->parser);
+    return FuriHalNfcErrorNone;
+}

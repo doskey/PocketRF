@@ -1,15 +1,15 @@
 diff --git a/applications/settings/about/about.c b/applications/settings/about/about.c
-index e066db25..eb5e2f54 100644
+index efd53f210..44c5946c6 100644
 --- a/applications/settings/about/about.c
 +++ b/applications/settings/about/about.c
-@@ -14,115 +14,47 @@
+@@ -14,58 +14,51 @@
  
  typedef DialogMessageButton (*AboutDialogScreen)(DialogsApp* dialogs, DialogMessage* message);
  
 +/* PocketRF runs on the M5Stack CardputerZero, not on Flipper Zero hardware:
 + * the Flipper Devices address, compliance and certification screens do not
 + * apply to it, so About shows PocketRF's own pages instead. */
- static DialogMessageButton about_screen_product(DialogsApp* dialogs, DialogMessage* message) {
+ static DialogMessageButton product_screen(DialogsApp* dialogs, DialogMessage* message) {
      DialogMessageButton result;
  
 -    FuriString* screen_header = furi_string_alloc_printf(
@@ -28,131 +28,96 @@ index e066db25..eb5e2f54 100644
 -        message, furi_string_get_cstr(screen_header), 0, 0, AlignLeft, AlignTop);
 -    dialog_message_set_text(
 -        message, furi_string_get_cstr(screen_text), 0, 26, AlignLeft, AlignTop);
--    result = dialog_message_show(dialogs, message);
--
--    furi_string_free(screen_header);
--    furi_string_free(screen_text);
--
--    return result;
--}
--
--static DialogMessageButton about_screen_address(DialogsApp* dialogs, DialogMessage* message) {
--    DialogMessageButton result;
--
--    const char* screen_text = "Flipper Devices Inc.\n"
--                              "Suite B #551, 2803\n"
--                              "Philadelphia Pike, Claymont\n"
--                              "DE, USA 19703\n";
--
--    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
--    result = dialog_message_show(dialogs, message);
--
--    return result;
--}
--
--static DialogMessageButton about_screen_compliance(DialogsApp* dialogs, DialogMessage* message) {
--    DialogMessageButton result;
--
--    const char* screen_text = "For all compliance\n"
--                              "certificates, please visit:\n"
--                              "www.flipp.dev/compliance";
--
--    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
--    result = dialog_message_show(dialogs, message);
--
--    return result;
--}
 +    const char* screen_text = "Author: doskey\n"
 +                              "Website: doskey.net\n"
 +                              "Device: Cardputer Zero";
- 
--static DialogMessageButton about_screen_icon1(DialogsApp* dialogs, DialogMessage* message) {
--    DialogMessageButton result;
--
--    dialog_message_set_icon(message, &I_Certification1_103x56, 13, 0);
++
 +    /* x = 2: the LCD's rounded corners clip the first column */
 +    dialog_message_set_header(message, "PocketRF", 2, 1, AlignLeft, AlignTop);
 +    dialog_message_set_text(message, screen_text, 2, 15, AlignLeft, AlignTop);
      result = dialog_message_show(dialogs, message);
+     dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
+     dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
  
+-    furi_string_free(screen_header);
+-    furi_string_free(screen_text);
+-
      return result;
  }
  
--static DialogMessageButton about_screen_icon2(DialogsApp* dialogs, DialogMessage* message) {
-+static DialogMessageButton about_screen_disclaimer(DialogsApp* dialogs, DialogMessage* message) {
+-static DialogMessageButton address_screen(DialogsApp* dialogs, DialogMessage* message) {
++static DialogMessageButton disclaimer_screen(DialogsApp* dialogs, DialogMessage* message) {
      DialogMessageButton result;
  
--    dialog_message_set_icon(message, &I_Certification2_46x33, 15, 10);
--    dialog_message_set_text(
--        message, furi_hal_version_get_mic_id(), 63, 27, AlignLeft, AlignCenter);
--    result = dialog_message_show(dialogs, message);
--
--    return result;
--}
+-    const char* screen_text = "Flipper Devices Inc.\n"
+-                              "Suite B #551, 2803\n"
+-                              "Philadelphia Pike, Claymont\n"
+-                              "DE, USA 19703\n";
 +    const char* screen_text = "For learning and authorized\n"
 +                              "testing only. Obey local\n"
 +                              "laws. Use at your own risk.";
  
--static DialogMessageButton about_screen_cert_china_0(DialogsApp* dialogs, DialogMessage* message) {
--    DialogMessageButton result;
--
--    dialog_message_set_icon(message, &I_CertificationChina0_121x41, 3, 3);
+-    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
 +    dialog_message_set_header(message, "Disclaimer", 2, 1, AlignLeft, AlignTop);
 +    dialog_message_set_text(message, screen_text, 2, 15, AlignLeft, AlignTop);
      result = dialog_message_show(dialogs, message);
++    dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
+     dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
  
      return result;
  }
  
--static DialogMessageButton about_screen_cert_china_1(DialogsApp* dialogs, DialogMessage* message) {
-+static DialogMessageButton about_screen_disclaimer2(DialogsApp* dialogs, DialogMessage* message) {
+-static DialogMessageButton compliance_screen(DialogsApp* dialogs, DialogMessage* message) {
++static DialogMessageButton disclaimer_screen2(DialogsApp* dialogs, DialogMessage* message) {
      DialogMessageButton result;
  
--    dialog_message_set_icon(message, &I_CertificationChina1_124x47, 3, 3);
--    dialog_message_set_text(
--        message, furi_hal_version_get_srrc_id(), 55, 11, AlignLeft, AlignBottom);
--    result = dialog_message_show(dialogs, message);
--
--    return result;
--}
--
--static DialogMessageButton about_screen_cert_taiwan(DialogsApp* dialogs, DialogMessage* message) {
--    DialogMessageButton result;
--
--    dialog_message_set_icon(message, &I_CertificationTaiwan_33x32, 3, 10);
--    dialog_message_set_text(
--        message, furi_hal_version_get_ncc_id(), 39, 30, AlignLeft, AlignBottom);
--    result = dialog_message_show(dialogs, message);
--
--    return result;
--}
--
--static DialogMessageButton about_screen_cert_mexico(DialogsApp* dialogs, DialogMessage* message) {
--    DialogMessageButton result;
+-    const char* screen_text = "For all compliance\n"
+-                              "certificates, please visit:\n"
+-                              "www.flipp.dev/compliance";
 +    const char* screen_text = "Not affiliated with or\n"
 +                              "endorsed by Flipper Devices.\n"
 +                              "Provided as is, without\n"
 +                              "any warranty.";
  
--    dialog_message_set_icon(message, &I_CertificationMexico_98x41, 17, 4);
+-    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
 +    dialog_message_set_text(message, screen_text, 2, 2, AlignLeft, AlignTop);
      result = dialog_message_show(dialogs, message);
+     dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
  
+@@ -104,20 +97,6 @@ static DialogMessageButton unleashed_info_screen2(DialogsApp* dialogs, DialogMes
      return result;
-@@ -198,14 +130,8 @@ static DialogMessageButton about_screen_fw_version(DialogsApp* dialogs, DialogMe
+ }
+ 
+-static DialogMessageButton unleashed_info_screen3(DialogsApp* dialogs, DialogMessage* message) {
+-    DialogMessageButton result;
+-
+-    const char* screen_text = "Community apps included in\nall builds except `c` build\n"
+-                              "For updates and more visit:\n"
+-                              "github.com/DarkFlippers";
+-
+-    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
+-    result = dialog_message_show(dialogs, message);
+-    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
+-
+-    return result;
+-}
+-
+ static DialogMessageButton hw_version_screen(DialogsApp* dialogs, DialogMessage* message) {
+     DialogMessageButton result;
+     FuriString* buffer;
+@@ -190,12 +169,11 @@ static DialogMessageButton fw_version_screen(DialogsApp* dialogs, DialogMessage*
+ }
  
  const AboutDialogScreen about_screens[] = {
-     about_screen_product,
--    about_screen_compliance,
--    about_screen_address,
--    about_screen_icon1,
--    about_screen_icon2,
--    about_screen_cert_china_0,
--    about_screen_cert_china_1,
--    about_screen_cert_taiwan,
--    about_screen_cert_mexico,
-+    about_screen_disclaimer,
-+    about_screen_disclaimer2,
-     about_screen_hw_version,
-     about_screen_fw_version,
- };
++    product_screen,
++    disclaimer_screen,
++    disclaimer_screen2,
+     unleashed_info_screen,
+     unleashed_info_screen2,
+-    unleashed_info_screen3,
+-    product_screen,
+-    compliance_screen,
+-    address_screen,
+     hw_version_screen,
+     fw_version_screen};
+ 

@@ -188,7 +188,7 @@ target_include_directories(cp0_ble PRIVATE ${DBUS_INCLUDE_DIRS})
 target_link_libraries(cp0_ble PUBLIC ${DBUS_LIBRARIES})
 
 # Upstream library files that are replaced by CardputerZero code
-set(POCKETRF_LIB_EXCLUDE "/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$")
+set(POCKETRF_LIB_EXCLUDE "/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$|/drivers/SK6805\\.c$")
 set(GEN ${CMAKE_BINARY_DIR}/generated)
 
 # Upstream support libraries (platform independent C)
@@ -247,7 +247,7 @@ target_link_libraries(flipper_libs PUBLIC furi)
 
 # ---------------------------------------------------------------------------
 # Applications: registry + sources generated from upstream application.fam files
-set(POCKETRF_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake_game" CACHE STRING
+set(POCKETRF_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake,findmy,mfkey,nice_o_code,remote_analyzer,secplus_pin,seed_capturer,subghz_raw_edit" CACHE STRING
     "Comma separated Flipper app ids/packages to build in")
 set(POCKETRF_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
     "App ids left out (no hardware / not applicable on CardputerZero)")

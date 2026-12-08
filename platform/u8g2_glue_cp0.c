@@ -77,3 +77,10 @@ void u8x8_d_st756x_set_contrast(u8x8_t* u8x8, int8_t contrast_offset) {
     (void)u8x8;
     (void)contrast_offset;
 }
+
+/* Unleashed's "LCD inversion" setting flips the Flipper's ST7567 panel.
+ * The CardputerZero draws its own colours, so the setting has no effect. */
+void u8x8_d_st756x_set_inversion(u8x8_t* u8x8, bool arg) {
+    (void)u8x8;
+    (void)arg;
+}

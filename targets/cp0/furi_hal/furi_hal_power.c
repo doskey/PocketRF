@@ -168,12 +168,19 @@ static uint32_t battery_mah(const char* name) {
     return 0;
 }
 
-uint32_t furi_hal_power_get_battery_remaining_capacity(void) {
-    return battery_mah("charge_now");
-}
+/* Without a fuel gauge that reports charge (no charge_full in sysfs), use a
+ * nominal capacity and the percentage, so apps that divide remaining by full
+ * (FindMy's battery level) never divide by zero. */
+#define CP0_NOMINAL_CAPACITY_MAH 1000
 
 uint32_t furi_hal_power_get_battery_full_capacity(void) {
-    return battery_mah("charge_full");
+    uint32_t full = battery_mah("charge_full");
+    return full ? full : CP0_NOMINAL_CAPACITY_MAH;
+}
+
+uint32_t furi_hal_power_get_battery_remaining_capacity(void) {
+    if(battery_mah("charge_full")) return battery_mah("charge_now");
+    return CP0_NOMINAL_CAPACITY_MAH * furi_hal_power_get_pct() / 100;
 }
 
 uint32_t furi_hal_power_get_battery_design_capacity(void) {

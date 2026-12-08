@@ -185,3 +185,13 @@ void* cp0_api_resolve_hash(uint32_t hash) {
     }
     return NULL;
 }
+
+/* Built-in apps have no bundled assets to unpack, so nothing to report. */
+void flipper_application_set_assets_progress_callback(
+    FlipperApplication* app,
+    FlipperApplicationAssetsProgress callback,
+    void* context) {
+    UNUSED(app);
+    UNUSED(callback);
+    UNUSED(context);
+}

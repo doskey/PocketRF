@@ -1,5 +1,5 @@
 diff --git a/applications/services/gui/elements.c b/applications/services/gui/elements.c
-index f4caf7da..e0ea7702 100644
+index e918f2e23..54bd80e37 100644
 --- a/applications/services/gui/elements.c
 +++ b/applications/services/gui/elements.c
 @@ -26,6 +26,46 @@ typedef struct {
@@ -78,7 +78,7 @@ index f4caf7da..e0ea7702 100644
          furi_string_cat(string, "...");
      }
  }
-@@ -665,25 +706,33 @@ void elements_scrollable_text_line(
+@@ -723,25 +764,33 @@ void elements_scrollable_text_line(
              width -= canvas_string_width(canvas, "...");
          }
  
@@ -120,7 +120,7 @@ index f4caf7da..e0ea7702 100644
              len_px = canvas_string_width(canvas, furi_string_get_cstr(line));
          }
  
-@@ -773,13 +822,20 @@ void elements_text_box(
+@@ -842,8 +891,14 @@ void elements_text_box(
              }
              continue;
          }
@@ -134,16 +134,19 @@ index f4caf7da..e0ea7702 100644
 +            i += ch_len - 1;
 +            line_len += ch_len - 1;
          }
-         // Process new line
-         if(text[i] == '\n' || text[i] == '\0' || line_width > width) {
-             if(line_width > width) {
--                line_width -= canvas_glyph_width(canvas, text[i--]);
-+                line_width -= canvas_glyph_width(canvas, ch);
-+                i--;
-                 line_len--;
+         // Remember the last space so an overflow can wrap the whole trailing word.
+         if(text[i] == ' ') {
+@@ -862,7 +917,8 @@ void elements_text_box(
+                     line_len = line_len_at_space;
+                 } else {
+                     // A single word wider than the box: fall back to character wrap.
+-                    line_width -= canvas_glyph_width(canvas, text[i--]);
++                    line_width -= canvas_glyph_width(canvas, ch);
++                    i--;
+                     line_len--;
+                 }
              }
-             if(text[i] == '\0') {
-@@ -881,28 +937,31 @@ void elements_text_box(
+@@ -978,28 +1034,31 @@ void elements_text_box(
                      continue;
                  }
              }
@@ -181,7 +184,7 @@ index f4caf7da..e0ea7702 100644
      }
      canvas_set_font(canvas, FontSecondary);
 diff --git a/applications/services/gui/modules/text_box.c b/applications/services/gui/modules/text_box.c
-index 8b7056a0..4fc6cd70 100644
+index 8b7056a00..4fc6cd701 100644
 --- a/applications/services/gui/modules/text_box.c
 +++ b/applications/services/gui/modules/text_box.c
 @@ -109,6 +109,24 @@ static bool text_box_start_of_text_reached(TextBoxModel* model) {

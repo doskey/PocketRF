@@ -66,6 +66,41 @@ static volatile bool furi_hal_subghz_isolate_follow = false;
 static FuriHalSubGhzPath furi_hal_subghz_isolate_band = FuriHalSubGhzPathIsolate;
 static void furi_hal_subghz_isolate_follow_frequency(void);
 
+/* Unleashed additions: rolling-code counter step, "dangerous" frequency
+ * switch and the external-module amplifier flag. */
+static int32_t cp0_subghz_rolling_counter_mult = 1;
+static bool cp0_subghz_ext_leds_and_amp = true;
+static bool cp0_subghz_dangerous_frequency = false;
+
+int32_t furi_hal_subghz_get_rolling_counter_mult(void) {
+    return cp0_subghz_rolling_counter_mult;
+}
+
+void furi_hal_subghz_set_rolling_counter_mult(int32_t mult) {
+    cp0_subghz_rolling_counter_mult = mult;
+}
+
+void furi_hal_subghz_set_dangerous_frequency(bool state_i) {
+    cp0_subghz_dangerous_frequency = state_i;
+}
+
+void furi_hal_subghz_set_ext_leds_and_amp(bool enabled) {
+    cp0_subghz_ext_leds_and_amp = enabled;
+}
+
+bool furi_hal_subghz_get_ext_leds_and_amp(void) {
+    return cp0_subghz_ext_leds_and_amp;
+}
+
+/* PocketRF has no region lock (see furi_hal_region.c): TX is allowed on
+ * every frequency the CC1101 tunes to, with or without the "dangerous"
+ * setting. */
+bool furi_hal_subghz_is_tx_allowed(uint32_t value) {
+    (void)cp0_subghz_dangerous_frequency;
+    return furi_hal_subghz_is_frequency_valid(value) &&
+           furi_hal_region_is_frequency_allowed(value);
+}
+
 void furi_hal_subghz_set_async_mirror_pin(const GpioPin* pin) {
     furi_hal_subghz.async_mirror_pin = pin;
 }

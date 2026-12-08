@@ -1,5 +1,5 @@
 diff --git a/applications/main/archive/views/archive_browser_view.c b/applications/main/archive/views/archive_browser_view.c
-index 06e3bca2..2d4b68ad 100644
+index 33e460db4..974a59190 100644
 --- a/applications/main/archive/views/archive_browser_view.c
 +++ b/applications/main/archive/views/archive_browser_view.c
 @@ -1,4 +1,5 @@
@@ -8,7 +8,7 @@ index 06e3bca2..2d4b68ad 100644
  #include "toolbox/path.h"
  #include <furi.h>
  #include "archive_browser_view.h"
-@@ -173,6 +174,8 @@ static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
+@@ -367,6 +368,8 @@ static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
                  canvas, 2 + x_offset, 16 + i * FRAME_HEIGHT, ArchiveItemIcons[file_type]);
          }
  
@@ -17,7 +17,7 @@ index 06e3bca2..2d4b68ad 100644
          elements_scrollable_text_line(
              canvas,
              15 + x_offset,
-@@ -181,6 +184,7 @@ static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
+@@ -375,6 +378,7 @@ static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
              str_buf,
              scroll_counter,
              (model->item_idx != idx));
@@ -26,7 +26,7 @@ index 06e3bca2..2d4b68ad 100644
          furi_string_free(str_buf);
      }
 diff --git a/applications/services/gui/canvas.c b/applications/services/gui/canvas.c
-index 2c42f608..cc0b1031 100644
+index 581bc9312..41f228a60 100644
 --- a/applications/services/gui/canvas.c
 +++ b/applications/services/gui/canvas.c
 @@ -6,6 +6,7 @@
@@ -37,7 +37,7 @@ index 2c42f608..cc0b1031 100644
  
  const CanvasFontParameters canvas_font_params[FontTotalNumber] = {
      [FontPrimary] = {.leading_default = 12, .leading_min = 11, .height = 8, .descender = 2},
-@@ -178,8 +179,11 @@ void canvas_set_custom_u8g2_font(Canvas* canvas, const uint8_t* font) {
+@@ -186,8 +187,11 @@ void canvas_set_custom_u8g2_font(Canvas* canvas, const uint8_t* font) {
  void canvas_draw_str(Canvas* canvas, int32_t x, int32_t y, const char* str) {
      furi_check(canvas);
      if(!str) return;
@@ -49,7 +49,7 @@ index 2c42f608..cc0b1031 100644
      u8g2_DrawUTF8(&canvas->fb, x, y, str);
  }
  
-@@ -192,6 +196,7 @@ void canvas_draw_str_aligned(
+@@ -200,6 +204,7 @@ void canvas_draw_str_aligned(
      const char* str) {
      furi_check(canvas);
      if(!str) return;
@@ -57,7 +57,7 @@ index 2c42f608..cc0b1031 100644
      x += canvas->offset_x;
      y += canvas->offset_y;
  
-@@ -210,9 +215,19 @@ void canvas_draw_str_aligned(
+@@ -218,9 +223,19 @@ void canvas_draw_str_aligned(
      }
  
      switch(vertical) {
@@ -79,7 +79,7 @@ index 2c42f608..cc0b1031 100644
      case AlignBottom:
          break;
      case AlignCenter:
-@@ -223,12 +238,15 @@ void canvas_draw_str_aligned(
+@@ -231,12 +246,15 @@ void canvas_draw_str_aligned(
          break;
      }
  
@@ -96,7 +96,7 @@ index 2c42f608..cc0b1031 100644
  }
  
 diff --git a/applications/services/gui/elements.c b/applications/services/gui/elements.c
-index e0ea7702..08005e1e 100644
+index 54bd80e37..4c4e48668 100644
 --- a/applications/services/gui/elements.c
 +++ b/applications/services/gui/elements.c
 @@ -9,6 +9,7 @@
@@ -225,8 +225,8 @@ index e0ea7702..08005e1e 100644
 +    cp0_i18n_suppress(false);
  }
  
- void elements_scrollable_text_line(
-@@ -698,7 +739,8 @@ void elements_scrollable_text_line(
+ void elements_scrollable_text_line_str(
+@@ -756,7 +797,8 @@ void elements_scrollable_text_line(
      furi_check(canvas);
      furi_check(string);
  
@@ -236,7 +236,7 @@ index e0ea7702..08005e1e 100644
  
      size_t len_px = canvas_string_width(canvas, furi_string_get_cstr(line));
      if(len_px > width) {
-@@ -743,6 +785,7 @@ void elements_scrollable_text_line(
+@@ -801,6 +843,7 @@ void elements_scrollable_text_line(
  
      canvas_draw_str(canvas, x, y, furi_string_get_cstr(line));
      furi_string_free(line);
@@ -244,7 +244,7 @@ index e0ea7702..08005e1e 100644
  }
  
  void elements_text_box(
-@@ -756,6 +799,8 @@ void elements_text_box(
+@@ -814,6 +857,8 @@ void elements_text_box(
      const char* text,
      bool strip_to_dots) {
      furi_check(canvas);
@@ -253,17 +253,17 @@ index e0ea7702..08005e1e 100644
  
      ElementTextBoxLine line[ELEMENTS_MAX_LINES_NUM];
      bool bold = false;
-@@ -965,4 +1010,5 @@ void elements_text_box(
+@@ -1062,4 +1107,5 @@ void elements_text_box(
          }
      }
      canvas_set_font(canvas, FontSecondary);
 +    cp0_i18n_suppress(false);
  }
 diff --git a/applications/services/gui/modules/file_browser.c b/applications/services/gui/modules/file_browser.c
-index 477e1fb7..fdf074e6 100644
+index ae03aa0d0..51adaa0f4 100644
 --- a/applications/services/gui/modules/file_browser.c
 +++ b/applications/services/gui/modules/file_browser.c
-@@ -6,6 +6,7 @@
+@@ -7,6 +7,7 @@
  #include <toolbox/path.h>
  
  #include <furi.h>
@@ -271,7 +271,7 @@ index 477e1fb7..fdf074e6 100644
  #include <furi_hal_resources.h>
  
  #include <core/check.h>
-@@ -549,6 +550,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+@@ -647,6 +648,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
              canvas_draw_icon(
                  canvas, 2, Y_OFFSET + 1 + i * FRAME_HEIGHT, BrowserItemIcons[item_type]);
          }
@@ -279,7 +279,7 @@ index 477e1fb7..fdf074e6 100644
          elements_scrollable_text_line(
              canvas,
              15,
-@@ -557,6 +559,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+@@ -655,6 +657,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
              filename,
              scroll_counter,
              (model->item_idx != idx));
@@ -288,21 +288,21 @@ index 477e1fb7..fdf074e6 100644
  
      if(show_scrollbar) {
 diff --git a/applications/services/gui/modules/menu.c b/applications/services/gui/modules/menu.c
-index 5e9452b5..945bc8aa 100644
+index a988e4103..b80ad040e 100644
 --- a/applications/services/gui/modules/menu.c
 +++ b/applications/services/gui/modules/menu.c
-@@ -4,6 +4,8 @@
+@@ -3,6 +3,8 @@
+ #include <gui/elements.h>
  #include <assets_icons.h>
  #include <furi.h>
- #include <m-array.h>
 +#include <cp0_i18n.h>
 +#include <cp0_cjk.h>
  
- struct Menu {
-     View* view;
-@@ -30,6 +32,14 @@ static void menu_process_up(Menu* menu);
- static void menu_process_down(Menu* menu);
- static void menu_process_ok(Menu* menu);
+ #define TAG "Menu"
+ 
+@@ -29,6 +31,14 @@ struct Menu {
+     FuriTimer* scroll_timer;
+ };
  
 +/* Chinese labels use the large CJK glyphs (24 LCD pixels), so they match
 + * the size of the Latin labels next to them. */
@@ -315,31 +315,17 @@ index 5e9452b5..945bc8aa 100644
  static void menu_draw_callback(Canvas* canvas, void* _model) {
      MenuModel* model = _model;
  
-@@ -45,19 +55,19 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
-         shift_position = (0 + position + items_count - 1) % items_count;
-         item = MenuItemArray_get(model->items, shift_position);
-         canvas_draw_icon_animation(canvas, 4, 3, item->icon);
--        canvas_draw_str(canvas, 22, 14, item->label);
-+        menu_draw_label(canvas, 22, 14, item->label);
-         // Second line main
-         canvas_set_font(canvas, FontPrimary);
-         shift_position = (1 + position + items_count - 1) % items_count;
-         item = MenuItemArray_get(model->items, shift_position);
-         canvas_draw_icon_animation(canvas, 4, 25, item->icon);
--        canvas_draw_str(canvas, 22, 36, item->label);
-+        menu_draw_label(canvas, 22, 36, item->label);
-         // Third line
-         canvas_set_font(canvas, FontSecondary);
-         shift_position = (2 + position + items_count - 1) % items_count;
-         item = MenuItemArray_get(model->items, shift_position);
-         canvas_draw_icon_animation(canvas, 4, 47, item->icon);
--        canvas_draw_str(canvas, 22, 58, item->label);
-+        menu_draw_label(canvas, 22, 58, item->label);
-         // Frame and scrollbar
+@@ -45,7 +55,7 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
+                 &model->items[(model->position + model->count + i - 1) % model->count];
+             canvas_set_font(canvas, i == 1 ? FontPrimary : FontSecondary);
+             canvas_draw_icon_animation(canvas, 4, 3 + 22 * i, item->icon);
+-            canvas_draw_str(canvas, 22, 14 + 22 * i, item->label);
++            menu_draw_label(canvas, 22, 14 + 22 * i, item->label);
+         }
          elements_frame(canvas, 0, 21, 128 - 5, 21);
-         elements_scrollbar(canvas, position, items_count);
+         elements_scrollbar(canvas, model->position, model->count);
 diff --git a/applications/services/gui/modules/text_box.c b/applications/services/gui/modules/text_box.c
-index 4fc6cd70..d05b3b12 100644
+index 4fc6cd701..d05b3b122 100644
 --- a/applications/services/gui/modules/text_box.c
 +++ b/applications/services/gui/modules/text_box.c
 @@ -2,6 +2,7 @@
@@ -405,7 +391,7 @@ index 4fc6cd70..d05b3b12 100644
          },
          true);
 diff --git a/applications/services/gui/modules/text_input.c b/applications/services/gui/modules/text_input.c
-index 2cb36cff..693a613a 100644
+index 2cb36cff5..693a613a6 100644
 --- a/applications/services/gui/modules/text_input.c
 +++ b/applications/services/gui/modules/text_input.c
 @@ -2,6 +2,7 @@
@@ -427,7 +413,7 @@ index 2cb36cff..693a613a 100644
      canvas_set_font(canvas, FontKeyboard);
  
 diff --git a/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c b/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c
-index 866aad81..1b6fd42a 100644
+index 866aad815..1b6fd42a2 100644
 --- a/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c
 +++ b/applications/services/gui/modules/widget_elements/widget_element_text_scroll.c
 @@ -1,6 +1,7 @@
@@ -501,7 +487,7 @@ index 866aad81..1b6fd42a 100644
      WidgetElement* text_scroll = malloc(sizeof(WidgetElement));
      text_scroll->parent = NULL;
 diff --git a/applications/services/loader/loader.c b/applications/services/loader/loader.c
-index 94d54b94..4cf6ec97 100644
+index 50617fce9..7193bec49 100644
 --- a/applications/services/loader/loader.c
 +++ b/applications/services/loader/loader.c
 @@ -3,6 +3,7 @@
@@ -512,7 +498,7 @@ index 94d54b94..4cf6ec97 100644
  #include <assets_icons.h>
  
  #include <dialogs/dialogs.h>
-@@ -431,6 +432,7 @@ static void loader_start_internal_app(
+@@ -463,6 +464,7 @@ static void loader_start_internal_app(
      loader->app.thread =
          furi_thread_alloc_ex(app->name, app->stack_size, app->app, loader->app.args);
      furi_thread_set_appid(loader->app.thread, app->appid);
@@ -520,7 +506,7 @@ index 94d54b94..4cf6ec97 100644
  
      loader_start_app_thread(loader, app->flags);
  }
-@@ -775,6 +777,7 @@ static void loader_do_app_closed(Loader* loader) {
+@@ -1029,6 +1031,7 @@ static void loader_do_app_closed(Loader* loader) {
      }
  
      furi_string_free(loader->app.launch_path);

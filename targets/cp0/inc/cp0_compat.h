@@ -47,3 +47,22 @@ int cp0_putchar(int ch);
 #ifndef __REV
 #define __REV(x) __builtin_bswap32(x)
 #endif
+
+/* CMSIS/STM32 helpers that Flipper apps get through the STM32 headers
+ * (Unleashed uses them in the Sub-GHz and NFC apps). */
+#ifndef SET_BIT
+#define SET_BIT(REG, BIT)   ((REG) |= (BIT))
+#define CLEAR_BIT(REG, BIT) ((REG) &= ~(BIT))
+#define READ_BIT(REG, BIT)  ((REG) & (BIT))
+#endif
+#ifndef WRITE_REG
+#define WRITE_REG(REG, VAL)                    ((REG) = (VAL))
+#define READ_REG(REG)                          ((REG))
+#define MODIFY_REG(REG, CLEARMASK, SETMASK)    WRITE_REG((REG), (((READ_REG(REG)) & (~(CLEARMASK))) | (SETMASK)))
+#endif
+#ifndef __COMPILER_BARRIER
+#define __COMPILER_BARRIER() __atomic_signal_fence(__ATOMIC_SEQ_CST)
+#endif
+#ifndef __REV16
+#define __REV16(x) ((uint32_t)((((uint32_t)(x) & 0xFF00FF00u) >> 8) | (((uint32_t)(x) & 0x00FF00FFu) << 8)))
+#endif
