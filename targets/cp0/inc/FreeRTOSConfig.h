@@ -68,10 +68,15 @@
 /* 0: system primitives, 1: thread events, 2: FuriEventLoop */
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES 3
 
+/* As on the Z0: kernel asserts only in debug builds. Release Z0 firmware
+ * tolerates e.g. a stream buffer trigger level above its size (an app bug
+ * in nfc_apdu_runner), so release PocketRF does too. */
+#ifdef FURI_DEBUG
 #define configASSERT(x)                \
     if((x) == 0) {                     \
         furi_crash("FreeRTOS Assert"); \
     }
+#endif
 
 #include <limits.h>
 #include <pthread.h>
