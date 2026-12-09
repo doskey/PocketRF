@@ -1,6 +1,8 @@
 # App-pack apps built as PocketRF plugins (scripts/gen_packs.py).
 # <directory in packs/all-the-plugins> <appid>
 # Left out: apps that need Z0 GPIO-header hardware, 125 kHz RFID and iButton.
+# Also left out (crash or do not run on C0, Doskey 2026-12-09): catacombs, doom2,
+# flipcraft, furious_birds, reaction, schip.
 # WiFi-board (ESP32/ESP8266) apps are listed in packs/README.md for later.
 
 # Bluetooth
@@ -23,24 +25,20 @@ apps_source_code/flipper-asteroids asteroids
 base_pack/blackjack blackjack
 base_pack/bomberduck bomberduck
 non_catalog_apps/bounce bounce
-non_catalog_apps/FlipperCatacombs catacombs
 non_catalog_apps/chess chess
 non_catalog_apps/chess_clock chess_clock
 non_catalog_apps/citybloxx citybloxx
 apps_source_code/color_guess color_guess
 apps_source_code/dice dice_app
 base_pack/doom doom
-non_catalog_apps/mazeofdoom doom2
 non_catalog_apps/drifter drifter
 non_catalog_apps/DVD-Bounce dvd_bounce
 non_catalog_apps/etch-a-sketch etch
 non_catalog_apps/flipper-fighter-jet fighterjet
 base_pack/flappy_bird flappy_bird
-non_catalog_apps/flipcraft flipcraft
 non_catalog_apps/flipjump flipjump
 non_catalog_apps/flipper_hero flipper_hero
 apps_source_code/flipper_pong flipper_pong
-non_catalog_apps/furious-birds furious_birds
 base_pack/game15 game15
 base_pack/game_2048 game_2048
 non_catalog_apps/vexed game_vexed
@@ -71,11 +69,9 @@ apps_source_code/racegame racegame
 non_catalog_apps/sokoban racso_sokoban
 non_catalog_apps/ultimate_tic_tac_toe racso_ultimate_tic_tac_toe
 non_catalog_apps/zero racso_zero
-apps_source_code/fz-reaction-game reaction
 apps_source_code/reversi reversi
 apps_source_code/rootoflife roots_of_life
 apps_source_code/rubiks_cube_scrambler rubiks_cube_scrambler
-non_catalog_apps/schip schip
 apps_source_code/scorched_tanks scorched_tanks
 non_catalog_apps/secret_toggle secret_toggle
 non_catalog_apps/SimonSays simon_says

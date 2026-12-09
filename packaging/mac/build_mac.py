@@ -64,6 +64,12 @@ def version():
                   env=dict(os.environ, TZ='UTC'))
     ver = f'{base}+git{date}.{sha}'
     dirty = output('git', 'status', '--porcelain', '--ignore-submodules=dirty')
+    if os.environ.get('RELEASE'):
+        # RELEASE=1: plain version for a published release, committed tree only.
+        if dirty:
+            raise RuntimeError('RELEASE=1 needs a clean tree (commit first).')
+        print('Release build, version', base, flush=True)
+        return base, sha
     if dirty:
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')
         ver += f'.dirty{stamp}'
