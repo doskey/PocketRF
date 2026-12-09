@@ -355,8 +355,10 @@ add_custom_command(
     OUTPUT ${GEN}/i18n_zh_hans.c
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py
         ${CMAKE_SOURCE_DIR}/i18n/zh_Hans.po zh_hans ${GEN}/i18n_zh_hans.c
+        --extra ${CMAKE_SOURCE_DIR}/i18n/packs/zh_Hans.po
         --font ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
     DEPENDS ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py ${CMAKE_SOURCE_DIR}/i18n/zh_Hans.po
+        ${CMAKE_SOURCE_DIR}/i18n/packs/zh_Hans.po
         ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
     COMMENT "i18n: zh_Hans catalog")
 

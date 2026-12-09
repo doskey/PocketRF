@@ -448,41 +448,41 @@ msgstr "未定义按键码: %s"
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:86
 #, c-format
 msgid "Invalid number %s"
-msgstr ""
+msgstr "无效数字 %s"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:71
 #, c-format
 msgid "Invalid string %s"
-msgstr ""
+msgstr "无效字符串 %s"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:109
 #, c-format
 msgid "Invalid altchar %s"
-msgstr ""
+msgstr "无效 altchar %s"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:121
 #, c-format
 msgid "Invalid altstring %s"
-msgstr ""
+msgstr "无效 altstring %s"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:131
 msgid "Too many keys are held"
-msgstr ""
+msgstr "按住的键太多"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:151
 #, c-format
 msgid "Unknown keycode for %s"
-msgstr ""
+msgstr "%s 键码未知"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:159
 msgid "No keys are held"
-msgstr ""
+msgstr "没有按住的键"
 
 #. ducky_error
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:226
@@ -490,7 +490,7 @@ msgstr ""
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:248
 #, c-format
 msgid "Invalid Number %s"
-msgstr ""
+msgstr "无效数字 %s"
 
 #: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:257
 msgid "REM"
@@ -1733,12 +1733,12 @@ msgstr "静音"
 #. infrared_brute_force_add_record
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_audio.c:52
 msgid "Play"
-msgstr ""
+msgstr "播放"
 
 #. infrared_brute_force_add_record
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_audio.c:78
 msgid "Prev"
-msgstr ""
+msgstr "上一首"
 
 #. dialog_message_set_buttons, elements_button_right, infrared_brute_force_add_record
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_audio.c:91
@@ -1765,7 +1765,7 @@ msgstr ""
 #. button_panel_add_label
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_audio.c:117
 msgid "Audio player"
-msgstr ""
+msgstr "音频播放器"
 
 #. EXT_PATH
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_projector.c:10
@@ -1775,7 +1775,7 @@ msgstr ""
 #. button_panel_add_label
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_projector.c:66
 msgid "Projector"
-msgstr ""
+msgstr "投影仪"
 
 #. EXT_PATH
 #: upstream/applications/main/infrared/scenes/infrared_scene_universal_tv.c:10
@@ -1857,7 +1857,7 @@ msgstr ""
 #: upstream/applications/main/nfc/api/mosgortrans/mosgortrans_util.c:990
 #: upstream/applications/main/nfc/plugins/supported_cards/social_moscow.c:272
 msgid "Ground"
-msgstr ""
+msgstr "地线"
 
 #. furi_string_cat_printf
 #: upstream/applications/main/nfc/api/mosgortrans/mosgortrans_util.c:483
@@ -2022,7 +2022,7 @@ msgstr ""
 #: upstream/applications/main/nfc/api/mosgortrans/mosgortrans_util.c:1115
 #, c-format
 msgid "Transport: %s"
-msgstr ""
+msgstr "传输: %s"
 
 #. furi_string_cat_printf
 #: upstream/applications/main/nfc/api/mosgortrans/mosgortrans_util.c:916
@@ -2059,7 +2059,7 @@ msgstr ""
 #. furi_string_cat
 #: upstream/applications/main/nfc/api/mosgortrans/mosgortrans_util.c:1043
 msgid "Single"
-msgstr ""
+msgstr "单次"
 
 #. furi_string_cat
 #: upstream/applications/main/nfc/api/mosgortrans/mosgortrans_util.c:1046
@@ -2100,14 +2100,14 @@ msgstr ""
 #: upstream/applications/main/nfc/helpers/mf_classic_key_cache.c:121
 #, c-format
 msgid "Key A sector %d"
-msgstr ""
+msgstr "扇区 %d 的 A 密钥"
 
 #. furi_string_printf
 #: upstream/applications/main/nfc/helpers/mf_classic_key_cache.c:77
 #: upstream/applications/main/nfc/helpers/mf_classic_key_cache.c:130
 #, c-format
 msgid "Key B sector %d"
-msgstr ""
+msgstr "扇区 %d 的 B 密钥"
 
 #. furi_string_printf
 #: upstream/applications/main/nfc/helpers/mfkey32_logger.c:130
@@ -2119,7 +2119,7 @@ msgstr ""
 #: upstream/applications/main/nfc/helpers/mfkey32_logger.c:171
 #, c-format
 msgid "Sector %d, key %c\n"
-msgstr ""
+msgstr "扇区 %d, 密钥 %c\n"
 
 #: upstream/applications/main/nfc/helpers/nfc_emv_parser.c:4
 msgid "Flipper EMV resources"
@@ -2301,7 +2301,7 @@ msgstr "::: ... 可读服务\n||| ... 已锁定服务\n"
 #: upstream/applications/main/nfc/helpers/protocol_support/felica/felica_render.c:192
 #, c-format
 msgid "-----Block 0x%02X-----\n"
-msgstr ""
+msgstr "-----块 0x%02X-----\n"
 
 #. furi_string_cat_printf
 #: upstream/applications/main/nfc/helpers/protocol_support/iso14443_3a/iso14443_3a_render.c:11
@@ -2522,13 +2522,13 @@ msgstr "::::::::::::::::::[锁定位]:::::::::::::::::::\n"
 #: upstream/applications/main/nfc/helpers/protocol_support/iso15693_3/iso15693_3_render.c:91
 #, c-format
 msgid "DSFID: %s locked\n"
-msgstr ""
+msgstr "DSFID: %s 已锁定\n"
 
 #. furi_string_cat_printf
 #: upstream/applications/main/nfc/helpers/protocol_support/iso15693_3/iso15693_3_render.c:96
 #, c-format
 msgid "AFI: %s locked\n"
-msgstr ""
+msgstr "AFI: %s 已锁定\n"
 
 #: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic.c:11
 msgid "MfClassicApp"
@@ -2951,13 +2951,13 @@ msgstr ""
 #: upstream/applications/main/nfc/helpers/protocol_support/slix/slix_render.c:30
 #, c-format
 msgid "EAS: %s locked\n"
-msgstr ""
+msgstr "EAS: %s 已锁定\n"
 
 #. furi_string_cat_printf
 #: upstream/applications/main/nfc/helpers/protocol_support/slix/slix_render.c:35
 #, c-format
 msgid "PPL: %s locked\n"
-msgstr ""
+msgstr "PPL: %s 已锁定\n"
 
 #. furi_string_cat
 #: upstream/applications/main/nfc/helpers/protocol_support/slix/slix_render.c:39
@@ -3060,7 +3060,7 @@ msgstr ""
 #. furi_string_cat_printf
 #: upstream/applications/main/nfc/plugins/supported_cards/aic.c:555
 msgid "Invalid"
-msgstr ""
+msgstr "无效"
 
 #. furi_string_printf
 #: upstream/applications/main/nfc/plugins/supported_cards/aic.c:580
@@ -3997,7 +3997,7 @@ msgstr ""
 #: upstream/applications/main/nfc/plugins/supported_cards/ndef.c:336
 #: upstream/applications/main/nfc/plugins/supported_cards/ndef.c:351
 msgid "Phone"
-msgstr ""
+msgstr "手机"
 
 #: upstream/applications/main/nfc/plugins/supported_cards/ndef.c:339
 #: upstream/applications/main/nfc/plugins/supported_cards/ndef.c:355
@@ -5515,7 +5515,7 @@ msgstr ""
 #: upstream/applications/main/subghz/views/subghz_read_raw.c:103
 #, c-format
 msgid "%zu spl."
-msgstr ""
+msgstr "%zu 采样"
 
 #. dialog_ex_set_right_button_text, elements_button_left
 #: upstream/applications/main/subghz/views/subghz_read_raw.c:307
@@ -5542,7 +5542,7 @@ msgstr "录制"
 #: upstream/applications/main/subghz/views/subghz_read_raw.c:461
 #: upstream/applications/main/subghz/views/subghz_read_raw.c:520
 msgid "0 spl."
-msgstr ""
+msgstr "0 采样"
 
 #. furi_string_set
 #: upstream/applications/main/subghz/views/subghz_read_raw.c:541
@@ -5794,7 +5794,7 @@ msgstr ""
 #. snprintf
 #: upstream/applications/services/gui/modules/byte_input.c:274
 msgid "Selected index"
-msgstr ""
+msgstr "选中序号"
 
 #. canvas_draw_str_aligned
 #: upstream/applications/services/gui/modules/byte_input.c:707
@@ -5855,23 +5855,23 @@ msgstr ""
 
 #: upstream/applications/services/input/input.c:70
 msgid "Press"
-msgstr ""
+msgstr "按下"
 
 #: upstream/applications/services/input/input.c:72
 msgid "Release"
-msgstr ""
+msgstr "松开"
 
 #: upstream/applications/services/input/input.c:74
 msgid "Short"
-msgstr ""
+msgstr "短按"
 
 #: upstream/applications/services/input/input.c:76
 msgid "Long"
-msgstr ""
+msgstr "长按"
 
 #: upstream/applications/services/input/input.c:78
 msgid "Repeat"
-msgstr ""
+msgstr "重复"
 
 #: upstream/applications/services/loader/loader.c:14
 msgid "Loader"
@@ -7177,7 +7177,7 @@ msgstr ""
 
 #: upstream/applications/system/js_app/js_app.c:11
 msgid "JS app"
-msgstr ""
+msgstr "JS 应用"
 
 #. furi_string_printf
 #: upstream/applications/system/js_app/js_app.c:40
@@ -7263,24 +7263,24 @@ msgstr ""
 #: upstream/applications/system/js_app/js_thread.c:34
 #, c-format
 msgid "err %s "
-msgstr ""
+msgstr "错误 %s "
 
 #. PREPEND_JS_ERROR_AND_RETURN
 #: upstream/applications/system/js_app/js_value.c:67
 #, c-format
 msgid "expected %s"
-msgstr ""
+msgstr "期望 %s"
 
 #. PREPEND_JS_EXPECTED_ERROR_AND_RETURN
 #: upstream/applications/system/js_app/js_value.c:214
 msgid "one of permitted strings"
-msgstr ""
+msgstr "允许的字符串之一"
 
 #. PREPEND_JS_ERROR_AND_RETURN
 #: upstream/applications/system/js_app/js_value.c:237
 #, c-format
 msgid "field %s: "
-msgstr ""
+msgstr "字段 %s: "
 
 #. canvas_draw_str
 #: upstream/applications/system/snake_game/snake_game.c:128
@@ -7551,3 +7551,2381 @@ msgctxt "cp0_language"
 msgid "Language"
 msgstr "语言"
 
+# Unleashed system apps (0.2.0)
+
+#: upstream/applications/main/archive/scenes/archive_scene_browser.c:26
+msgid "Sub-GHz Remote"
+msgstr "Sub-GHz 遥控"
+
+#: upstream/applications/main/archive/scenes/archive_scene_browser.c:250
+#, c-format
+msgid "Cannot %s:\n%s"
+msgstr "无法%s:\n%s"
+
+#: upstream/applications/main/archive/scenes/archive_scene_delete.c:45
+#, c-format
+msgid "\e#Delete\e#\n%s?"
+msgstr "\e#删除\e#\n%s?"
+
+#: upstream/applications/main/archive/scenes/archive_scene_info.c:61
+#, c-format
+msgid "Size: \e#%s\e# bytes\n%s"
+msgstr "大小: \e#%s\e# 字节\n%s"
+
+#: upstream/applications/main/archive/scenes/archive_scene_info.c:69
+#, c-format
+msgid "Size: \e#%s\e# Kb.\n%s"
+msgstr "大小: \e#%s\e# KB\n%s"
+
+#: upstream/applications/main/archive/scenes/archive_scene_new_dir.c:25
+msgid "New directory:"
+msgstr "新文件夹:"
+
+#: upstream/applications/main/archive/scenes/archive_scene_new_dir.c:65
+#, c-format
+msgid "Cannot mkdir:\n%s"
+msgstr "无法创建文件夹:\n%s"
+
+#: upstream/applications/main/archive/scenes/archive_scene_rename.c:41
+msgid "Rename directory:"
+msgstr "重命名文件夹:"
+
+#: upstream/applications/main/archive/scenes/archive_scene_rename.c:48
+msgid "Rename file:"
+msgstr "重命名文件:"
+
+#: upstream/applications/main/archive/scenes/archive_scene_rename.c:124
+#, c-format
+msgid "Cannot rename\nCode: %d"
+msgstr "无法重命名\n代码: %d"
+
+#: upstream/applications/main/archive/scenes/archive_scene_show.c:92
+msgid "\e#Error:\nStorage file open error\e#"
+msgstr "\e#错误:\n文件打开失败\e#"
+
+#: upstream/applications/main/archive/scenes/archive_scene_show.c:105
+msgid "\e#Error:\nFile is too small\e#"
+msgstr "\e#错误:\n文件太小\e#"
+
+#: upstream/applications/main/archive/scenes/archive_scene_show.c:116
+msgid "\e#Error:\nFile is too large to show\e#"
+msgstr "\e#错误:\n文件太大无法显示\e#"
+
+#: upstream/applications/main/archive/scenes/archive_scene_show.c:128
+msgid "\e#Error:\nFile system error\e#"
+msgstr "\e#错误:\n文件系统错误\e#"
+
+#: upstream/applications/main/archive/views/archive_browser_view.c:64
+msgid "Copy"
+msgstr "复制"
+
+#: upstream/applications/main/archive/views/archive_browser_view.c:68
+msgid "Paste"
+msgstr "粘贴"
+
+#: upstream/applications/main/archive/views/archive_browser_view.c:159
+msgid "Show"
+msgstr "显示"
+
+#: upstream/applications/main/archive/views/archive_browser_view.c:264
+msgid "Manage"
+msgstr "管理"
+
+#: upstream/applications/main/archive/views/archive_browser_view.c:266
+msgid "Actions"
+msgstr "操作"
+
+#: upstream/applications/main/bad_usb/helpers/ducky_script_commands.c:64
+msgid "Native .kl supports ASCII, not UTF-8"
+msgstr "原生 .kl 仅支持 ASCII"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:51
+msgid "PIN Type"
+msgstr "PIN 类型"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:81
+msgid "Connection"
+msgstr "连接"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:91
+msgid "Persist Pairing"
+msgstr "保持配对"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:100
+msgid "Pairing Mode"
+msgstr "配对模式"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:107
+msgid "Set Device Name"
+msgstr "设置设备名"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:109
+msgid "Set MAC Address"
+msgstr "设置 MAC 地址"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:111
+msgid "Randomize MAC Address"
+msgstr "随机 MAC 地址"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:113
+msgid "Restore BLE Defaults"
+msgstr "恢复 BLE 默认"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:115
+msgid "Remove BLE Pairing"
+msgstr "删除 BLE 配对"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:117
+msgid "Set Manufacturer Name"
+msgstr "设置厂商名"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:119
+msgid "Set Product Name"
+msgstr "设置产品名"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:121
+msgid "Set VID and PID"
+msgstr "设置 VID 和 PID"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:123
+msgid "Randomize VID and PID"
+msgstr "随机 VID 和 PID"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config.c:125
+msgid "Restore USB Defaults"
+msgstr "恢复 USB 默认"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config_ble_mac.c:28
+msgid "Set BLE MAC address"
+msgstr "设置 BLE MAC 地址"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config_ble_name.c:19
+msgid "Set BLE device name"
+msgstr "设置 BLE 设备名"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config_usb_name.c:22
+msgid "Set USB manufacturer name"
+msgstr "设置 USB 厂商名"
+
+#: upstream/applications/main/bad_usb/scenes/bad_usb_scene_config_usb_name.c:28
+msgid "Set USB product name"
+msgstr "设置 USB 产品名"
+
+#: upstream/applications/main/bad_usb/views/bad_usb_view.c:143
+#, c-format
+msgid "Delay %lus"
+msgstr "延时 %lus"
+
+#: upstream/applications/main/clock_app/clock_app.c:204
+msgid "Press any key to stop"
+msgstr "按任意键停止"
+
+#: upstream/applications/main/clock_app/clock_app.c:276
+msgid "Reset"
+msgstr "重置"
+
+#: upstream/applications/main/clock_app/clock_app.c:445
+msgid "Alarm time"
+msgstr "闹钟时间"
+
+#: upstream/applications/main/clock_app/clock_app.c:487
+msgid "Up/Down set  OK save"
+msgstr "上/下 设置  OK 保存"
+
+#: upstream/applications/main/clock_app/clock_app.c:690
+msgid "Set time"
+msgstr "设置时间"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_delete_confirm.c:17
+#, c-format
+msgid "\e#Delete\e#\n%s?\n"
+msgstr "\e#删除\e#\n%s?\n"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_emulate.c:28
+msgid "Unsaved Key"
+msgstr "未保存的钥匙"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_info.c:26
+#, c-format
+msgid "Name:%s\n\e#%s\e#\n"
+msgstr "名称:%s\n\e#%s\e#\n"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_settings.c:18
+msgid "Write Blanks"
+msgstr "写入空白卡"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_settings_write_targets.c:75
+msgid "Settings page\nmissing.\nUpdate the\nSD resources"
+msgstr "设置页面\n缺失。\n请更新\nSD 资源"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_settings_write_targets.c:91
+msgid "Cannot save\nsettings"
+msgstr "无法保存\n设置"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_write.c:69
+msgid "Cannot Write"
+msgstr "无法写入"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_write.c:99
+msgid "No blanks enabled.\nEnable one in\nSettings"
+msgstr "未启用空白卡。\n请在设置中\n启用一种"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_write.c:138
+msgid "This key cannot be written"
+msgstr "此钥匙无法写入"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_write.c:144
+msgid "No enabled blank\ncan write this key"
+msgstr "没有可写此钥匙\n的空白卡"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_write_success.c:19
+#, c-format
+msgid "Written to\n%s!"
+msgstr "已写入\n%s!"
+
+#: upstream/applications/main/ibutton/scenes/ibutton_scene_write_success.c:22
+msgid "Successfully\nwritten!"
+msgstr "写入\n成功!"
+
+#: upstream/applications/main/infrared/infrared_app.c:611
+#, c-format
+msgid "Library file\n\"%s\" can't be opened as a remote"
+msgstr "库文件\n\"%s\" 无法作为遥控器打开"
+
+#: upstream/applications/main/infrared/scenes/common/infrared_scene_universal_common.c:141
+msgid "Failed to read\nthe signal"
+msgstr "无法读取\n信号"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_start.c:50
+msgid "Learn New Remote RAW"
+msgstr "学习新遥控器 RAW"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_start.c:56
+msgid "Debug RX"
+msgstr "调试接收"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal.c:30
+msgid "Audio"
+msgstr "音响"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal.c:51
+msgid "Fans"
+msgstr "风扇"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_fan.c:40
+msgid "Mode"
+msgstr "模式"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_fan.c:78
+msgid "Rotate"
+msgstr "旋转"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_fan.c:92
+msgid "Timer"
+msgstr "定时"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_fan.c:95
+msgid "Fan remote"
+msgstr "风扇遥控"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_leds.c:95
+msgid "Green"
+msgstr "绿"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_leds.c:107
+msgid "Blue"
+msgstr "蓝"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_leds.c:120
+msgid "White"
+msgstr "白"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_save.c:41
+#, c-format
+msgid "Failed to add to\n\"%s\""
+msgstr "无法添加到\n\"%s\""
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_save.c:56
+msgid "Save as New Remote"
+msgstr "另存为新遥控器"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_save.c:62
+msgid "Add to Existing Remote"
+msgstr "添加到已有遥控器"
+
+#: upstream/applications/main/infrared/scenes/infrared_scene_universal_save_name.c:44
+msgid "Failed to\ncreate file"
+msgstr "无法\n创建文件"
+
+#: upstream/applications/main/nfc/helpers/mf_plus_key_cache.c:101
+#, c-format
+msgid "Admin key %d"
+msgstr "管理密钥 %d"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:37
+msgid "Challenge 100"
+msgstr "挑战 100"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:38
+msgid "Challenge 75"
+msgstr "挑战 75"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:39
+msgid "Challenge 50"
+msgstr "挑战 50"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:40
+msgid "Challenge 25"
+msgstr "挑战 25"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:41
+msgid "Challenge 0"
+msgstr "挑战 0"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:241
+msgid "Card was not checked.\nKey NOT erased."
+msgstr "卡片未检查。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:243
+msgid "Card will not show its\nconfiguration.\nKey NOT erased."
+msgstr "卡片不显示其\n配置。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:245
+msgid "Key pages are OTP-locked.\nAttack cannot run.\nKey NOT erased."
+msgstr "密钥页已 OTP 锁定。\n无法攻击。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:247
+msgid "AUTH0 protects the key.\nNeeds a reader unlock.\nKey NOT erased."
+msgstr "AUTH0 保护密钥。\n需读卡器解锁。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:249
+msgid "Genuine card: nonces do\nnot repeat. No attack.\nKey NOT erased."
+msgstr "正品卡: 随机数\n不重复。无法攻击。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:251
+msgid "Could not prove weak RNG.\nKey NOT erased."
+msgstr "无法证明弱随机数。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/mf_ultralight_key_recovery.c:254
+msgid "Unrecognised card state.\nKey NOT erased."
+msgstr "未知卡片状态。\n密钥未擦除。"
+
+#: upstream/applications/main/nfc/helpers/nfc_key_dict.c:28
+msgid "MIFARE Plus Keys"
+msgstr "MIFARE Plus 密钥"
+
+#: upstream/applications/main/nfc/helpers/nfc_key_dict.c:42
+msgid "MIFARE UL AES Keys"
+msgstr "MIFARE UL AES 密钥"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv.c:59
+msgid "Transactions"
+msgstr "交易记录"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:35
+#, c-format
+msgid "Currency code: %04X\n"
+msgstr "货币代码: %04X\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:41
+#, c-format
+msgid "Country code: %04X\n"
+msgstr "国家代码: %04X\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:57
+msgid "No Interchange profile found\n"
+msgstr "未找到交换配置\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:61
+msgid "Interchange profile: "
+msgstr "交换配置: "
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:69
+#, c-format
+msgid "Transactions count: %d\n"
+msgstr "交易次数: %d\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:71
+#, c-format
+msgid "Last Online ATC: %d\n"
+msgstr "上次联机 ATC: %d\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:75
+msgid "No transactions info\n"
+msgstr "无交易信息\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:82
+msgid "Transactions:\n"
+msgstr "交易记录:\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/emv/emv_render.c:113
+#, c-format
+msgid "Country: %s\n"
+msgstr "国家: %s\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/felica/felica.c:109
+msgid "All Blocks Unlocked"
+msgstr "所有块已解锁"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/felica/felica.c:109
+msgid "Some Blocks Locked"
+msgstr "部分块已锁定"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/iso14443_3b/iso14443_3b_render.c:65
+#, c-format
+msgid "Max waiting time: %lu.%06lu s\n"
+msgstr "最长等待: %lu.%06lu s\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/iso15693_3/iso15693_3.c:131
+msgid "Incompatible card\n(block count/size\nmismatch)"
+msgstr "卡片不兼容\n(块数/大小\n不匹配)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/iso15693_3/iso15693_3.c:174
+msgid "Apply the\ntarget card now"
+msgstr "现在放上\n目标卡"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic.c:30
+msgid "Save Keys to Dictionary"
+msgstr "保存密钥到字典"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic.c:148
+msgid "Extract MFC Keys"
+msgstr "提取 MFC 密钥"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic.c:170
+msgid "Show Keys"
+msgstr "显示密钥"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic.c:337
+msgid "Use source card!\nTo write blanks\nuse NFC Magic app"
+msgstr "请用源卡!\n写空白卡\n请用 NFC Magic"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic.c:363
+msgid "Not all sectors\nwere written\ncorrectly"
+msgstr "部分扇区\n未正确\n写入"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c:390
+msgid "CUID dictionary\nis loading"
+msgstr "正在加载\nCUID 字典"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c:909
+msgid "\e#Found MFC Keys:"
+msgstr "\e#找到的 MFC 密钥:"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c:920
+#, c-format
+msgid "\n  -> Sector %d\n\e*AccBits:"
+msgstr "\n  -> 扇区 %d\n\e*访问位:"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c:943
+#, c-format
+msgid "\nTotal keys found:\n -> %d/%d A keys\n -> %d/%d B keys"
+msgstr "\n共找到密钥:\n -> %d/%d A 密钥\n -> %d/%d B 密钥"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:211
+msgid "MF Plus Dictionary"
+msgstr "MF Plus 字典"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:338
+msgid "\e#Found MFP Keys:"
+msgstr "\e#找到的 MFP 密钥:"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:349
+#, c-format
+msgid "\n  -> Sector %u"
+msgstr "\n  -> 扇区 %u"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:367
+msgid "\n\e*Admin Keys:"
+msgstr "\n\e*管理密钥:"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:374
+msgid "\n\nNo keys recovered yet."
+msgstr "\n\n尚未恢复任何密钥。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:379
+#, c-format
+msgid "\nTotal keys found:\n -> %u/%u A keys\n -> %u/%u B keys\n -> %u/%u admin keys"
+msgstr "\n共找到密钥:\n -> %u/%u A 密钥\n -> %u/%u B 密钥\n -> %u/%u 管理密钥"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:419
+msgid "View Dump"
+msgstr "查看转储"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_extra_scenes.c:426
+msgid "ISO14443-4 Data"
+msgstr "ISO14443-4 数据"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_render.c:59
+msgid "\e#Blocks\n"
+msgstr "\e#块\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_render.c:93
+msgid "No block data: only an SL3 card exposes keys/blocks here.\n"
+msgstr "无块数据: 仅 SL3 卡在此提供密钥/块。\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_render.c:105
+msgid "\n\e#Admin Keys\n"
+msgstr "\n\e#管理密钥\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_render.c:114
+msgid "\n\e#Config Blocks\n"
+msgstr "\n\e#配置块\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_render.c:126
+msgid "\n\e#Signature\n"
+msgstr "\n\e#签名\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_plus/mf_plus_render.c:133
+msgid "\e#ISO14443-4 data"
+msgstr "\e#ISO14443-4 数据"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:294
+msgid "Write (Keep Key)"
+msgstr "写入 (保留密钥)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:300
+msgid "Write (Copy Key)"
+msgstr "写入 (复制密钥)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:347
+msgid "Recover Key"
+msgstr "恢复密钥"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:370
+msgid "Finish Key Recovery"
+msgstr "完成密钥恢复"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:383
+msgid "Reveal Real UID"
+msgstr "显示真实 UID"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:397
+msgid "\e#Auth Failed\nCards with an auth limit\ncounted this attempt.\n\n"
+msgstr "\e#认证失败\n有次数限制的卡\n已计入此次尝试。\n\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:401
+msgid "\e#Auth Skipped\nThis password needs a\n7-byte UID. Nothing was\nsent to the card.\n\n"
+msgstr "\e#跳过认证\n此密码需要\n7 字节 UID。未向\n卡片发送任何数据。\n\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight.c:653
+msgid "\nApply the\ntarget\ncard now"
+msgstr "\n现在放上\n目标\n卡片"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:350
+msgid "MFUL AES User Dictionary"
+msgstr "MFUL AES 用户字典"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:358
+msgid "MFUL AES System Dictionary"
+msgstr "MFUL AES 系统字典"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:773
+msgid "Wrong keys can\nblock this card"
+msgstr "错误密钥可能\n锁死此卡"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:840
+msgid "\nKey NOT erased.\nKey is PARTLY ERASED -\nre-run to continue."
+msgstr "\n密钥未擦除。\n密钥已部分擦除 -\n重新运行以继续。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1025
+msgid "Different card than the\nsaved challenges."
+msgstr "与已保存挑战\n不是同一张卡。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1035
+msgid "Lost the card."
+msgstr "卡片丢失。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1078
+msgid "This card answers nothing.\nA genuine card's key\nwould be destroyed."
+msgstr "此卡无任何应答。\n正品卡的密钥\n会被破坏。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1079
+msgid "This card is not the\none that was erased.\nRefusing to continue."
+msgstr "此卡不是被\n擦除的那张。\n拒绝继续。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1112
+msgid "Card keeps answering with\nan empty nonce."
+msgstr "卡片一直返回\n空随机数。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1155
+msgid "Could not write to\nthe SD card."
+msgstr "无法写入\nSD 卡。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1190
+msgid "Card refused the write."
+msgstr "卡片拒绝写入。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1212
+msgid "Card stopped answering."
+msgstr "卡片停止应答。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1221
+msgid "Page zeroed but the card\nsent an empty nonce."
+msgstr "页已清零但卡片\n返回空随机数。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1230
+msgid "Could not save.\nKey is PARTLY ERASED.\nFix the SD card and\nreopen Recover Key."
+msgstr "无法保存。\n密钥已部分擦除。\n修复 SD 卡后\n重新打开恢复密钥。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1296
+msgid "\e#Checking the card\e#"
+msgstr "\e#正在检查卡片\e#"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1303
+#, c-format
+msgid "\e#Testing the card's RNG\e#\n%zu of %d draws\nKey still intact"
+msgstr "\e#测试卡片随机数\e#\n%zu / %d 次\n密钥仍完好"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1316
+#, c-format
+msgid "%s\n\e#Key partly erased\e#\nCollected %u of %d\n%s"
+msgstr "%s\n\e#密钥已部分擦除\e#\n已收集 %u / %d\n%s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1320
+msgid "Retrying..."
+msgstr "重试中..."
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1320
+msgid "Keep the card still"
+msgstr "保持卡片不动"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1330
+msgid "\e#Challenges collected\e#\nThe card's key is gone. These challenges are the only way back to it - recover it in qUnleashed."
+msgstr "\e#挑战已收集\e#\n卡片密钥已清除。这些挑战是找回它的唯一途径 - 请在 qUnleashed 中恢复。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1379
+msgid "Challenge file for this\ncard is unreadable.\nErase extent unknown.\nSee /nfc/.ulc_recovery"
+msgstr "此卡的挑战文件\n无法读取。\n擦除范围未知。\n见 /nfc/.ulc_recovery"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1473
+msgid "Erases the key!"
+msgstr "会擦除密钥!"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1474
+msgid "Only qUnleashed\ncan get it back."
+msgstr "只有 qUnleashed\n能找回。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1522
+msgid "\nKey kept - retry."
+msgstr "\n密钥保留 - 请重试。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1585
+msgid "Key pages are locked.\nThe key cannot be\nwritten back."
+msgstr "密钥页已锁定。\n密钥无法\n写回。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1587
+msgid "Key pages are read-\nprotected. Unlock the\ncard first."
+msgstr "密钥页读保护。\n请先解锁\n卡片。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1599
+msgid "Card configuration could\nnot be read."
+msgstr "无法读取\n卡片配置。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1622
+msgid "Different card than the\nrecovered key."
+msgstr "与恢复的密钥\n不是同一张卡。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1649
+msgid "Not a counterfeit card.\nA genuine card's key\nwould be destroyed."
+msgstr "不是仿制卡。\n正品卡的密钥\n会被破坏。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1654
+msgid "Different chip than the\nerased card."
+msgstr "与被擦除卡\n芯片不同。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1667
+msgid "Card stopped answering.\nKey not written."
+msgstr "卡片停止应答。\n密钥未写入。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1715
+msgid "Lost the card mid-write.\nKey is PART written."
+msgstr "写入中卡片丢失。\n密钥部分写入。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1729
+msgid "The card refused the\nwrite. Key is PART\nwritten."
+msgstr "卡片拒绝\n写入。密钥部分\n写入。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1730
+msgid "The card refused the\nwrite."
+msgstr "卡片拒绝\n写入。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1756
+msgid "The key did not work.\nIt is on the card now,\nbut unproven."
+msgstr "密钥无效。\n已在卡上,\n但未验证。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1766
+msgid "Card would not finish\nthe check. Key written,\nunproven."
+msgstr "卡片未完成\n检查。密钥已写,\n未验证。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1824
+#, c-format
+msgid "\e#Writing the key back\e#\nPage %u of %u\n%s"
+msgstr "\e#正在写回密钥\e#\n页 %u / %u\n%s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1832
+#, c-format
+msgid "\e#Checking the card took the key\e#\n%s"
+msgstr "\e#检查卡片是否接受密钥\e#\n%s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1837
+#, c-format
+msgid "\e#Key restored and verified\e#\n%s"
+msgstr "\e#密钥已恢复并验证\e#\n%s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1872
+msgid "Dictionary write failed:\nkey kept in .ulc_restore"
+msgstr "字典写入失败:\n密钥保留在 .ulc_restore"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1877
+msgid "Added to the UL-C dictionary."
+msgstr "已加入 UL-C 字典。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1878
+msgid "Already in the UL-C dictionary."
+msgstr "已在 UL-C 字典中。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1884
+msgid "In the dictionary.\nCould not clear\n.ulc_restore."
+msgstr "已在字典中。\n无法清除\n.ulc_restore。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1892
+msgid "In the dictionary.\nCould not clear\n.ulc_recovery."
+msgstr "已在字典中。\n无法清除\n.ulc_recovery。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1909
+msgid "Saving the key..."
+msgstr "正在保存密钥..."
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1919
+msgid "Cannot read the restore\nfile. See /nfc/.ulc_restore"
+msgstr "无法读取恢复\n文件。见 /nfc/.ulc_restore"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_extra_scenes.c:1927
+msgid "No recovered key for\nthis card. Crack its\nchallenges in qUnleashed."
+msgstr "此卡没有已恢复\n的密钥。请在 qUnleashed\n破解其挑战。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:14
+#, c-format
+msgid "\nCounter %u: %lu"
+msgstr "\n计数器 %u: %lu"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:48
+msgid "\nPassword not captured."
+msgstr "\n未捕获密码。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:77
+msgid "\nDataProtKey: "
+msgstr "\n数据保护密钥: "
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:106
+msgid "\n\e#UL-AES Config"
+msgstr "\n\e#UL-AES 配置"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:114
+msgid "\nReal UID:"
+msgstr "\n真实 UID:"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:119
+#, c-format
+msgid "\nAuth from: page 0x%02X (%s)"
+msgstr "\n认证起始: 页 0x%02X (%s)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:121
+msgid "\nAuth from: off (open)"
+msgstr "\n认证起始: 关 (开放)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:124
+msgid "\nAuth limit: unlimited"
+msgstr "\n认证次数: 无限制"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:126
+#, c-format
+msgid "\nAuth limit: %u (locks!)"
+msgstr "\n认证次数: %u (会锁卡!)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:128
+#, c-format
+msgid "\nUser cfg: %s"
+msgstr "\n用户配置: %s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:131
+#, c-format
+msgid "\nCounter 2: rd %s / inc %s"
+msgstr "\n计数器 2: 读 %s / 增 %s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:134
+#, c-format
+msgid "\nRandom ID: %s"
+msgstr "\n随机 ID: %s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:135
+#, c-format
+msgid "\nSecure msg: %s"
+msgstr "\n安全消息: %s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:137
+#, c-format
+msgid "\nKey lock: DP %s / UID %s"
+msgstr "\n密钥锁: DP %s / UID %s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/mf_ultralight/mf_ultralight_render.c:156
+msgid "\nAES-protected pages!"
+msgstr "\nAES 保护的页!"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/nfc_protocol_support.c:66
+msgid "Plugin Not Loaded"
+msgstr "插件未加载"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/nfc_protocol_support.c:74
+msgid "Plugin file missing\nor outdated. Update\nthe firmware\nresources."
+msgstr "插件文件缺失\n或过旧。请更新\n固件\n资源。"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/nfc_protocol_support.c:660
+msgid "Parsing"
+msgstr "解析中"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/nfc_protocol_support.c:1206
+msgid "Wrong card!"
+msgstr "卡片不对!"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/ntag4xx/ntag4xx_render.c:13
+msgid "Memory Size: unknown"
+msgstr "存储大小: 未知"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/ntag4xx/ntag4xx_render.c:42
+#, c-format
+msgid "\nMemory Size: %zu bytes\n"
+msgstr "\n存储大小: %zu 字节\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/ntag4xx/ntag4xx_render.c:43
+#, c-format
+msgid "Usable NDEF Size: %zu bytes\n"
+msgstr "可用 NDEF 大小: %zu 字节\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/ntag4xx/ntag4xx_render.c:44
+#, c-format
+msgid "Capability Cont.: %zu bytes\n"
+msgstr "能力容器: %zu 字节\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/ntag4xx/ntag4xx_render.c:46
+#, c-format
+msgid "Proprietary File: %zu bytes\n"
+msgstr "专有文件: %zu 字节\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/slix/slix.c:173
+msgid "Timeout"
+msgstr "超时"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/slix/slix.c:192
+#, c-format
+msgid "Block %u: %s"
+msgstr "块 %u: %s"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/texkom/texkom_render.c:25
+#, c-format
+msgid "\nExpected CRC: %02X"
+msgstr "\n期望 CRC: %02X"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/texkom/texkom_render.c:29
+msgid "\nFrame:"
+msgstr "\n帧:"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag.c:44
+msgid "No NDEF data to show"
+msgstr "没有可显示的 NDEF 数据"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag.c:189
+msgid "Card does not\nallow writing\nnew data"
+msgstr "卡片不允许\n写入\n新数据"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag.c:190
+msgid "Failed to\nwrite new data"
+msgstr "无法\n写入新数据"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag.c:206
+msgid "Apply card\nto the back"
+msgstr "把卡片\n贴到背面"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:11
+msgid "\n:::::::::::::::[Stored NDEF]:::::::::::::::\n"
+msgstr "\n:::::::::::::::[已存 NDEF]:::::::::::::::\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:12
+#, c-format
+msgid "Current NDEF Size: %lu"
+msgstr "当前 NDEF 大小: %lu"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:15
+msgid "\n::::::::::::::::::[Tag Specs]::::::::::::::::::\n"
+msgstr "\n::::::::::::::::::[标签规格]::::::::::::::::::\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:18
+#, c-format
+msgid "Card: %s\n"
+msgstr "卡片: %s\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:22
+#, c-format
+msgid "T4T Mapping Version: %u.%u\n"
+msgstr "T4T 映射版本: %u.%u\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:23
+#, c-format
+msgid "NDEF File ID: %04X\n"
+msgstr "NDEF 文件 ID: %04X\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:24
+#, c-format
+msgid "Max NDEF Size: %u\n"
+msgstr "最大 NDEF 大小: %u\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:26
+#, c-format
+msgid "APDU Sizes: R:%u W:%u\n"
+msgstr "APDU 大小: 读:%u 写:%u\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:29
+#, c-format
+msgid "Read Lock: %02X%s\n"
+msgstr "读锁: %02X%s\n"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:31
+msgid " (unlocked)"
+msgstr " (未锁定)"
+
+#: upstream/applications/main/nfc/helpers/protocol_support/type_4_tag/type_4_tag_render.c:34
+#, c-format
+msgid "Write Lock: %02X%s"
+msgstr "写锁: %02X%s"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_delete.c:36
+msgid "Key Not Found"
+msgstr "未找到密钥"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_import.c:16
+msgid "Save Failed"
+msgstr "保存失败"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_import.c:19
+#, c-format
+msgid "Saved %u of %u\nSD card full\nor read-only"
+msgstr "已保存 %u / %u\nSD 卡已满\n或只读"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_import.c:27
+msgid "Keys Saved"
+msgstr "密钥已保存"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_import.c:27
+msgid "Nothing to Add"
+msgstr "没有可添加的"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_import.c:34
+#, c-format
+msgid "New keys: %u\nAlready known: %u"
+msgstr "新密钥: %u\n已知: %u"
+
+#: upstream/applications/main/nfc/scenes/nfc_scene_key_dict_import.c:50
+msgid "Saving keys to\nuser dictionary"
+msgstr "正在保存密钥到\n用户字典"
+
+#: upstream/applications/main/subghz/helpers/subghz_add_manually_plugin.c:15
+msgid "Add Manually is\nmissing or\noutdated. Update\nresources."
+msgstr "手动添加插件\n缺失或\n过旧。请更新\n资源。"
+
+#: upstream/applications/main/subghz/helpers/subghz_frequency_analyzer_plugin.c:15
+msgid "Analyzer plugin\nis missing or\noutdated. Update\nresources."
+msgstr "分析插件\n缺失或\n过旧。请更新\n资源。"
+
+#: upstream/applications/main/subghz/helpers/subghz_scene_plugin.c:20
+msgid "Settings plugin\nis missing or\noutdated. Update\nresources."
+msgstr "设置插件\n缺失或\n过旧。请更新\n资源。"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_button.c:90
+msgid "Enter BUTTON in hex"
+msgstr "输入十六进制按键"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_counter.c:104
+msgid "Enter COUNTER in hex"
+msgstr "输入十六进制计数"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_gt.c:23
+msgid "Enter GT in TE"
+msgstr "输入 GT (单位 TE)"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_key.c:36
+msgid "Enter KEY in hex"
+msgstr "输入十六进制 KEY"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_seed.c:80
+msgid "Enter SEED in hex"
+msgstr "输入十六进制 SEED"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_seed.c:82
+msgid "Enter CERT in hex"
+msgstr "输入十六进制 CERT"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_seed.c:82
+msgid "Enter IC in hex"
+msgstr "输入十六进制 IC"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_seed.c:90
+msgid "Enter DISC. in hex"
+msgstr "输入十六进制 DISC."
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_serial.c:100
+msgid "Enter SERIAL in hex"
+msgstr "输入十六进制序列号"
+
+#: upstream/applications/main/subghz/plugins/add_manually/subghz_scene_set_te.c:27
+msgid "Enter TE in us"
+msgstr "输入 TE (微秒)"
+
+#: upstream/applications/main/subghz/plugins/radio_settings/subghz_scene_radio_settings.c:73
+msgid "Preset"
+msgstr "预设"
+
+#: upstream/applications/main/subghz/plugins/radio_settings/subghz_scene_radio_settings.c:177
+msgid "TX Power"
+msgstr "发射功率"
+
+#: upstream/applications/main/subghz/plugins/radio_settings/subghz_scene_radio_settings.c:188
+msgid "Protocol Names"
+msgstr "协议名称"
+
+#: upstream/applications/main/subghz/plugins/radio_settings/subghz_scene_radio_settings.c:198
+msgid "Counter Incr."
+msgstr "计数递增"
+
+#: upstream/applications/main/subghz/plugins/radio_settings/subghz_scene_radio_settings.c:224
+msgid "Debug Pin"
+msgstr "调试引脚"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:29
+msgid "Mode 1"
+msgstr "模式 1"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:30
+msgid "Mode 2"
+msgstr "模式 2"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:31
+msgid "Mode 3"
+msgstr "模式 3"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:32
+msgid "Mode 4"
+msgstr "模式 4"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:33
+msgid "Mode 5"
+msgstr "模式 5"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:34
+msgid "Mode 6"
+msgstr "模式 6"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:35
+msgid "Mode 7"
+msgstr "模式 7"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:36
+msgid "Mode 8"
+msgstr "模式 8"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:37
+msgid "Mode 9"
+msgstr "模式 9"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:38
+msgid "Mode 10"
+msgstr "模式 10"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:121
+msgid "-bits counter in HEX"
+msgstr "位十六进制计数"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:140
+msgid "-bits button in HEX"
+msgstr "位十六进制按键"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:202
+msgid "Enter "
+msgstr "输入 "
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:218
+msgid "Counter Mode"
+msgstr "计数模式"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:225
+msgid "Not available\nfor this\nprotocol !"
+msgstr "此协议\n不支持\n该功能!"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:263
+msgid "Edit Counter"
+msgstr "编辑计数"
+
+#: upstream/applications/main/subghz/plugins/signal_settings/subghz_scene_signal_settings.c:280
+msgid "Edit Button"
+msgstr "编辑按键"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_decode_raw.c:145
+msgid "Done!"
+msgstr "完成!"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_delete_raw.c:33
+msgid "RAW signal"
+msgstr "RAW 信号"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_more_raw.c:41
+msgid "Decode"
+msgstr "解码"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_need_saving.c:19
+msgid "Exit to Sub-GHz Menu?"
+msgstr "退出到 Sub-GHz 菜单?"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:264
+msgid "Hopping"
+msgstr "跳频"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:270
+msgid "Hopping RSSI"
+msgstr "跳频 RSSI"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:401
+msgid "Frequency"
+msgstr "频率"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:421
+msgid "Modulation"
+msgstr "调制"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:464
+msgid "Ignore ReversRB2"
+msgstr "忽略 ReversRB2"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:476
+msgid "Ignore Alarms"
+msgstr "忽略报警器"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:488
+msgid "Ignore Sensors"
+msgstr "忽略传感器"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:500
+msgid "Ignore Princeton"
+msgstr "忽略 Princeton"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:512
+msgid "Ignore Nice Flor-S / Nice One"
+msgstr "忽略 Nice Flor-S / Nice One"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:524
+msgid "Delete old signals when memory is full"
+msgstr "内存满时删除旧信号"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:537
+msgid "Sound"
+msgstr "声音"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_receiver_config.c:549
+msgid "Reset to default"
+msgstr "恢复默认"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_saved_menu.c:41
+msgid "Signal Settings"
+msgstr "信号设置"
+
+#: upstream/applications/main/subghz/scenes/subghz_scene_start.c:46
+msgid "Add Manually [Advanced]"
+msgstr "手动添加 [高级]"
+
+#: upstream/applications/main/subghz/subghz_i.c:76
+msgid "Not enough memory"
+msgstr "内存不足"
+
+#: upstream/applications/main/subghz/subghz_i.c:79
+msgid "Signal can only\nbe saved.\nDelete old signals\nto send it."
+msgstr "信号只能\n保存。\n删除旧信号\n才能发送。"
+
+#: upstream/applications/main/subghz/subghz_i.c:92
+msgid "Frequency not supported"
+msgstr "不支持此频率"
+
+#: upstream/applications/main/subghz/subghz_i.c:93
+msgid "Frequency\nis outside of\nsupported range."
+msgstr "频率\n超出\n支持范围。"
+
+#: upstream/applications/main/subghz/subghz_i.c:96
+msgid "Transmission is blocked"
+msgstr "发射被禁止"
+
+#: upstream/applications/main/subghz/subghz_i.c:97
+msgid "Frequency\nis outside of\ndefault range.\nCheck docs."
+msgstr "频率\n超出\n默认范围。\n请查看文档。"
+
+#: upstream/applications/main/subghz/views/receiver.c:364
+msgid "Hopper scan..."
+msgstr "跳频扫描..."
+
+#: upstream/applications/main/subghz/views/receiver.c:366
+msgid "Fixed scan..."
+msgstr "固定扫描..."
+
+#: upstream/applications/main/subghz/views/receiver.c:384
+msgid "Decoding..."
+msgstr "解码中..."
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_label.c:48
+msgid "Label name"
+msgstr "标签名称"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_label.c:60
+msgid "Empty Label Name"
+msgstr "标签名为空"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_label.c:62
+msgid "Continue?"
+msgstr "继续?"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_menu.c:65
+msgid "Changes are not saved"
+msgstr "更改未保存"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_menu.c:67
+msgid "do you want to exit?"
+msgstr "确定要退出吗?"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_preview.c:24
+msgid "Saved!"
+msgstr "已保存!"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_submenu.c:5
+msgid "Down"
+msgstr "下"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_submenu.c:45
+msgid "Edit Label"
+msgstr "编辑标签"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_submenu.c:46
+msgid "Edit File"
+msgstr "编辑文件"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_submenu.c:49
+msgid "Button"
+msgstr "按钮"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_edit_submenu.c:57
+msgid "Clear Slot"
+msgstr "清空槽位"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_enter_new_name.c:19
+msgid "Map file Name"
+msgstr "映射文件名"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_fw_warning.c:52
+msgid "Not official FW"
+msgstr "非官方固件"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_fw_warning.c:60
+msgid "You are using custom firmware\nPlease download a compatible\nversion of the application"
+msgstr "你在使用定制固件\n请下载兼容\n版本的应用"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_fw_warning.c:67
+msgid "Accept"
+msgstr "接受"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_fw_warning.c:77
+msgid "Yes, I understand that\nthe application can\nbreak my subghz key file"
+msgstr "是的,我知道\n此应用可能\n损坏我的 subghz 密钥文件"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_open_sub_file.c:86
+msgid "Bad frequency"
+msgstr "频率错误"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_open_sub_file.c:90
+msgid "Bad modulation"
+msgstr "调制错误"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_open_sub_file.c:94
+msgid "Unsupported protocol"
+msgstr "不支持的协议"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_remote.c:116
+msgid "Serial:"
+msgstr "序列号:"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_start.c:18
+msgid "Open Map File"
+msgstr "打开映射文件"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_start.c:32
+msgid "Edit Map File"
+msgstr "编辑映射文件"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_start.c:38
+msgid "New Map File"
+msgstr "新建映射文件"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_start.c:45
+msgid "Set Default"
+msgstr "设为默认"
+
+#: upstream/applications/main/subghz_remote/scenes/subrem_scene_start.c:52
+msgid "Clear Default"
+msgstr "清除默认"
+
+#: upstream/applications/main/subghz_remote/subghz_remote_app.c:201
+msgid "Cannot load\nmap file"
+msgstr "无法加载\n映射文件"
+
+#: upstream/applications/main/subghz_remote/views/edit_menu.c:53
+msgid "Empty label"
+msgstr "标签为空"
+
+#: upstream/applications/main/subghz_remote/views/edit_menu.c:159
+msgid "Button not set"
+msgstr "按钮未设置"
+
+#: upstream/applications/main/subghz_remote/views/edit_menu.c:166
+msgid "File not found"
+msgstr "找不到文件"
+
+#: upstream/applications/main/subghz_remote/views/remote.c:67
+msgid "Empty Label"
+msgstr "标签为空"
+
+#: upstream/applications/main/subghz_remote/views/remote.c:72
+msgid "[X] Can't open file"
+msgstr "[X] 无法打开文件"
+
+#: upstream/applications/main/subghz_remote/views/remote.c:78
+msgid "[X] Error in .sub file"
+msgstr "[X] .sub 文件出错"
+
+#: upstream/applications/main/subghz_remote/views/remote.c:195
+msgid "Preview"
+msgstr "预览"
+
+#: upstream/applications/services/desktop/views/desktop_view_lock_menu.c:68
+msgid "Turn Bluetooth Off"
+msgstr "关闭蓝牙"
+
+#: upstream/applications/services/desktop/views/desktop_view_lock_menu.c:70
+msgid "Turn Bluetooth On"
+msgstr "打开蓝牙"
+
+#: upstream/applications/services/desktop/views/desktop_view_quick_settings.c:18
+msgid "Brightness"
+msgstr "亮度"
+
+#: upstream/applications/services/gui/modules/file_browser.c:682
+msgid "Cannot read folder"
+msgstr "无法读取文件夹"
+
+#: upstream/applications/services/gui/modules/menu.c:9
+msgid "Menu"
+msgstr "菜单"
+
+#: upstream/applications/services/input/input.c:18
+msgid "Input"
+msgstr "输入"
+
+#: upstream/applications/services/loader/loader.c:585
+#, c-format
+msgid "APP:%i %c FW:%i\nThis app might not work\nContinue anyways?"
+msgstr "应用:%i %c 固件:%i\n此应用可能无法运行\n仍要继续?"
+
+#: upstream/applications/services/loader/loader.c:596
+msgid "API Mismatch"
+msgstr "API 不匹配"
+
+#: upstream/applications/services/notification/notification_app.c:60
+msgid "Orange"
+msgstr "橙"
+
+#: upstream/applications/services/notification/notification_app.c:61
+msgid "Yellow"
+msgstr "黄"
+
+#: upstream/applications/services/notification/notification_app.c:62
+msgid "Spring"
+msgstr "春绿"
+
+#: upstream/applications/services/notification/notification_app.c:63
+msgid "Lime"
+msgstr "青柠"
+
+#: upstream/applications/services/notification/notification_app.c:64
+msgid "Aqua"
+msgstr "水绿"
+
+#: upstream/applications/services/notification/notification_app.c:65
+msgid "Cyan"
+msgstr "青"
+
+#: upstream/applications/services/notification/notification_app.c:66
+msgid "Azure"
+msgstr "天蓝"
+
+#: upstream/applications/services/notification/notification_app.c:68
+msgid "Purple"
+msgstr "紫"
+
+#: upstream/applications/services/notification/notification_app.c:69
+msgid "Magenta"
+msgstr "品红"
+
+#: upstream/applications/services/notification/notification_app.c:70
+msgid "Pink"
+msgstr "粉"
+
+#: upstream/applications/settings/clock_settings/clock_settings_alarm.c:79
+msgid "Snooze"
+msgstr "贪睡"
+
+#: upstream/applications/settings/power_settings_app/scenes/power_settings_scene_power_off.c:30
+msgid "Battery"
+msgstr "电池"
+
+#: upstream/applications/settings/power_settings_app/scenes/power_settings_scene_start.c:62
+msgid "Auto PowerOff"
+msgstr "自动关机"
+
+#: upstream/applications/settings/power_settings_app/scenes/power_settings_scene_start.c:76
+msgid "Limit Charge"
+msgstr "限制充电"
+
+#: upstream/applications/settings/storage_settings/scenes/storage_settings_scene_internal_info.c:31
+#, c-format
+msgid "Name: %s\nType: Virtual (/.int on SD)\nTotal: %lu KiB\nFree: %lu KiB\n"
+msgstr "名称: %s\n类型: 虚拟 (SD 上 /.int)\n总计: %lu KiB\n可用: %lu KiB\n"
+
+#: upstream/applications/settings/storage_settings/scenes/storage_settings_scene_internal_info.c:39
+#, c-format
+msgid "Flash: %lu B free"
+msgstr "Flash: 可用 %lu B"
+
+#: upstream/applications/settings/storage_settings/scenes/storage_settings_scene_internal_info.c:42
+#, c-format
+msgid "Flash: %.2f KiB free"
+msgstr "Flash: 可用 %.2f KiB"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config.c:54
+msgid "Broadcast Interval"
+msgstr "广播间隔"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config.c:73
+msgid "Transmit Power"
+msgstr "发射功率"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config.c:79
+msgid "Register Tag"
+msgstr "注册标签"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config.c:81
+msgid "Show MAC"
+msgstr "显示 MAC"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config.c:91
+msgid "Credits"
+msgstr "致谢"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:16
+msgid "Filename must\nhave MAC\naddress"
+msgstr "文件名必须\n含 MAC\n地址"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:33
+msgid "Can't open file"
+msgstr "无法打开文件"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:37
+msgid "Wrong file format"
+msgstr "文件格式错误"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:45
+msgid "Wrong payload size"
+msgstr "载荷大小错误"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:59
+msgid "Invalid payload"
+msgstr "载荷无效"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:101
+msgid "Base64 failed"
+msgstr "Base64 失败"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import.c:158
+msgid "Register Tag Manually"
+msgstr "手动注册标签"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import_result.c:21
+msgid "Error!"
+msgstr "错误!"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_import_result.c:26
+msgid "Imported!"
+msgstr "已导入!"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_mac.c:17
+msgid "Enter Bluetooth MAC:"
+msgstr "输入蓝牙 MAC:"
+
+#: upstream/applications/system/find_my_flipper/scenes/findmy_scene_config_packet.c:17
+msgid "Enter Bluetooth Payload:"
+msgstr "输入蓝牙载荷:"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:29
+msgid "Apple Network"
+msgstr "Apple 网络"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:32
+msgid "Samsung Network"
+msgstr "三星网络"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:35
+msgid "Tile Network"
+msgstr "Tile 网络"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:38
+msgid "Google Network"
+msgstr "Google 网络"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:67
+msgid "Broadcast Active"
+msgstr "广播中"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:70
+msgid "Broadcast Inactive"
+msgstr "未广播"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:73
+msgid "Press <- to run in background"
+msgstr "按 <- 后台运行"
+
+#: upstream/applications/system/find_my_flipper/views/findmy_main.c:76
+#, c-format
+msgid "Ping Interval: %ds"
+msgstr "Ping 间隔: %ds"
+
+#: upstream/applications/system/hid_app/scenes/hid_scene_rename.c:34
+msgid "Bluetooth Name"
+msgstr "蓝牙名称"
+
+#: upstream/applications/system/hid_app/scenes/hid_scene_start.c:41
+msgid "Numpad"
+msgstr "数字键盘"
+
+#: upstream/applications/system/hid_app/scenes/hid_scene_start.c:51
+msgid "Movie"
+msgstr "影视"
+
+#: upstream/applications/system/hid_app/scenes/hid_scene_start.c:74
+msgid "Mouse Jiggler Stealth"
+msgstr "隐蔽鼠标抖动"
+
+#: upstream/applications/system/hid_app/scenes/hid_scene_start.c:87
+msgid "Bluetooth Remote Name"
+msgstr "蓝牙遥控名称"
+
+#: upstream/applications/system/hid_app/views/hid_mouse_jiggler.c:41
+msgid "Interval (ms):"
+msgstr "间隔 (ms):"
+
+#: upstream/applications/system/hid_app/views/hid_mouse_jiggler.c:53
+msgid "Waiting for\nConnection..."
+msgstr "等待\n连接..."
+
+#: upstream/applications/system/hid_app/views/hid_mouse_jiggler.c:55
+msgid "Press Start\nto jiggle"
+msgstr "按开始\n抖动"
+
+#: upstream/applications/system/hid_app/views/hid_music_macos.c:54
+msgid "Music"
+msgstr "音乐"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:498
+msgid "Google Meet:\nThis feature is off by default in your audio settings and may not work for Windows users who use their screen reader. In this situation, the spacebar performs a different action.\n\n"
+msgstr "Google Meet:\n此功能在音频设置中默认关闭, 使用屏幕阅读器的 Windows 用户可能无法使用。此时空格键会执行其他操作。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:504
+msgid "Google Meet (Global):\n1. Install \"Google Meet - Global Shortcuts\" extension.\n2. Open chrome://extensions/shortcuts.\n3. Set 'Toggle microphone' to Cmd+Ctrl+7 and enable Global.\n4. Set 'Toggle camera' to Cmd+Ctrl+8 and enable Global.\n5. Set 'Raise hand' to Cmd+Ctrl+9 and enable Global.\n\n"
+msgstr "Google Meet (全局):\n1. 安装 \"Google Meet - Global Shortcuts\" 扩展。\n2. 打开 chrome://extensions/shortcuts。\n3. 把 'Toggle microphone' 设为 Cmd+Ctrl+7 并启用全局。\n4. 把 'Toggle camera' 设为 Cmd+Ctrl+8 并启用全局。\n5. 把 'Raise hand' 设为 Cmd+Ctrl+9 并启用全局。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:512
+msgid "Discord:\n1. Under App Settings, click Voice & Video. Under Input Mode, check the box next to Push to Talk.\n2. Scroll down to SHORTCUT, click Record Keybinder.\n3. Press PTT in the app to bind it.4. Go to Keybinds and assign mute button.\n\n"
+msgstr "Discord:\n1. 在应用设置中点语音与视频, 输入模式勾选按键说话。\n2. 下拉到快捷键, 点录制按键。\n3. 在本应用中按 PTT 进行绑定。4. 到按键绑定中设置静音键。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:520
+msgid "TeamSpeak:\nTo make keys working bind them in TeamSpeak settings.\n\n"
+msgstr "TeamSpeak:\n需在 TeamSpeak 设置中绑定按键才能使用。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:525
+msgid "Teams:\nGo to Settings > Privacy. Make sure Keyboard shortcut to unmute is toggled on.\n\n"
+msgstr "Teams:\n进入设置 > 隐私, 确保已打开取消静音键盘快捷键。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:529
+msgid "Zoom (Global):\n1. Go to Settings > Keyboard Shortcuts.\n2. Find the 'Mute/Unmute' shortcut and click 'Edit'.\n3. Press the Mute button in the app to bind it.\n4. Check global checkbox.\n5. Repeat for video and hand shortcuts.\n6. Long-press < to send Enter key.\n\n"
+msgstr "Zoom (全局):\n1. 进入设置 > 键盘快捷键。\n2. 找到 '静音/取消静音' 并点 '编辑'。\n3. 在本应用中按静音键进行绑定。\n4. 勾选全局。\n5. 视频和举手同样设置。\n6. 长按 < 发送回车。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:538
+msgid "Zoom:\n1. Go to Settings > Keyboard Shortcuts.\n2. Find the 'Mute/Unmute' shortcut and click 'Edit'.\n3. Press the Mute button in the app to bind it.\n4. Repeat for video and hand shortcuts.\n5. Long-press < to send Enter key.\n\n"
+msgstr "Zoom:\n1. 进入设置 > 键盘快捷键。\n2. 找到 '静音/取消静音' 并点 '编辑'。\n3. 在本应用中按静音键进行绑定。\n4. 视频和举手同样设置。\n5. 长按 < 发送回车。\n\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:548
+msgid "Long-press < sends Enter.\n"
+msgstr "长按 < 发送回车。\n"
+
+#: upstream/applications/system/hid_app/views/hid_ptt.c:553
+#, c-format
+msgid "%sGeneral:\nTo operate properly flipper microphone status must be in sync with your computer.\nHold > to change mic status.\n%sLong-press OK in menu to open this help.\nPress BACK to switch mic on/off.\nHold 'o' for PTT mode (mic will be off once you release 'o')\nHold BACK to exit."
+msgstr "%s通用:\n设备上的麦克风状态必须与电脑同步才能正常工作。\n按住 > 切换麦克风状态。\n%s在菜单中长按 OK 打开帮助。\n按返回开关麦克风。\n按住 'o' 进入按键说话 (松开 'o' 即关麦)\n按住返回退出。"
+
+#: upstream/applications/system/hid_app/views/hid_ptt_menu.c:171
+msgid " | Long press"
+msgstr " | 长按"
+
+#: upstream/applications/system/hid_app/views/hid_ptt_menu.c:172
+msgid "for help"
+msgstr "查看帮助"
+
+#: upstream/applications/system/menu_styles/ps4.c:38
+#, c-format
+msgid "Level %u"
+msgstr "级别 %u"
+
+#: upstream/applications/system/mfkey/init_plugin.c:345
+msgid "Initialization Plugin"
+msgstr "初始化插件"
+
+#: upstream/applications/system/mfkey/mfkey.c:539
+#, c-format
+msgid "RAM: %zub"
+msgstr "内存: %zub"
+
+#: upstream/applications/system/mfkey/mfkey.c:559
+#, c-format
+msgid "Cracking: %d/%d - in prog."
+msgstr "破解: %d/%d - 进行中"
+
+#: upstream/applications/system/mfkey/mfkey.c:566
+#, c-format
+msgid "Round: %d/%d - ETA %02d Sec"
+msgstr "轮次: %d/%d - 剩余 %02d 秒"
+
+#: upstream/applications/system/mfkey/mfkey.c:571
+#, c-format
+msgid "Total ETA %03d Sec"
+msgstr "总剩余 %03d 秒"
+
+#: upstream/applications/system/mfkey/mfkey.c:575
+#, c-format
+msgid "Dict solves: %d (in progress)"
+msgstr "字典解出: %d (进行中)"
+
+#: upstream/applications/system/mfkey/mfkey.c:577
+#, c-format
+msgid "Keys in dict: %d"
+msgstr "字典中密钥: %d"
+
+#: upstream/applications/system/mfkey/mfkey.c:582
+msgid "Complete"
+msgstr "完成"
+
+#: upstream/applications/system/mfkey/mfkey.c:586
+#, c-format
+msgid "Keys added to user dict: %d"
+msgstr "已加入用户字典: %d"
+
+#: upstream/applications/system/mfkey/mfkey.c:593
+#, c-format
+msgid "SEN key candidates: %d"
+msgstr "SEN 候选密钥: %d"
+
+#: upstream/applications/system/mfkey/mfkey.c:598
+msgid "Ready"
+msgstr "就绪"
+
+#: upstream/applications/system/mfkey/mfkey.c:602
+msgid "Collect nonces by reading"
+msgstr "在 NFC 应用中读取"
+
+#: upstream/applications/system/mfkey/mfkey.c:603
+msgid "tag or reader in NFC app:"
+msgstr "标签或读卡器收集 nonce:"
+
+#: upstream/applications/system/mfkey/mfkey.c:609
+msgid "No nonces found"
+msgstr "未找到 nonce"
+
+#: upstream/applications/system/mfkey/mfkey.c:611
+msgid "Nonces already cracked"
+msgstr "nonce 已破解过"
+
+#: upstream/applications/system/mfkey/mfkey.c:613
+msgid "No free RAM"
+msgstr "内存不足"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:153
+msgid "Capture remote"
+msgstr "捕获遥控器"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:153
+msgid "Decode RAW file"
+msgstr "解码 RAW 文件"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:163
+msgid "4+ presses, do not hold"
+msgstr "按 4 次以上, 不要长按"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:174
+#, c-format
+msgid "%u/%u %lupkt +Crt"
+msgstr "%u/%u %lu包 +Crt"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:182
+#, c-format
+msgid "Presses %u/%u   %lupkt"
+msgstr "按键 %u/%u   %lu包"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:197
+msgid "Solve"
+msgstr "求解"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:239
+msgid "Trying installer codes"
+msgstr "尝试安装码"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:254
+#, c-format
+msgid "Serial  %07lX"
+msgstr "序列号  %07lX"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:332
+msgid "Not O-Code, ignored"
+msgstr "非 O-Code, 已忽略"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:382
+#, c-format
+msgid "Press %u: %010llX"
+msgstr "按键 %u: %010llX"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:385
+msgid "Same press, ignored"
+msgstr "相同按键, 已忽略"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:491
+msgid "Not a RAW capture"
+msgstr "不是 RAW 录制"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:494
+msgid "Only a Read RAW capture\nholds samples to decode.\nThis file holds a key."
+msgstr "只有读取 RAW 录制\n含可解码的采样。\n此文件是密钥文件。"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:538
+msgid "Need 4+ packets"
+msgstr "需要 4 个以上数据包"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:544
+msgid "No rainbow table"
+msgstr "没有彩虹表"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:593
+msgid "Ambiguous, capture more"
+msgstr "不确定, 请多录几次"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:598
+msgid "Found"
+msgstr "已找到"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:601
+msgid "No code fits, not O-Code?"
+msgstr "无匹配码, 不是 O-Code?"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:629
+msgid "Name the .sub file"
+msgstr "命名 .sub 文件"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:669
+msgid "Save cancelled"
+msgstr "已取消保存"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:711
+#, c-format
+msgid "Saved %s%s"
+msgstr "已保存 %s%s"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:711
+#, c-format
+msgid "Save failed: %s%s"
+msgstr "保存失败: %s%s"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:776
+msgid "Idle"
+msgstr "空闲"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:844
+msgid "Reading file"
+msgstr "读取文件"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:851
+msgid "No file picked"
+msgstr "未选择文件"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:855
+msgid "Listening 433.92"
+msgstr "监听 433.92"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:860
+msgid "Radio busy"
+msgstr "射频忙"
+
+#: upstream/applications/system/nice_o_code/nice_o_code.c:901
+msgid "Cancelled"
+msgstr "已取消"
+
+#: upstream/applications/system/remote_analyzer/helpers/ra_sweep.c:69
+msgid "Unknown remote"
+msgstr "未知遥控器"
+
+#: upstream/applications/system/remote_analyzer/plugins/about/ra_about_plugin.c:17
+msgid "\e#Remote Analyzer\nDecodes one remote at a time\non the internal radio and\nshows every field it can\nwork out. One signal at a\ntime, no history.\n\n\e#Extra protocols\nThese the app decodes on\nits own, on top of every\nprotocol the Sub-GHz app\nalready knows:\nCrypt, Crypt Lite,\nHormann BiSecur, KCE6xxx,\nLife Fido, Nero Intro II,\nPC4.\n\n\e#Read\nPick the frequency and the\nmodulation under Config,\nthen hold the remote close\nand press its button.\nThe icon at the top left\nsays fixed or rolling code.\nThe bar under the line is\nsignal strength.\nUp and Down scroll a\nreading that does not fit.\n\n\e#The LED\nPurple: listening.\nYellow: something is on the\nair that nothing decoded.\nGreen: a code came through.\n\n\e#Notify\nBuzzes once on a code that\ndiffers from the last one.\nA remote held down repeats\none code, so that only\nblinks the LED.\n\n\e#Mod. sweep\nWhen a remote is clearly\ntransmitting but nothing\ndecodes it, this walks the\nother modulations a second\nat a time. A ~ beside the\nmodulation means it is\nstill trying one. Keep the\nbutton held down while it\ndoes.\nThe first code that decodes\nfixes the modulation, and\nthe ~ goes away. It stays\nthere while codes keep\narriving, and the sweep\nstarts again from it once\ntwo seconds pass with\nnothing decoding.\nUnknown remote means the\nwhole round found nothing;\nit goes round again while\nthe button is held.\n\n\e#Hopping\nOFF, or the level a carrier\nhas to reach. On a level it\nwalks 315, 390, 430.5,\n433.92, 434.42 and 868.35\nwhile the air is quiet and\nstops on the first band it\nhears something on.\nA decode holds the band for\ntwo seconds before it goes\non hopping.\nThe frequency in Config is\nignored while this is on,\nand picking one in the\nFrequency Analyzer turns it\noff.\nThe level is also what the\nsweep and the LED count as\na signal, so it still\napplies with hopping OFF.\n\n\e#Decode RAW File\nRuns a saved .sub capture\nthrough the same decoders.\nThe bar shows how far\nthrough the file it is,\nthen every distinct code\nit found is listed. Press\nOK on one for the full\nreading.\nOnly a RAW capture holds\nsamples, so a saved key\nfile is turned away.\nNothing decoded, or a file\nturned away, beeps an error\nand holds the LED red.\n\n\e#Frequency Analyzer\nFinds what frequency a\nremote is on. Hold the\nremote, then hold OK to\ncarry that frequency over\nto Read. Left and Right\nmove the trigger level.\n\n\e#The second line\nUnder the protocol name\nand bit count: whether the\nSub-GHz app knows that\nprotocol too, or whether it\nis analyzer only.\n"
+msgstr "\e#遥控分析器\n用内置射频一次解码一个\n遥控器, 显示能解出的\n所有字段。一次一个\n信号, 不保留历史。\n\n\e#额外协议\n除 Sub-GHz 应用已支持\n的全部协议外, 本应用\n还能自行解码:\nCrypt, Crypt Lite,\nHormann BiSecur, KCE6xxx,\nLife Fido, Nero Intro II,\nPC4。\n\n\e#读取\n在配置中选择频率和\n调制, 然后把遥控器\n靠近并按下按键。\n左上角图标表示\n固定码或滚动码。\n横线下的条是\n信号强度。\n上下键滚动显示\n不下的内容。\n\n\e#LED\n紫色: 监听中。\n黄色: 有信号但\n无法解码。\n绿色: 收到一个码。\n\n\e#提醒\n收到与上次不同的码时\n震动一次。按住遥控器\n会重复同一个码,\n此时只闪 LED。\n\n\e#调制扫描\n遥控器明显在发射\n却无法解码时, 每秒\n切换一种调制尝试。\n调制旁的 ~ 表示仍在\n尝试。尝试时请一直\n按住遥控器按键。\n第一次解码成功后\n锁定该调制, ~ 消失。\n持续有码时保持不变,\n两秒无解码后从该\n调制重新开始扫描。\n未知遥控器表示整轮\n都没找到; 按住按键\n会继续下一轮。\n\n\e#跳频\n关闭, 或载波需达到的\n电平。设定电平后在\n315, 390, 430.5,\n433.92, 434.42 和 868.35\n之间轮换, 在第一个\n听到信号的频段停下。\n解码后在该频段停留\n两秒再继续跳频。\n开启时忽略配置中的\n频率, 在频率分析仪\n中选择频率会关闭它。\n该电平也是扫描和 LED\n判断信号的标准, 所以\n跳频关闭时仍有效。\n\n\e#解码 RAW 文件\n用同样的解码器处理\n已保存的 .sub 录制。\n进度条显示文件处理\n进度, 然后列出找到的\n每个不同的码。按 OK\n查看完整内容。\n只有 RAW 录制含采样,\n密钥文件会被拒绝。\n无解码或文件被拒时\n会报错音并保持红灯。\n\n\e#频率分析仪\n找出遥控器所用频率。\n按住遥控器, 再按住 OK\n把该频率带到读取。\n左右键调整触发电平。\n\n\e#第二行\n协议名和位数下方显示:\nSub-GHz 应用是否也\n支持该协议, 还是仅\n本分析器支持。\n"
+
+#: upstream/applications/system/remote_analyzer/plugins/decode_raw/ra_raw_plugin.c:129
+#, c-format
+msgid "\n\nSeen %lu times"
+msgstr "\n\n已收到 %lu 次"
+
+#: upstream/applications/system/remote_analyzer/plugins/decode_raw/ra_raw_plugin.c:194
+msgid "Nothing decoded"
+msgstr "未解码"
+
+#: upstream/applications/system/remote_analyzer/plugins/decode_raw/ra_raw_plugin.c:275
+msgid "Cannot open"
+msgstr "无法打开"
+
+#: upstream/applications/system/remote_analyzer/plugins/decode_raw/ra_raw_view.c:35
+msgid "Press Back"
+msgstr "按返回"
+
+#: upstream/applications/system/remote_analyzer/plugins/decode_raw/ra_raw_view.c:90
+msgid "Decoding"
+msgstr "解码中"
+
+#: upstream/applications/system/remote_analyzer/remote_analyzer.c:42
+msgid "Not supported in SubGHz"
+msgstr "Sub-GHz 不支持"
+
+#: upstream/applications/system/remote_analyzer/remote_analyzer.c:49
+msgid "SubGHz: decode/replay\r\nonly, not full rolling"
+msgstr "SubGHz: 仅解码/重放\r\n不支持完整滚动码"
+
+#: upstream/applications/system/remote_analyzer/remote_analyzer.c:52
+msgid "Supported in SubGHz Read"
+msgstr "Sub-GHz 读取支持"
+
+#: upstream/applications/system/remote_analyzer/scenes/ra_scene_read.c:108
+msgid "Nothing decoded it"
+msgstr "无法解码"
+
+#: upstream/applications/system/remote_analyzer/scenes/ra_scene_read_config.c:211
+msgid "Mod. sweep"
+msgstr "调制扫描"
+
+#: upstream/applications/system/remote_analyzer/scenes/ra_scene_read_config.c:219
+msgid "Notify"
+msgstr "提醒"
+
+#: upstream/applications/system/remote_analyzer/scenes/ra_scene_start.c:36
+msgid "Decode RAW File"
+msgstr "解码 RAW 文件"
+
+#: upstream/applications/system/remote_analyzer/scenes/ra_scene_start.c:44
+msgid "How to use"
+msgstr "使用说明"
+
+#: upstream/applications/system/remote_analyzer/views/ra_read_view.c:236
+msgid "Waiting for a signal"
+msgstr "等待信号"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:67
+msgid "Open .sub file"
+msgstr "打开 .sub 文件"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:77
+msgid "86-bit keypad signals only"
+msgstr "仅限 86 位键盘信号"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:123
+msgid "hold OK sweep   < save"
+msgstr "长按OK扫描   < 保存"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:166
+msgid "Cannot open file"
+msgstr "无法打开文件"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:170
+msgid "Not a Flipper sub file"
+msgstr "不是 Flipper sub 文件"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:174
+msgid "No Protocol key"
+msgstr "缺少 Protocol"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:178
+#, c-format
+msgid "Not Security+ 2.0: %s"
+msgstr "不是 Security+ 2.0: %s"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:183
+msgid "No Frequency key"
+msgstr "缺少 Frequency"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:187
+msgid "No Preset key"
+msgstr "缺少 Preset"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:204
+#, c-format
+msgid "Unsupported preset %s"
+msgstr "不支持的预设 %s"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:212
+msgid "Bad custom preset"
+msgstr "自定义预设错误"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:219
+msgid "No Bit key"
+msgstr "缺少 Bit"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:223
+msgid "Not an 86-bit keypad"
+msgstr "不是 86 位键盘"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:227
+msgid "No Key value"
+msgstr "缺少 Key 值"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:233
+msgid "Missing packet 1"
+msgstr "缺少数据包 1"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:248
+#, c-format
+msgid "%luMHz  ready"
+msgstr "%luMHz  就绪"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:316
+msgid "Wrong file"
+msgstr "文件错误"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:331
+msgid "Unreadable file"
+msgstr "文件无法读取"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:367
+msgid "No file loaded"
+msgstr "未加载文件"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:432
+#, c-format
+msgid "Stopped at %04u"
+msgstr "停在 %04u"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:448
+#, c-format
+msgid "Sending %04u..."
+msgstr "发送 %04u..."
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:454
+#, c-format
+msgid "Sent %04u"
+msgstr "已发送 %04u"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:457
+#, c-format
+msgid "%luMHz TX blocked"
+msgstr "%luMHz 禁止发射"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:459
+msgid "TX failed"
+msgstr "发射失败"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:479
+msgid "Sweeping..."
+msgstr "扫描中..."
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:486
+#, c-format
+msgid "Saved PIN %04u"
+msgstr "已保存 PIN %04u"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:486
+msgid "Save failed"
+msgstr "保存失败"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:509
+msgid "TX blocked, sweep stopped"
+msgstr "禁止发射, 扫描停止"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:510
+msgid "TX failed, sweep stopped"
+msgstr "发射失败, 扫描停止"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:515
+msgid "Sweep finished"
+msgstr "扫描完成"
+
+#: upstream/applications/system/secplus_pin/secplus_pin.c:518
+#, c-format
+msgid "Sweeping %04u"
+msgstr "扫描 %04u"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:141
+msgid "New capture"
+msgstr "新建捕获"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:143
+msgid "Delete all captures"
+msgstr "删除全部捕获"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:176
+msgid "Remote type"
+msgstr "遥控类型"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:192
+msgid "Seed Capturer"
+msgstr "种子捕获"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:238
+#, c-format
+msgid "Hops %u/%u  %lupkt %u%%"
+msgstr "跳码 %u/%u  %lu包 %u%%"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:247
+#, c-format
+msgid "Hops %u/%u    %lupkt"
+msgstr "跳码 %u/%u    %lu包"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:269
+msgid "Delete every capture file\nin subghz_seed_captures?"
+msgstr "删除 subghz_seed_captures\n中所有捕获文件?"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:362
+#, c-format
+msgid "Other remote %08lX"
+msgstr "其他遥控器 %08lX"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:364
+#, c-format
+msgid "Have %u, enough"
+msgstr "已有 %u, 足够"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:371
+msgid "Same hop, ignored"
+msgstr "相同跳码, 已忽略"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:545
+msgid "Cannot create folder"
+msgstr "无法创建文件夹"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:616
+#, c-format
+msgid "Saved %u hops\n%s"
+msgstr "已保存 %u 个跳码\n%s"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:618
+#, c-format
+msgid "Save failed\n%s"
+msgstr "保存失败\n%s"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:651
+msgid "Delete failed"
+msgstr "删除失败"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:709
+#, c-format
+msgid "File done, %u hops"
+msgstr "文件完成, %u 个跳码"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:713
+#, c-format
+msgid "File done, %u/%u hops"
+msgstr "文件完成, %u/%u 跳码"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:765
+msgid "No RAW file read"
+msgstr "未读到 RAW 文件"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:781
+#, c-format
+msgid "Press remote %u+ times"
+msgstr "按遥控器 %u 次以上"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:787
+msgid "Radio unavailable"
+msgstr "射频不可用"
+
+#: upstream/applications/system/seed_capturer/seed_capturer.c:799
+msgid "Reset, listening"
+msgstr "已重置, 监听中"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:329
+msgid "Write failed"
+msgstr "写入失败"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:369
+msgid "Locate"
+msgstr "定位"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:385
+#, c-format
+msgid "Decoded: %u"
+msgstr "已解码: %u"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:421
+msgid "Nothing in A..B"
+msgstr "A..B 之间为空"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:437
+#, c-format
+msgid "Low memory\nfree %u, block %u"
+msgstr "内存不足\n可用 %u, 块 %u"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:473
+msgid "Low memory"
+msgstr "内存不足"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:473
+msgid "No known protocol"
+msgstr "无已知协议"
+
+#: upstream/applications/system/subghz_raw_editor/src/decode.c:479
+msgid "Located"
+msgstr "已定位"
+
+#: upstream/applications/system/subghz_raw_editor/src/edit_ops.c:92
+msgid "Range too small"
+msgstr "范围太小"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:31
+msgid "Can't overwrite open file"
+msgstr "无法覆盖打开的文件"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:32
+msgid "Name exists,\noverwrite?"
+msgstr "名称已存在,\n覆盖?"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:41
+msgid "Saving..."
+msgstr "保存中..."
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:65
+msgid "Nothing copied yet"
+msgstr "尚未复制"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:81
+#, c-format
+msgid "Copied %u samples"
+msgstr "已复制 %u 个采样"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:81
+msgid "Copy failed"
+msgstr "复制失败"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:90
+msgid "Cannot cut"
+msgstr "无法剪切"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:90
+msgid "That would leave the\nsignal empty."
+msgstr "这会让\n信号为空。"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:99
+msgid "Pasting..."
+msgstr "粘贴中..."
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:99
+msgid "Cutting..."
+msgstr "剪切中..."
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:108
+msgid "Pasted"
+msgstr "已粘贴"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:111
+#, c-format
+msgid "%s failed\nSD card error"
+msgstr "%s 失败\nSD 卡错误"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:122
+msgid "Nothing to undo"
+msgstr "没有可撤销的"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:130
+msgid "Undo back to before"
+msgstr "已撤销到最初"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:147
+msgid "Undone"
+msgstr "已撤销"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:147
+msgid "Undo failed\nSD card error"
+msgstr "撤销失败\nSD 卡错误"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:300
+msgid "Out of memory"
+msgstr "内存不足"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:300
+msgid "SD card error"
+msgstr "SD 卡错误"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:302
+msgid "Not enough free RAM.\nReboot Flipper, then\nopen the app first."
+msgstr "空闲内存不足。\n请重启设备,\n先打开本应用。"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:303
+msgid "Can't read the\nworking copy."
+msgstr "无法读取\n工作副本。"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:314
+#, c-format
+msgid "RAM fits %u samples\nat once. Reboot for\na bigger window."
+msgstr "内存一次可容纳 %u\n个采样。重启可\n获得更大窗口。"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:336
+msgid "Not enough RAM to\nopen the editor.\nReboot Flipper."
+msgstr "内存不足以\n打开编辑器。\n请重启设备。"
+
+#: upstream/applications/system/subghz_raw_editor/src/editor.c:393
+msgid "Unsupported protocol,\nempty file or SD error"
+msgstr "不支持的协议,\n空文件或 SD 错误"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:141
+msgid "Merge gap [ms]"
+msgstr "合并间隔 [ms]"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:146
+msgid "Repeat each (max: "
+msgstr "每段重复 (最多: "
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:163
+msgid "Normalize jitter"
+msgstr "规整抖动"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:168
+msgid "Merge gap"
+msgstr "合并间隔"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:181
+msgid "------ Read-only ------"
+msgstr "------ 只读 ------"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:182
+msgid "Custom buttons"
+msgstr "自定义按键"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:184
+msgid "Keep counter"
+msgstr "保留计数"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:205
+msgid "\e#\e!     Sub-GHz RAW Edit     \e!\n"
+msgstr "\e#\e!     Sub-GHz RAW 编辑     \e!\n"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:215
+msgid "\e#Version "
+msgstr "\e#版本 "
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:215
+msgid "\nEnjoyed? Leave a star:\n"
+msgstr "\n喜欢的话点个星:\n"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:217
+msgid "\n\nA tiny on-device waveform\neditor for Flipper Zero that\ntrims RAW .sub captures\ndown to just the part\nyou care about.\n\nFull documentation available on the GitHub."
+msgstr "\n\n一个小巧的设备端波形\n编辑器, 把 RAW .sub\n录制裁剪到你关心的\n部分。\n\n完整文档见 GitHub。"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:249
+msgid "Select .sub file"
+msgstr "选择 .sub 文件"
+
+#: upstream/applications/system/subghz_raw_editor/src/main.c:250
+msgid "Merge .sub files"
+msgstr "合并 .sub 文件"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:12
+#, c-format
+msgid "Added %d file(s).\n%u samples."
+msgstr "已添加 %d 个文件。\n%u 个采样。"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:16
+msgid "Add more"
+msgstr "继续添加"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:26
+msgid "Not enough RAM to\nstart merging.\nReboot Flipper."
+msgstr "内存不足以\n开始合并。\n请重启设备。"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:93
+msgid "Unsupported file"
+msgstr "不支持的文件"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:93
+msgid "Unsupported protocol or file is empty"
+msgstr "不支持的协议或文件为空"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:102
+#, c-format
+msgid "Merge: %lu.%02lu MHz\nFile: %lu.%02lu MHz"
+msgstr "合并: %lu.%02lu MHz\n文件: %lu.%02lu MHz"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:107
+msgid "Frequency mismatch"
+msgstr "频率不一致"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:138
+msgid "Out of RAM for more\nfiles. Merging what\nwas added so far."
+msgstr "内存不足以添加\n更多文件。合并已\n添加的文件。"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:216
+msgid "Merge failed"
+msgstr "合并失败"
+
+#: upstream/applications/system/subghz_raw_editor/src/merge.c:216
+msgid "Out of RAM or\nSD card error."
+msgstr "内存不足或\nSD 卡错误。"
+
+#: upstream/applications/system/subghz_raw_editor/src/ui.c:35
+msgid "Back: cancel"
+msgstr "返回: 取消"
+
+#: upstream/applications/system/subghz_raw_editor/src/ui.c:235
+msgid "Name the file"
+msgstr "命名文件"
+
+#: upstream/applications/system/subghz_raw_editor/src/view.c:233
+msgid "Loading..."
+msgstr "加载中..."
+
+#: upstream/applications/system/subghz_raw_editor/src/view.c:387
+#, c-format
+msgid "View: %s"
+msgstr "视图: %s"
+
+#: upstream/applications/system/subghz_raw_editor/src/view.c:388
+#, c-format
+msgid "Marked: %s"
+msgstr "已标记: %s"
+
+#: upstream/applications/system/subghz_raw_editor/src/view.c:438
+msgid "Undo"
+msgstr "撤销"
+
+#: upstream/applications/system/subghz_raw_editor/src/view.c:490
+msgid "No RAM to zoom out\nMove sideways"
+msgstr "内存不足无法缩小\n请左右移动"
