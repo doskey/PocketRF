@@ -371,8 +371,14 @@ static void ifttt_trigger(void) {
     char url[256];
     snprintf(
         url, sizeof(url), "https://maker.ifttt.com/trigger/%s/with/key/%s", ifttt_event, ifttt_key);
-    int rc = cp0_wifi_proc_run((const char* const[]){"curl", "-s", "-m", "10", url, NULL}, 12000);
-    FURI_LOG_I(TAG, "IFTTT trigger %s rc=%d", ifttt_event, rc);
+    char code[16] = {0};
+    int rc = cp0_wifi_proc_capture(
+        (const char* const[]){
+            "curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-m", "10", url, NULL},
+        code,
+        sizeof(code),
+        12000);
+    FURI_LOG_I(TAG, "IFTTT trigger %s http=%s (curl rc=%d)", ifttt_event, code, rc);
 }
 
 static void ifttt_worker(void) {

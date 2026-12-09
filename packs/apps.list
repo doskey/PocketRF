@@ -12,6 +12,7 @@
 base_pack/wifi_scanner wifi_scanner
 non_catalog_apps/wifi-map wifi_map
 non_catalog_apps/ifttt esp8266_ifttt_virtual_button
+base_pack/wifi_marauder_companion esp32_wifi_marauder
 
 # Bluetooth
 base_pack/ble_spam ble_spam
