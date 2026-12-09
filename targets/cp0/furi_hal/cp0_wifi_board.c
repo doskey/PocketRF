@@ -12,7 +12,7 @@
 
 #define CP0_WIFI_MAX_AP   48
 #define CP0_WIFI_SCAN_BUF (48 * 1024)
-#define CP0_WIFI_CMD_RING 32
+#define CP0_WIFI_CMD_RING 1024 /* must hold a whole app->board burst (configs) */
 #define CP0_WIFI_RSP_RING 4096
 
 typedef struct {
@@ -327,7 +327,11 @@ static void wifimap_worker(void) {
             Cp0Ap* a = &B.ap[i];
             char ssid[16];
             wifimap_ssid(ssid, sizeof(ssid), a);
-            snprintf(line, sizeof(line), "%d c%d %s\n", a->rssi, a->channel, ssid);
+            /* The text box is ~21 columns; build at most 21 chars then newline
+             * so a line never wraps onto a second row. */
+            char body[22];
+            snprintf(body, sizeof(body), "%d c%d %s", a->rssi, a->channel, ssid);
+            snprintf(line, sizeof(line), "%s\n", body);
             furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
             furi_delay_ms(10);
         }
@@ -466,7 +470,17 @@ void cp0_wifi_board_detach(void) {
 
 void cp0_wifi_board_tx(const uint8_t* data, size_t len) {
     if(!B.attached || !B.cmd) return;
-    furi_stream_buffer_send(B.cmd, data, len, 0);
+    /* Apps send a command in one tight loop that never yields, so a burst
+     * larger than the ring would be dropped. Block with a timeout: the send
+     * yields to the worker, which drains the ring and lets us continue. This
+     * keeps whole bursts (e.g. an IFTTT config, or an Evil Portal HTML page)
+     * intact without a giant buffer. */
+    size_t off = 0;
+    while(off < len && B.running) {
+        size_t n = furi_stream_buffer_send(B.cmd, data + off, len - off, 100);
+        if(n == 0) break; /* worker stalled; give up rather than hang */
+        off += n;
+    }
 }
 
 bool cp0_wifi_board_rx_available(void) {

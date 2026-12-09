@@ -113,7 +113,7 @@ void send_serial_command_config(
         settings->save_password ? settings->save_password : "",
         settings->save_event ? settings->save_event : "");
     if(n < 0) return;
-    if(n > (int)sizeof(config)) n = sizeof(config);
+    if(n >= (int)sizeof(config)) n = sizeof(config) - 1;
     for(int i = 0; i < n; i++) {
         uint8_t data[1] = {(uint8_t)config[i]};
         furi_hal_serial_tx(serial_handle, data, 1);
