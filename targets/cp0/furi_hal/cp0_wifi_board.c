@@ -290,30 +290,46 @@ static bool wifimap_sleep(int ms) {
     return B.running;
 }
 
+/* Build a short, ASCII-only SSID for the map text box: it only shows ~3 tail
+ * lines ~21 chars wide and (unlike the Scanner's canvas) has no CJK font, so
+ * non-ASCII bytes become '?' and the name is truncated. */
+static void wifimap_ssid(char* dst, size_t dstsz, const Cp0Ap* a) {
+    if(a->hidden) {
+        strncpy(dst, "(hidden)", dstsz - 1);
+        dst[dstsz - 1] = '\0';
+        return;
+    }
+    size_t o = 0;
+    for(const char* s = a->ssid; *s && o + 1 < dstsz; s++) {
+        unsigned char c = (unsigned char)*s;
+        dst[o++] = (c >= 0x20 && c < 0x7f) ? (char)c : '?';
+    }
+    dst[o] = '\0';
+}
+
 static void wifimap_worker(void) {
-    char line[200];
+    char line[48];
     while(B.running) {
         wifi_do_scan();
         if(!B.running) break;
-        snprintf(line, sizeof(line), "--- WiFi scan: %d AP ---\n", B.total);
+        if(B.total == 0) {
+            snprintf(line, sizeof(line), "%s\n", B.ifname[0] ? "no networks" : "WiFi driver down");
+            furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
+            if(!wifimap_sleep(5000)) break;
+            continue;
+        }
+        /* APs are sorted strongest-first. Print the top few weakest-first so the
+         * STRONGEST land at the bottom, which is all the tail-only box shows. */
+        int top = B.total < 6 ? B.total : 6;
+        snprintf(line, sizeof(line), "-- %d AP --\n", B.total);
         furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
-        for(int i = 0; i < B.total && B.running; i++) {
+        for(int i = top - 1; i >= 0 && B.running; i--) {
             Cp0Ap* a = &B.ap[i];
-            snprintf(
-                line,
-                sizeof(line),
-                "%d ch%d %s %s\n",
-                a->rssi,
-                a->channel,
-                a->sec,
-                a->hidden ? "(hidden)" : a->ssid);
+            char ssid[16];
+            wifimap_ssid(ssid, sizeof(ssid), a);
+            snprintf(line, sizeof(line), "%d c%d %s\n", a->rssi, a->channel, ssid);
             furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
             furi_delay_ms(10);
-        }
-        if(B.total == 0) {
-            snprintf(
-                line, sizeof(line), "%s\n", B.ifname[0] ? "no networks" : "WiFi driver down");
-            furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
         }
         if(!wifimap_sleep(5000)) break; /* rescan every ~5s */
     }

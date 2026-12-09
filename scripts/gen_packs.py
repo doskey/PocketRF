@@ -125,6 +125,22 @@ def main():
     print(f"gen_packs: {len(targets)} targets, {len(skipped)} skipped (see {args.out}/skipped.txt)")
 
 
+# PocketRF-local overlay for pack sources: a file at
+# packs/overlay/<path-relative-to-all-the-plugins> replaces the upstream pack
+# source of the same name at build time. Used to fix upstream pack bugs we
+# cannot patch in the submodule (e.g. a stack overflow in the IFTTT app).
+_OVERLAY_ROOT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packs", "overlay")
+
+
+def _overlay(src, packs_root):
+    rel = os.path.relpath(os.path.abspath(src), packs_root)
+    if rel.startswith(".."):
+        return src
+    cand = os.path.join(_OVERLAY_ROOT, rel)
+    return cand if os.path.isfile(cand) else src
+
+
 def unit_target(args, unit, app, FlipperAppType, assemble_manifest_data, api_major, api_minor):
     appdir = os.path.abspath(str(unit._appdir))
     tid = "pack_" + unit.appid.replace("-", "_")
@@ -145,6 +161,9 @@ def unit_target(args, unit, app, FlipperAppType, assemble_manifest_data, api_maj
         defines += [d if isinstance(d, str) else f"{d[0]}={d[1]}" for d in lib.cdefines]
         # drop Cortex-M code generation flags (-mthumb, -mfpu=...)
         cflags += [c for c in lib.cflags if not c.startswith("-m")]
+
+    packs_root = os.path.abspath(args.packs)
+    sources = [_overlay(s, packs_root) for s in sources]
 
     icons = ""
     if unit.fap_icon_assets:
