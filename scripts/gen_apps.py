@@ -126,8 +126,15 @@ def main():
 
     # All-in-one: external menu apps become built-in apps, in their menu order.
     menu_apps = by_type(FlipperAppType.APP) + by_type(FlipperAppType.MENUEXTERNAL)
-    # Plain "External" apps (games, tools) go to the Apps menu after them.
-    menu_apps += by_type(FlipperAppType.EXTERNAL)
+    # Plain "External" apps (games, tools) are .fap files in a category folder
+    # of the Apps browser on the Flipper. Here they are built in, kept out of
+    # the main menu, listed with the system apps (so the loader still finds
+    # them by name, e.g. JS Runner for .js files) and reached through
+    # placeholder files /ext/apps/<category>/<appid>.fap (CP0_BUILTIN_APPS).
+    external_apps = by_type(FlipperAppType.EXTERNAL)
+    # fap_category "assets" (JS Runner) is not a folder of its own on the
+    # Flipper; put it beside the example scripts.
+    category_override = {"js_app": "Scripts"}
 
     # Menu icons for apps that Flipper ships as .fap: their fap_icon PNGs are
     # compiled into one "fap_icons" bundle as I_fap_<appid>.
@@ -158,8 +165,8 @@ def main():
         if a.appid in isolated:
             a._cp0_entry = f"cp0_plugin_{a.appid}_ep"
     # They sit in category folders on the Flipper; here names must differ.
-    names = [a.name for a in menu_apps]
-    for a in menu_apps:
+    names = [a.name for a in menu_apps + external_apps]
+    for a in menu_apps + external_apps:
         if a.appid in isolated and names.count(a.name) > 1 and a.fap_category:
             a.name = f"{a.name} {a.fap_category}"
 
@@ -191,7 +198,11 @@ def main():
         out.append(f"const size_t {name}_COUNT = COUNT_OF({name});")
 
     block("FlipperInternalApplication", "FLIPPER_SERVICES", by_type(FlipperAppType.SERVICE))
-    block("FlipperInternalApplication", "FLIPPER_SYSTEM_APPS", by_type(FlipperAppType.SYSTEM))
+    block(
+        "FlipperInternalApplication",
+        "FLIPPER_SYSTEM_APPS",
+        by_type(FlipperAppType.SYSTEM) + external_apps,
+    )
     block("FlipperInternalApplication", "FLIPPER_APPS", menu_apps)
     block("FlipperInternalApplication", "FLIPPER_DEBUG_APPS", by_type(FlipperAppType.DEBUG))
     settings_apps = sorted(
@@ -218,6 +229,12 @@ def main():
     )
     out.append(f"const Cp0BuiltinPlugin CP0_BUILTIN_PLUGINS[] = {{\n{body}\n}};")
     out.append("const size_t CP0_BUILTIN_PLUGINS_COUNT = COUNT_OF(CP0_BUILTIN_PLUGINS);")
+    body = ",\n".join(
+        f'    {{.appid = "{a.appid}", .category = "{category_override.get(a.appid, a.fap_category or "Tools")}"}}'
+        for a in external_apps
+    )
+    out.append(f"const Cp0BuiltinApp CP0_BUILTIN_APPS[] = {{\n{body}\n}};")
+    out.append("const size_t CP0_BUILTIN_APPS_COUNT = COUNT_OF(CP0_BUILTIN_APPS);")
     out.append("const FlipperExternalApplication FLIPPER_EXTERNAL_APPS[] = {};")
     out.append("const size_t FLIPPER_EXTERNAL_APPS_COUNT = 0;")
     out.append("const FlipperExternalApplication FLIPPER_EXTSETTINGS_APPS[] = {};")
