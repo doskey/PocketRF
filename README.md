@@ -120,8 +120,11 @@ C0 and run:
 PocketRF then appears in APPLaunch. It needs SPI, GPIO, LIRC, the USB gadget
 and BlueZ, so the package installs a sudoers rule that lets the launcher (a
 member of the `gpio` group) start it as root. Data (the Flipper SD card)
-lives in `~/.pocketrf/sd` of the user who started it. Remove it with
-`sudo apt remove pocketrf`.
+lives in `~/.pocketrf/sd` of the user who started it.
+
+To uninstall, quit PocketRF first (so no process is running), then run
+`sudo apt remove pocketrf`. That removes the app but keeps your data in
+`~/.pocketrf`; delete that folder too for a clean removal.
 
 PocketRF used to be called FilpperApp and then FlipperApp (packages
 `filpperapp`, `flipperapp`). Installing `pocketrf` replaces either package, and
