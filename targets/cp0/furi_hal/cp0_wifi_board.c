@@ -213,11 +213,18 @@ static void wfsm_send_ap(void) {
         if(B.index < 0) B.index = 0;
         if(B.index >= B.total) B.index = B.total - 1;
         Cp0Ap* a = &B.ap[B.index];
+        /* '+' is the WFSM field separator; a '+' inside an SSID would split the
+         * record, so blank it out for display. */
+        char ssid[sizeof(a->ssid)];
+        strncpy(ssid, a->ssid, sizeof(ssid));
+        ssid[sizeof(ssid) - 1] = '\0';
+        for(char* c = ssid; *c; c++)
+            if(*c == '+') *c = ' ';
         snprintf(
             msg,
             sizeof(msg),
             "scan+%s+%s+%d+%s+%d+%d+%d+%d",
-            a->hidden ? "" : a->ssid,
+            a->hidden ? "" : ssid,
             a->sec,
             a->rssi,
             a->bssid,
@@ -263,22 +270,136 @@ static void wfsm_handle(uint8_t cmd) {
 }
 
 /* ------------------------------------------------------------------ */
+/* WIFI Mapping: a passive UART dumper. No command protocol; the board   */
+/* just streams scan results as text the app shows (and echoes back,     */
+/* which we discard). Would be WiFi+GPS wardriving with a real board; on  */
+/* C0 without GPS it is a rolling nearby-networks list.                   */
+/* ------------------------------------------------------------------ */
+
+static void wifimap_drain_echo(void) {
+    uint8_t junk[64];
+    while(furi_stream_buffer_receive(B.cmd, junk, sizeof(junk), 0) > 0)
+        ; /* the app echoes our bytes back; ignore */
+}
+
+static bool wifimap_sleep(int ms) {
+    for(int t = 0; t < ms && B.running; t += 100) {
+        wifimap_drain_echo();
+        furi_delay_ms(100);
+    }
+    return B.running;
+}
+
+static void wifimap_worker(void) {
+    char line[200];
+    while(B.running) {
+        wifi_do_scan();
+        if(!B.running) break;
+        snprintf(line, sizeof(line), "--- WiFi scan: %d AP ---\n", B.total);
+        furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
+        for(int i = 0; i < B.total && B.running; i++) {
+            Cp0Ap* a = &B.ap[i];
+            snprintf(
+                line,
+                sizeof(line),
+                "%d ch%d %s %s\n",
+                a->rssi,
+                a->channel,
+                a->sec,
+                a->hidden ? "(hidden)" : a->ssid);
+            furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
+            furi_delay_ms(10);
+        }
+        if(B.total == 0) {
+            snprintf(
+                line, sizeof(line), "%s\n", B.ifname[0] ? "no networks" : "WiFi driver down");
+            furi_stream_buffer_send(B.rsp, line, strlen(line), 0);
+        }
+        if(!wifimap_sleep(5000)) break; /* rescan every ~5s */
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* IFTTT Btn: app sends "config,<key>,<ssid>,<pass>,<event>" on entry    */
+/* and "send" on right-press. We fire the IFTTT webhook with curl.       */
+/* ------------------------------------------------------------------ */
+
+static char ifttt_key[128];
+static char ifttt_event[96];
+
+static void ifttt_parse_config(const char* s) {
+    /* s = "config,<key>,<ssid>,<pass>,<event>" */
+    const char* f[5] = {0};
+    int n = 0;
+    f[n++] = s;
+    for(const char* p = s; *p && n < 5; p++)
+        if(*p == ',') f[n++] = p + 1;
+    if(n < 5) return;
+    size_t klen = (size_t)(f[2] - f[1]) - 1; /* key is field 1, before next ',' */
+    if(klen >= sizeof(ifttt_key)) klen = sizeof(ifttt_key) - 1;
+    memcpy(ifttt_key, f[1], klen);
+    ifttt_key[klen] = '\0';
+    strncpy(ifttt_event, f[4], sizeof(ifttt_event) - 1); /* event is the last field */
+    ifttt_event[sizeof(ifttt_event) - 1] = '\0';
+}
+
+static void ifttt_trigger(void) {
+    if(!ifttt_key[0] || !ifttt_event[0]) {
+        FURI_LOG_W(TAG, "IFTTT not configured");
+        return;
+    }
+    char url[256];
+    snprintf(
+        url, sizeof(url), "https://maker.ifttt.com/trigger/%s/with/key/%s", ifttt_event, ifttt_key);
+    int rc = cp0_wifi_proc_run((const char* const[]){"curl", "-s", "-m", "10", url, NULL}, 12000);
+    FURI_LOG_I(TAG, "IFTTT trigger %s rc=%d", ifttt_event, rc);
+}
+
+static void ifttt_worker(void) {
+    char buf[512];
+    size_t len = 0;
+    ifttt_key[0] = ifttt_event[0] = '\0';
+    while(B.running) {
+        uint8_t b;
+        size_t got = furi_stream_buffer_receive(B.cmd, &b, 1, 150);
+        if(got == 1) {
+            if(len < sizeof(buf) - 1) buf[len++] = (char)b;
+            continue; /* keep draining the current burst */
+        }
+        /* idle gap: process whatever we accumulated as one command */
+        if(len == 0) continue;
+        buf[len] = '\0';
+        if(strncmp(buf, "config,", 7) == 0) {
+            ifttt_parse_config(buf);
+            FURI_LOG_I(TAG, "IFTTT config: event=%s", ifttt_event);
+        } else if(strstr(buf, "send")) {
+            ifttt_trigger();
+        }
+        len = 0;
+    }
+}
+
+/* ------------------------------------------------------------------ */
 /* worker thread + public glue                                         */
 /* ------------------------------------------------------------------ */
 
 static int32_t cp0_wifi_worker(void* ctx) {
     UNUSED(ctx);
-    while(B.running) {
-        uint8_t cmd;
-        if(furi_stream_buffer_receive(B.cmd, &cmd, 1, 100) == 1) {
-            switch(B.proto) {
-            case Cp0WifiProtoWfsm:
-                wfsm_handle(cmd);
-                break;
-            default:
-                break;
-            }
+    switch(B.proto) {
+    case Cp0WifiProtoWfsm:
+        while(B.running) {
+            uint8_t cmd;
+            if(furi_stream_buffer_receive(B.cmd, &cmd, 1, 100) == 1) wfsm_handle(cmd);
         }
+        break;
+    case Cp0WifiProtoWifiMap:
+        wifimap_worker();
+        break;
+    case Cp0WifiProtoIfttt:
+        ifttt_worker();
+        break;
+    default:
+        break;
     }
     return 0;
 }
@@ -286,7 +407,12 @@ static int32_t cp0_wifi_worker(void* ctx) {
 void cp0_wifi_board_select_by_app(const char* app_name) {
     B.proto = Cp0WifiProtoNone;
     if(!app_name) return;
-    if(strcmp(app_name, "[WiFi] Scanner") == 0) B.proto = Cp0WifiProtoWfsm;
+    if(strcmp(app_name, "[WiFi] Scanner") == 0)
+        B.proto = Cp0WifiProtoWfsm;
+    else if(strcmp(app_name, "WIFI Mapping") == 0)
+        B.proto = Cp0WifiProtoWifiMap;
+    else if(strcmp(app_name, "IFTTT Btn") == 0)
+        B.proto = Cp0WifiProtoIfttt;
 }
 
 bool cp0_wifi_board_active(void) {

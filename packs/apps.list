@@ -10,6 +10,8 @@
 
 # WiFi
 base_pack/wifi_scanner wifi_scanner
+non_catalog_apps/wifi-map wifi_map
+non_catalog_apps/ifttt esp8266_ifttt_virtual_button
 
 # Bluetooth
 base_pack/ble_spam ble_spam
