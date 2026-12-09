@@ -89,6 +89,10 @@ def main():
         FlipperAppType.DEBUG,
         FlipperAppType.ARCHIVE,
         FlipperAppType.SETTINGS,
+        # Unleashed ships most settings apps (Bluetooth, Desktop, Passport,
+        # About, ...) as .fap "ExtSettings"; here they are built in and listed
+        # with the other settings apps.
+        FlipperAppType.EXTSETTINGS,
         FlipperAppType.STARTUP,
         FlipperAppType.MENUEXTERNAL,
         FlipperAppType.EXTERNAL,
@@ -142,7 +146,11 @@ def main():
     # them may share sources built with different cdefines (hid_usb/hid_ble).
     # Each one is linked like a plugin: one relocatable object with only its
     # entry point left global, renamed to cp0_plugin_<appid>_ep.
-    isolated = {a.appid for a in apps if a.apptype == FlipperAppType.EXTERNAL}
+    isolated = {
+        a.appid
+        for a in apps
+        if a.apptype in (FlipperAppType.EXTERNAL, FlipperAppType.EXTSETTINGS)
+    }
     # Menu apps that are separate .fap files on the Flipper and reuse names
     # from other apps (subghz_remote has its own copy of subghz_txrx_*).
     isolated |= {a.appid for a in apps if a.appid in set(filter(None, args.isolate.split(",")))}
@@ -186,7 +194,11 @@ def main():
     block("FlipperInternalApplication", "FLIPPER_SYSTEM_APPS", by_type(FlipperAppType.SYSTEM))
     block("FlipperInternalApplication", "FLIPPER_APPS", menu_apps)
     block("FlipperInternalApplication", "FLIPPER_DEBUG_APPS", by_type(FlipperAppType.DEBUG))
-    block("FlipperInternalApplication", "FLIPPER_SETTINGS_APPS", by_type(FlipperAppType.SETTINGS))
+    settings_apps = sorted(
+        by_type(FlipperAppType.SETTINGS) + by_type(FlipperAppType.EXTSETTINGS),
+        key=lambda a: (a.order, a.appid),
+    )
+    block("FlipperInternalApplication", "FLIPPER_SETTINGS_APPS", settings_apps)
     block(
         "FlipperInternalOnStartHook",
         "FLIPPER_ON_SYSTEM_START",
