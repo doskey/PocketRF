@@ -292,10 +292,8 @@ static void marauder_print(const char* s) {
 static void marauder_print_aps(void) {
     char line[160];
     /* Real Marauder prints each AP as "[<index>][CH:<n>] <ssid> <rssi>", one
-     * per line, index starting at 0 and increasing by one. Marauder GUI only
-     * accepts that exact shape (line must start with '[' and the index must be
-     * the next one it expects); the companion Marauder and Deauther v2 just
-     * show the raw text, so this format works for all three. */
+     * per line, index starting at 0 and increasing by one. The companion app
+     * shows the raw text, so we match that shape. */
     for(int i = 0; i < B.total && B.running; i++) {
         Cp0Ap* a = &B.ap[i];
         snprintf(
@@ -371,26 +369,13 @@ static void marauder_handle_cmd(char* cmd) {
         marauder_print(MARAUDER_NO_MON);
     } else if(
         strcmp(cmd, "scan") == 0 || strncmp(cmd, "scanap", 6) == 0 ||
-        strncmp(cmd, "scanall", 7) == 0 || strncmp(cmd, "scan ap", 7) == 0 ||
-        strncmp(cmd, "scan all", 8) == 0) { /* AP scan (Deauther v2 sends "scan aps") */
+        strncmp(cmd, "scanall", 7) == 0) {
         marauder_print("Scanning APs...\n");
         wifi_do_scan();
         marauder_print_aps();
     } else if(strncmp(cmd, "scan", 4) == 0) {
-        /* scanports / scanssh / scan ports ... : not an AP scan */
+        /* scanports / scanssh ... : not an AP scan */
         marauder_print("Only AP scanning works on this device.\n");
-    } else if(strncmp(cmd, "show", 4) == 0) {
-        /* Deauther v2: "show ap" / "show all" list APs; "show selected" shows
-         * the selection (station lists are caught by needs_monitor above). */
-        if(strstr(cmd, "sel")) {
-            if(marauder_sel < 0 || marauder_sel >= B.total) {
-                marauder_print("Nothing selected.\n");
-            } else {
-                marauder_print_aps();
-            }
-        } else {
-            marauder_print_aps();
-        }
     } else if(strncmp(cmd, "list", 4) == 0) {
         marauder_print_aps();
     } else if(strncmp(cmd, "select", 6) == 0) {

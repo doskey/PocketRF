@@ -128,7 +128,8 @@ def main():
 # PocketRF-local overlay for pack sources: a file at
 # packs/overlay/<path-relative-to-all-the-plugins> replaces the upstream pack
 # source of the same name at build time. Used to fix upstream pack bugs we
-# cannot patch in the submodule (e.g. a stack overflow in the IFTTT app).
+# cannot patch in the submodule (e.g. the Marauder companion's bundled cJSON,
+# which needs our allocator wrappers to build under the pack ABI).
 _OVERLAY_ROOT = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packs", "overlay")
 

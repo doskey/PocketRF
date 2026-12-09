@@ -190,10 +190,13 @@ Apps menu, the Archive and the apps' own file paths work as on a Flipper.
 
 - `packs/apps.list` names the apps that are built: everything except apps
   for hardware on the Flipper's GPIO header (the C0 has none), 125 kHz RFID
-  and iButton. The ESP32/ESP8266 WiFi-board apps are planned on top of the
-  C0's own WiFi and are not built yet. Six apps that build but do not run on
-  the C0 are left out too: Catacombs Of The Damned, Maze of doom, Flipcraft,
-  Furious Birds, Reaction test and Super-chip.
+  and iButton. Most ESP32/ESP8266 WiFi-board apps are not built, but two run
+  on the C0's own WiFi through an in-process virtual board: **WiFi Scanner**
+  and **ESP32 WiFi Marauder** (scanning and the Marauder CLI; the monitor-mode
+  commands — sniff, deauth, beacon/probe spam, PMKID — are refused, as the
+  BCM43439 chip cannot do them). Six apps that build but do not run on the C0
+  are left out too: Catacombs Of The Damned, Maze of doom, Flipcraft, Furious
+  Birds, Reaction test and Super-chip.
 - An app is packaged only if it compiles for aarch64 Linux and every symbol it
   needs is provided by PocketRF (`scripts/stage_packs.py`); apps that touch
   STM32 registers or timers directly are left out. The list of packaged and
