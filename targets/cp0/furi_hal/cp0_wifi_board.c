@@ -1,0 +1,534 @@
+#include "cp0_wifi_board.h"
+#include "cp0_wifi_proc.h"
+
+#include <furi.h>
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TAG "WifiBoard"
+
+#define CP0_WIFI_MAX_AP   48
+#define CP0_WIFI_SCAN_BUF (48 * 1024)
+#define CP0_WIFI_CMD_RING 1024 /* must hold a whole app->board burst (configs) */
+#define CP0_WIFI_RSP_RING 4096
+
+typedef struct {
+    char ssid[64];
+    char sec[8]; /* "OPEN" / "WEP" / "WPA" / "WPA2" / "WPA3" */
+    char bssid[20]; /* xx:xx:xx:xx:xx:xx */
+    int rssi; /* dBm */
+    int channel;
+    bool hidden;
+} Cp0Ap;
+
+static struct {
+    Cp0WifiProto proto; /* protocol selected for the foreground app */
+    bool attached;
+    bool running;
+    FuriThread* worker;
+    FuriStreamBuffer* cmd; /* app  -> board (command bytes) */
+    FuriStreamBuffer* rsp; /* board -> app  (reply bytes)   */
+    char ifname[32];
+    Cp0Ap ap[CP0_WIFI_MAX_AP];
+    int total;
+    int index;
+} B;
+
+/* ------------------------------------------------------------------ */
+/* WiFi interface + scan backend (nl80211 via iw, we run as root)      */
+/* ------------------------------------------------------------------ */
+
+static bool wifi_detect_iface(void) {
+    char out[2048];
+    if(cp0_wifi_proc_capture((const char* const[]){"iw", "dev", NULL}, out, sizeof(out), 4000) != 0)
+        return false;
+    char* p = strstr(out, "Interface ");
+    if(!p) return false;
+    p += strlen("Interface ");
+    if(sscanf(p, "%31s", B.ifname) != 1) return false;
+    return B.ifname[0] != '\0';
+}
+
+/* The brcmfmac driver sometimes fails to load its firmware at boot and leaves
+ * no wlan interface. Reloading the module recovers it (seen on Doskey's C0). */
+static bool wifi_reload_driver(void) {
+    FURI_LOG_I(TAG, "no wlan interface; reloading brcmfmac");
+    cp0_wifi_proc_run(
+        (const char* const[]){
+            "sh",
+            "-c",
+            "modprobe -r brcmfmac brcmutil 2>/dev/null; sleep 1; "
+            "modprobe brcmfmac 2>/dev/null; sleep 4",
+            NULL},
+        12000);
+    return wifi_detect_iface();
+}
+
+static bool wifi_ready(void) {
+    if(B.ifname[0] && wifi_detect_iface()) return true;
+    if(wifi_detect_iface()) return true;
+    return wifi_reload_driver();
+}
+
+static char* ltrim(char* s) {
+    while(*s == ' ' || *s == '\t') s++;
+    return s;
+}
+
+static int hexval(char c) {
+    if(c >= '0' && c <= '9') return c - '0';
+    if(c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if(c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* iw prints non-printable/non-ASCII SSID bytes as \xHH (and "\\" for a
+ * backslash). Decode them back to raw bytes so UTF-8 names (e.g. CJK) render
+ * with the on-device font. */
+static void unescape_ssid(char* dst, size_t dstsz, const char* src) {
+    size_t o = 0;
+    for(size_t i = 0; src[i] && o + 1 < dstsz;) {
+        if(src[i] == '\\' && src[i + 1] == 'x' && hexval(src[i + 2]) >= 0 &&
+           hexval(src[i + 3]) >= 0) {
+            dst[o++] = (char)((hexval(src[i + 2]) << 4) | hexval(src[i + 3]));
+            i += 4;
+        } else if(src[i] == '\\' && src[i + 1] == '\\') {
+            dst[o++] = '\\';
+            i += 2;
+        } else {
+            dst[o++] = src[i++];
+        }
+    }
+    dst[o] = '\0';
+}
+
+static int ap_cmp_rssi_desc(const void* x, const void* y) {
+    int rx = ((const Cp0Ap*)x)->rssi, ry = ((const Cp0Ap*)y)->rssi;
+    return (rx < ry) - (rx > ry); /* strongest (least negative) first */
+}
+
+static void ap_finalize(Cp0Ap* a, int freq, bool rsn, bool wpa) {
+    if(a->channel == 0 && freq >= 2412) a->channel = (freq - 2407) / 5;
+    if(rsn)
+        strcpy(a->sec, "WPA2");
+    else if(wpa)
+        strcpy(a->sec, "WPA");
+    /* trim trailing whitespace from the SSID and mark hidden if empty */
+    size_t n = strlen(a->ssid);
+    while(n && (a->ssid[n - 1] == ' ' || a->ssid[n - 1] == '\t' || a->ssid[n - 1] == '\n'))
+        a->ssid[--n] = '\0';
+    a->hidden = (a->ssid[0] == '\0');
+}
+
+/* Parse the text of `iw dev <if> scan` into B.ap[]. */
+static void wifi_parse_scan(char* text) {
+    B.total = 0;
+    Cp0Ap* a = NULL;
+    int freq = 0;
+    bool rsn = false, wpa = false;
+
+    char* save = NULL;
+    for(char* line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+        if(strncmp(line, "BSS ", 4) == 0) {
+            if(a) ap_finalize(a, freq, rsn, wpa);
+            if(B.total >= CP0_WIFI_MAX_AP) {
+                a = NULL;
+                continue;
+            }
+            a = &B.ap[B.total++];
+            memset(a, 0, sizeof(*a));
+            strcpy(a->sec, "OPEN");
+            strncpy(a->bssid, line + 4, 17);
+            a->bssid[17] = '\0';
+            freq = 0;
+            rsn = wpa = false;
+            continue;
+        }
+        if(!a) continue;
+        char* p = ltrim(line);
+        if(strncmp(p, "signal:", 7) == 0) {
+            a->rssi = (int)strtod(p + 7, NULL);
+        } else if(strncmp(p, "freq:", 5) == 0) {
+            freq = (int)strtod(p + 5, NULL);
+        } else if(strncmp(p, "SSID:", 5) == 0) {
+            unescape_ssid(a->ssid, sizeof(a->ssid), ltrim(p + 5));
+        } else if(strstr(p, "primary channel:")) {
+            a->channel = atoi(strchr(p, ':') + 1);
+        } else if(strncmp(p, "DS Parameter set: channel", 25) == 0) {
+            a->channel = atoi(p + 25);
+        } else if(strncmp(p, "RSN:", 4) == 0) {
+            rsn = true;
+        } else if(strncmp(p, "WPA:", 4) == 0) {
+            wpa = true;
+        }
+    }
+    if(a) ap_finalize(a, freq, rsn, wpa);
+}
+
+static void wifi_do_scan(void) {
+    B.total = 0;
+    B.index = 0;
+    if(!wifi_ready()) {
+        FURI_LOG_W(TAG, "WiFi interface unavailable");
+        return;
+    }
+    static char buf[CP0_WIFI_SCAN_BUF];
+    int rc = cp0_wifi_proc_capture(
+        (const char* const[]){"iw", "dev", B.ifname, "scan", NULL}, buf, sizeof(buf), 12000);
+    if(rc != 0 && B.running) {
+        /* a scan may collide with the driver's own; one retry (unless we are
+         * being torn down, in which case rc=-3 abort already happened) */
+        rc = cp0_wifi_proc_capture(
+            (const char* const[]){"iw", "dev", B.ifname, "scan", NULL}, buf, sizeof(buf), 12000);
+    }
+    if(rc != 0) {
+        FURI_LOG_W(TAG, "scan failed rc=%d", rc);
+        return;
+    }
+    wifi_parse_scan(buf);
+    if(B.total > 1) qsort(B.ap, B.total, sizeof(Cp0Ap), ap_cmp_rssi_desc);
+    FURI_LOG_I(TAG, "scan found %d AP", B.total);
+}
+
+/* ------------------------------------------------------------------ */
+/* WFSM protocol ([WiFi] Scanner): '+'-delimited records               */
+/*   Context+SSID+Enc+RSSI+BSSID+Channel+IsHidden+CurIndex+TotalAps     */
+/* ------------------------------------------------------------------ */
+
+static void wfsm_send(const char* s) {
+    furi_stream_buffer_send(B.rsp, s, strlen(s), 0);
+}
+
+static void wfsm_send_ap(void) {
+    char msg[160];
+    if(B.total <= 0) {
+        snprintf(
+            msg,
+            sizeof(msg),
+            "scan+%s++0+00:00:00:00:00:00+0+0+0+0",
+            B.ifname[0] ? "No networks" : "WiFi driver down");
+    } else {
+        if(B.index < 0) B.index = 0;
+        if(B.index >= B.total) B.index = B.total - 1;
+        Cp0Ap* a = &B.ap[B.index];
+        /* '+' is the WFSM field separator; a '+' inside an SSID would split the
+         * record, so blank it out for display. */
+        char ssid[sizeof(a->ssid)];
+        strncpy(ssid, a->ssid, sizeof(ssid));
+        ssid[sizeof(ssid) - 1] = '\0';
+        for(char* c = ssid; *c; c++)
+            if(*c == '+') *c = ' ';
+        snprintf(
+            msg,
+            sizeof(msg),
+            "scan+%s+%s+%d+%s+%d+%d+%d+%d",
+            a->hidden ? "" : ssid,
+            a->sec,
+            a->rssi,
+            a->bssid,
+            a->channel,
+            a->hidden ? 1 : 0,
+            B.index + 1, /* 1-based for the x/total display */
+            B.total);
+    }
+    wfsm_send(msg);
+}
+
+static void wfsm_handle(uint8_t cmd) {
+    switch(cmd) {
+    case 'r': /* restart: announce the module */
+        /* A real ESP board boots slowly, so its init reply lands after the app
+         * has run its first module-detect pass. The virtual board would reply
+         * instantly, leaving the app in a state it never draws (blank screen).
+         * Delay so the app settles into its "Scanning" screen. (This runs on
+         * the board worker thread; furi_delay_ms yields to the UI.) */
+        furi_delay_ms(400);
+        wfsm_send("WFSM_0.1");
+        break;
+    case 's': /* scan */
+        wfsm_send("scan_anim");
+        wifi_do_scan();
+        B.index = 0;
+        wfsm_send_ap();
+        break;
+    case 'n':
+        if(B.total > 0) B.index = (B.index + 1) % B.total;
+        wfsm_send_ap();
+        break;
+    case 'p':
+        if(B.total > 0) B.index = (B.index + B.total - 1) % B.total;
+        wfsm_send_ap();
+        break;
+    case 'm': /* monitor mode is not supported on this chip; stay on the AP */
+        wfsm_send_ap();
+        break;
+    default:
+        break;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* [ESP32] WiFi Marauder: a CLI terminal. The app sends a command line   */
+/* ("scanap\n", "list -a\n", "attack -t deauth\n", ...) and shows the raw */
+/* reply text. We implement the commands the built-in WiFi can do and     */
+/* clearly refuse the monitor/injection ones.                             */
+/* ------------------------------------------------------------------ */
+
+static const char* MARAUDER_NO_MON =
+    "Not available on this device.\n"
+    "The built-in WiFi (BCM43439) has no\n"
+    "monitor mode or packet injection, so\n"
+    "sniffing, deauth, beacon/probe spam\n"
+    "and PMKID capture can't run here.\n"
+    "Scanning and listing work.\n";
+
+static void marauder_print(const char* s) {
+    furi_stream_buffer_send(B.rsp, s, strlen(s), 0);
+}
+
+static void marauder_print_aps(void) {
+    char line[160];
+    /* Real Marauder prints each AP as "[<index>][CH:<n>] <ssid> <rssi>", one
+     * per line, index starting at 0 and increasing by one. The companion app
+     * shows the raw text, so we match that shape. */
+    for(int i = 0; i < B.total && B.running; i++) {
+        Cp0Ap* a = &B.ap[i];
+        snprintf(
+            line,
+            sizeof(line),
+            "[%d][CH:%d] %s %d\n",
+            i,
+            a->channel,
+            a->hidden ? "(hidden)" : a->ssid,
+            a->rssi);
+        marauder_print(line);
+        furi_delay_ms(5);
+    }
+    snprintf(line, sizeof(line), "%d APs.\n", B.total);
+    marauder_print(line);
+}
+
+static int marauder_sel = -1; /* selected AP index (select -a) */
+
+/* true if the command's core needs monitor mode or injection */
+static bool marauder_needs_monitor(const char* c) {
+    static const char* kw[] = {
+        "attack", "sniff", "deauth", "beacon", "probe", "pmkid", "wardrive",
+        "spam", "evilportal", "scansta", "station", "sour", NULL};
+    for(int i = 0; kw[i]; i++)
+        if(strstr(c, kw[i])) return true;
+    return false;
+}
+
+static void marauder_join(char* cmd) {
+    /* "join -a <idx> -p <password>" (also -s <idx>) */
+    char* a = strstr(cmd, "-a ");
+    if(!a) a = strstr(cmd, "-s ");
+    int idx = a ? atoi(a + 3) : marauder_sel;
+    if(idx < 0 || idx >= B.total) {
+        marauder_print("No AP selected (use select -a <n>).\n");
+        return;
+    }
+    Cp0Ap* ap = &B.ap[idx];
+    if(ap->hidden) {
+        marauder_print("Cannot join a hidden SSID.\n");
+        return;
+    }
+    char pw[128] = {0};
+    char* p = strstr(cmd, "-p ");
+    if(p) {
+        p += 3;
+        size_t i = 0;
+        while(p[i] && p[i] != ' ' && i < sizeof(pw) - 1) {
+            pw[i] = p[i];
+            i++;
+        }
+        pw[i] = '\0';
+    }
+    char msg[128];
+    snprintf(msg, sizeof(msg), "Joining %s ...\n", ap->ssid);
+    marauder_print(msg);
+    int rc;
+    if(pw[0])
+        rc = cp0_wifi_proc_run(
+            (const char* const[]){
+                "nmcli", "dev", "wifi", "connect", ap->ssid, "password", pw, NULL},
+            25000);
+    else
+        rc = cp0_wifi_proc_run(
+            (const char* const[]){"nmcli", "dev", "wifi", "connect", ap->ssid, NULL}, 25000);
+    marauder_print(rc == 0 ? "Connected.\n" : "Join failed (wrong password?).\n");
+}
+
+static void marauder_handle_cmd(char* cmd) {
+    while(*cmd == ' ') cmd++;
+    if(marauder_needs_monitor(cmd)) {
+        marauder_print(MARAUDER_NO_MON);
+    } else if(
+        strcmp(cmd, "scan") == 0 || strncmp(cmd, "scanap", 6) == 0 ||
+        strncmp(cmd, "scanall", 7) == 0) {
+        marauder_print("Scanning APs...\n");
+        wifi_do_scan();
+        marauder_print_aps();
+    } else if(strncmp(cmd, "scan", 4) == 0) {
+        /* scanports / scanssh ... : not an AP scan */
+        marauder_print("Only AP scanning works on this device.\n");
+    } else if(strncmp(cmd, "list", 4) == 0) {
+        marauder_print_aps();
+    } else if(strncmp(cmd, "select", 6) == 0) {
+        char* a = strstr(cmd, "-a ");
+        marauder_sel = a ? atoi(a + 3) : -1;
+        char msg[48];
+        snprintf(msg, sizeof(msg), "Selected AP %d.\n", marauder_sel);
+        marauder_print(msg);
+    } else if(strncmp(cmd, "join", 4) == 0 || strncmp(cmd, "connect", 7) == 0) {
+        marauder_join(cmd);
+    } else if(strncmp(cmd, "info", 4) == 0) {
+        int idx = marauder_sel;
+        char* a = strstr(cmd, "-a ");
+        if(a) idx = atoi(a + 3);
+        if(idx < 0 || idx >= B.total) {
+            marauder_print("No AP selected.\n");
+        } else {
+            Cp0Ap* ap = &B.ap[idx];
+            char msg[160];
+            snprintf(
+                msg,
+                sizeof(msg),
+                "%s\n %s  ch%d  %ddBm  %s\n",
+                ap->hidden ? "(hidden)" : ap->ssid,
+                ap->bssid,
+                ap->channel,
+                ap->rssi,
+                ap->sec);
+            marauder_print(msg);
+        }
+    } else if(strncmp(cmd, "stop", 4) == 0) {
+        marauder_print("Stopped.\n");
+    } else if(strncmp(cmd, "clearlist", 9) == 0) {
+        B.total = 0;
+        marauder_sel = -1;
+        marauder_print("List cleared.\n");
+    } else if(strncmp(cmd, "channel", 7) == 0) {
+        marauder_print("Managed mode: channel follows the AP.\n");
+    } else if(strncmp(cmd, "help", 4) == 0 || cmd[0] == '\0') {
+        /* the app prints its own help; nothing to add */
+    } else {
+        marauder_print("Not supported on PocketRF.\n");
+    }
+}
+
+static void marauder_worker(void) {
+    char buf[256];
+    size_t len = 0;
+    marauder_print("PocketRF WiFi (built-in BCM43439)\n");
+    while(B.running) {
+        uint8_t b;
+        if(furi_stream_buffer_receive(B.cmd, &b, 1, 100) != 1) continue;
+        if(b == '\n' || b == '\r') {
+            buf[len] = '\0';
+            marauder_handle_cmd(buf);
+            len = 0;
+        } else if(len < sizeof(buf) - 1) {
+            buf[len++] = (char)b;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* worker thread + public glue                                         */
+/* ------------------------------------------------------------------ */
+
+static int32_t cp0_wifi_worker(void* ctx) {
+    UNUSED(ctx);
+    switch(B.proto) {
+    case Cp0WifiProtoWfsm:
+        while(B.running) {
+            uint8_t cmd;
+            if(furi_stream_buffer_receive(B.cmd, &cmd, 1, 100) == 1) wfsm_handle(cmd);
+        }
+        break;
+    case Cp0WifiProtoMarauder:
+        marauder_worker();
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+
+void cp0_wifi_board_select_by_app(const char* app_name) {
+    B.proto = Cp0WifiProtoNone;
+    if(!app_name) return;
+    if(strcmp(app_name, "[WiFi] Scanner") == 0)
+        B.proto = Cp0WifiProtoWfsm;
+    /* [ESP32] WiFi Marauder: send command text, show the raw reply, refuse
+     * the monitor/injection commands the built-in WiFi can't do. */
+    else if(strcmp(app_name, "[ESP32] WiFi Marauder") == 0)
+        B.proto = Cp0WifiProtoMarauder;
+}
+
+bool cp0_wifi_board_active(void) {
+    return B.proto != Cp0WifiProtoNone;
+}
+
+void cp0_wifi_board_attach(void) {
+    if(!cp0_wifi_board_active() || B.attached) return;
+    B.cmd = furi_stream_buffer_alloc(CP0_WIFI_CMD_RING, 1);
+    B.rsp = furi_stream_buffer_alloc(CP0_WIFI_RSP_RING, 1);
+    B.total = 0;
+    B.index = 0;
+    B.running = true;
+    cp0_wifi_proc_set_abort(false);
+    B.worker = furi_thread_alloc_ex("WifiBoard", 8 * 1024, cp0_wifi_worker, NULL);
+    furi_thread_start(B.worker);
+    B.attached = true;
+    FURI_LOG_I(TAG, "attached (proto %d)", B.proto);
+}
+
+void cp0_wifi_board_detach(void) {
+    if(!B.attached) return;
+    B.running = false;
+    /* If the worker is inside a scan/curl, abort it so the app exit is prompt
+     * instead of waiting out the command timeout. */
+    cp0_wifi_proc_set_abort(true);
+    furi_thread_join(B.worker);
+    cp0_wifi_proc_set_abort(false);
+    furi_thread_free(B.worker);
+    B.worker = NULL;
+    furi_stream_buffer_free(B.cmd);
+    furi_stream_buffer_free(B.rsp);
+    B.cmd = B.rsp = NULL;
+    B.attached = false;
+    /* The foreground WiFi app is done with the UART: stop routing it, so a
+     * later built-in app on the USART (e.g. the USB-UART Bridge) gets the real
+     * TTY and furi_hal_gpio_read(PC0) stops being forced low. */
+    B.proto = Cp0WifiProtoNone;
+}
+
+void cp0_wifi_board_tx(const uint8_t* data, size_t len) {
+    if(!B.attached || !B.cmd) return;
+    /* Apps send a command in one tight loop that never yields, so a burst
+     * larger than the ring would be dropped. Block with a timeout: the send
+     * yields to the worker, which drains the ring and lets us continue. This
+     * keeps whole bursts (e.g. an IFTTT config, or an Evil Portal HTML page)
+     * intact without a giant buffer. */
+    size_t off = 0;
+    while(off < len && B.running) {
+        size_t n = furi_stream_buffer_send(B.cmd, data + off, len - off, 100);
+        if(n == 0) break; /* worker stalled; give up rather than hang */
+        off += n;
+    }
+}
+
+bool cp0_wifi_board_rx_available(void) {
+    return B.attached && B.rsp && furi_stream_buffer_bytes_available(B.rsp) > 0;
+}
+
+size_t cp0_wifi_board_rx(uint8_t* out, size_t max) {
+    if(!B.attached || !B.rsp) return 0;
+    return furi_stream_buffer_receive(B.rsp, out, max, 0);
+}
