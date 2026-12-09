@@ -11,6 +11,7 @@
 #include <cp0_builtin_plugins.h>
 #include <cp0_native_fap.h>
 #include <cp0_platform.h>
+#include <cp0_wifi_board.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -147,6 +148,9 @@ FlipperApplicationLoadStatus flipper_application_map_to_memory(FlipperApplicatio
 
 FuriThread* flipper_application_alloc_thread(FlipperApplication* app, const char* args) {
     furi_check(app->native.app_entry);
+    /* Select the virtual WiFi board protocol (if any) for this app, so the
+     * USART routes to the built-in WiFi while the app runs. */
+    cp0_wifi_board_select_by_app(app->manifest.name);
     return furi_thread_alloc_ex(
         app->manifest.name,
         cp0_native_fap_stack_size(&app->manifest),

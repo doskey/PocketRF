@@ -72,7 +72,9 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
     sha256sum -c pocketrf_*_arm64.deb.sha256   # 可选：校验
     sudo apt install ./pocketrf_*_arm64.deb
 
-装好后在 APPLaunch 里就能看到 PocketRF。它要用到 SPI、GPIO、LIRC、USB gadget 和 BlueZ，所以安装包会加一条 sudoers 规则，允许启动器（`gpio` 组成员）以 root 身份启动它。数据（相当于 Flipper 的 SD 卡）在启动用户的 `~/.pocketrf/sd`。卸载：`sudo apt remove pocketrf`。
+装好后在 APPLaunch 里就能看到 PocketRF。它要用到 SPI、GPIO、LIRC、USB gadget 和 BlueZ，所以安装包会加一条 sudoers 规则，允许启动器（`gpio` 组成员）以 root 身份启动它。数据（相当于 Flipper 的 SD 卡）在启动用户的 `~/.pocketrf/sd`。
+
+卸载：先退出 PocketRF（确保没有进程在运行），再运行 `sudo apt remove pocketrf`（包名全是小写；apt 区分大小写，写成 `PocketRF` 会提示找不到）。这会删除应用，但保留 `~/.pocketrf` 里的数据；要彻底清除可一并删掉该目录。
 
 PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包，首次启动时会把 `~/.flipper` 或 `~/.filpper` 移到 `~/.pocketrf`。
 
@@ -115,7 +117,7 @@ PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包�
 
 Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-plugins)，子模块 `packs/all-the-plugins`）不链接进 PocketRF 本体。每个应用单独编译成一个共享库：`apps/<分类>/<appid>.fap`（应用自己的插件为 `apps_data/<appid>/plugins/<名字>.fal`），安装在 `/usr/lib/pocketrf/fap`，启动时链接到 SD 卡目录，所以 Apps 菜单、文件管理和应用自己的文件路径都和 Flipper 上一样。
 
-- `packs/apps.list` 列出要编译的应用：去掉了需要接在 Flipper GPIO 排针上的外设的应用（C0 没有这个排针）、125 kHz RFID 和 iButton。ESP32/ESP8266 WiFi 板的应用计划改用 C0 自带的 WiFi 实现，暂未编译。另有 6 个能编译但在 C0 上无法运行的应用也去掉了：Catacombs Of The Damned（诅咒地下墓穴）、Maze of doom（厄运迷宫）、Flipcraft、Furious Birds（愤怒的鸟）、Reaction test（反应测试）和 Super-chip。
+- `packs/apps.list` 列出要编译的应用：去掉了需要接在 Flipper GPIO 排针上的外设的应用（C0 没有这个排针）、125 kHz RFID 和 iButton。大多数 ESP32/ESP8266 WiFi 板应用未编译，但有两个通过进程内的「虚拟板」改用 C0 自带 WiFi 运行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（扫描和 Marauder 命令行；需要监听模式的命令——嗅探、deauth、信标/探测包伪造、PMKID 抓取——会被拒绝，因为 BCM43439 芯片做不到）。另有 6 个能编译但在 C0 上无法运行的应用也去掉了：Catacombs Of The Damned（诅咒地下墓穴）、Maze of doom（厄运迷宫）、Flipcraft、Furious Birds（愤怒的鸟）、Reaction test（反应测试）和 Super-chip。
 - 只有能编译成 aarch64 Linux 代码、且用到的每个符号 PocketRF 都提供的应用才会打包（`scripts/stage_packs.py`）；直接操作 STM32 寄存器或定时器的应用会被去掉。打包和去掉的清单在 `/usr/share/doc/pocketrf/app-packs.txt`。
 - 每个文件带有 Flipper 应用清单（名称、图标、API 版本）和 PocketRF ABI 标记。为其他固件 API 主版本、更新的次版本或其他 ABI 编译的插件会被拒绝加载并提示错误，而不是崩溃。Flipper Zero 的 `.fap` 文件（ARM Thumb 代码）不能在 C0 上运行，会提示这一点。
 - 编译：CMake 目标 `pocketrf_packs`（`ninja -k 0 pocketrf_packs`），再运行 `scripts/stage_packs.py`；`packaging/build_deb.sh` 会自动做这两步（`PACKS=0` 跳过）。

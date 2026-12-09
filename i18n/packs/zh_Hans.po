@@ -12072,3 +12072,581 @@ msgstr "网站"
 #, c-format
 msgid "Website: %.40s\nAccount: %.40s\nType: %s"
 msgstr "网站: %.40s\n账号: %.40s\n类型: %s"
+
+# ---- WiFi-board apps (PocketRF 0.2.x) ----
+
+msgid "No"
+msgstr "否"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "Deauth"
+msgstr "去认证"
+
+msgid "Probe"
+msgstr "探测"
+
+msgid "Sniff raw"
+msgstr "嗅探原始"
+
+msgid "Sniff beacon"
+msgstr "嗅探信标"
+
+msgid "Sniff deauth"
+msgstr "嗅探去认证"
+
+msgid "Sniff esp"
+msgstr "嗅探 ESP"
+
+msgid "Sniff PMKID"
+msgstr "嗅探 PMKID"
+
+msgid "Sniff pwn"
+msgstr "嗅探 pwn"
+
+msgid "Beacon list"
+msgstr "信标列表"
+
+msgid "Beacon AP"
+msgstr "信标 AP"
+
+msgid "Custom command"
+msgstr "自定义命令"
+
+msgid "Delay"
+msgstr "延时"
+
+msgid "Saved!"
+msgstr "已保存"
+
+msgid "Select a script:"
+msgstr "选择脚本:"
+
+msgid "No script found"
+msgstr "未找到脚本"
+
+msgid "Repeat"
+msgstr "重复"
+
+msgid "Save PCAP"
+msgstr "保存 PCAP"
+
+msgid "Enable LED"
+msgstr "启用 LED"
+
+msgid "Add stage"
+msgstr "添加阶段"
+
+msgid "Save pcaps?"
+msgstr "保存 pcap?"
+
+msgid "Save logs?"
+msgstr "保存日志?"
+
+msgid "Passive"
+msgstr "被动"
+
+msgid "Active (Force Deauth)"
+msgstr "主动(强制去认证)"
+
+msgid "Targeted Passive (List)"
+msgstr "定向被动(列表)"
+
+msgid "Targeted Active (List)"
+msgstr "定向主动(列表)"
+
+msgid "On Channel # - Passive"
+msgstr "指定信道 - 被动"
+
+msgid "On Channel # - Active"
+msgstr "指定信道 - 主动"
+
+msgid "AP Info"
+msgstr "AP 信息"
+
+msgid "Join WiFi"
+msgstr "连接 WiFi"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Reboot"
+msgstr "重启"
+
+msgid "Enter source MAC"
+msgstr "输入源 MAC"
+
+msgid "Enter # SSIDs to generate"
+msgstr "输入要生成的 SSID 数量"
+
+msgid "Enter SSID name to add"
+msgstr "输入要添加的 SSID 名称"
+
+msgid "Remove target from SSID list"
+msgstr "从 SSID 列表移除目标"
+
+msgid "Add target from SSID list"
+msgstr "从 SSID 列表添加目标"
+
+msgid "Enter AP index"
+msgstr "输入 AP 序号"
+
+msgid "Add command arguments"
+msgstr "添加命令参数"
+
+msgid "Enter destination MAC"
+msgstr "输入目标 MAC"
+
+msgid "Enter value:"
+msgstr "输入值:"
+
+msgid "Enter a valid number:"
+msgstr "输入有效数字:"
+
+msgid "Enter file name:"
+msgstr "输入文件名:"
+
+msgid "(Hidden SSID)"
+msgstr "(隐藏 SSID)"
+
+msgid "AP Name/SSID"
+msgstr "AP 名称/SSID"
+
+msgid "Clear Logs"
+msgstr "清除日志"
+
+msgid "Clear NVS"
+msgstr "清除 NVS"
+
+msgid "Clear Wardrives"
+msgstr "清除 Wardrive"
+
+msgid "Clear PCAPs"
+msgstr "清除 PCAP"
+
+msgid "OK"
+msgstr "确定"
+
+msgid "Select a Wifi Utility"
+msgstr "选择 WiFi 工具"
+
+msgid "Select a Bluetooth Utility"
+msgstr "选择蓝牙工具"
+
+msgid "Select a GPS Utility"
+msgstr "选择 GPS 工具"
+
+msgid "Select an IR Utility"
+msgstr "选择红外工具"
+
+msgid "IR Remotes"
+msgstr "红外遥控"
+
+msgid "IR Buttons"
+msgstr "红外按键"
+
+msgid "IR Universals"
+msgstr "红外通用"
+
+msgid "Enter Your Text"
+msgstr "输入文本"
+
+msgid "SSID Name"
+msgstr "SSID 名称"
+
+msgid "Skimmer Detection"
+msgstr "读卡器探测"
+
+msgid "Universal Buttons"
+msgstr "通用按键"
+
+msgid "Result"
+msgstr "结果"
+
+msgid "Universal send"
+msgstr "通用发送"
+
+msgid "Sent Successfully"
+msgstr "发送成功"
+
+msgid "No response from ESP."
+msgstr "ESP 无响应"
+
+msgid "Connection Error"
+msgstr "连接错误"
+
+msgid "Scanning & Probing"
+msgstr "扫描与探测"
+
+msgid "Packet Capture"
+msgstr "抓包"
+
+msgid "Attacks"
+msgstr "攻击"
+
+msgid "Portal & Network"
+msgstr "门户与网络"
+
+msgid "Settings & Hardware"
+msgstr "设置与硬件"
+
+msgid "WiFi Connection"
+msgstr "WiFi 连接"
+
+msgid "Network Scan"
+msgstr "网络扫描"
+
+msgid "IoT Control"
+msgstr "IoT 控制"
+
+msgid "Select an animation"
+msgstr "选择动画"
+
+msgid "Scanning & Detection"
+msgstr "扫描与探测"
+
+msgid "Attacks & Spoofing"
+msgstr "攻击与伪造"
+
+msgid "WiFi Commands"
+msgstr "WiFi 命令"
+
+msgid "BLE Commands"
+msgstr "BLE 命令"
+
+msgid "GPS Commands"
+msgstr "GPS 命令"
+
+msgid "Quick Help"
+msgstr "快速帮助"
+
+msgid "Select your board"
+msgstr "选择开发板"
+
+msgid "No firmware bundled"
+msgstr "未捆绑固件"
+
+msgid "Download mode"
+msgstr "下载模式"
+
+msgid "Flashing..."
+msgstr "烧录中..."
+
+msgid "Do not disconnect"
+msgstr "请勿断开"
+
+msgid "Flashed!"
+msgstr "烧录完成"
+
+msgid "Flash failed"
+msgstr "烧录失败"
+
+msgid "Select Game"
+msgstr "选择游戏"
+
+msgid "Leaderboard"
+msgstr "排行榜"
+
+msgid "No players yet"
+msgstr "暂无玩家"
+
+msgid "Session Dashboard"
+msgstr "会话面板"
+
+msgid "Reset Scores"
+msgstr "重置分数"
+
+msgid "Console"
+msgstr "控制台"
+
+msgid "Stop Session"
+msgstr "停止会话"
+
+msgid "Start Session"
+msgstr "开始会话"
+
+msgid "Install Firmware"
+msgstr "安装固件"
+
+msgid "About"
+msgstr "关于"
+
+msgid "Sound"
+msgstr "声音"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Hotspot name (SSID)"
+msgstr "热点名称(SSID)"
+
+msgid "Send IFTTT command"
+msgstr "发送 IFTTT 命令"
+
+msgid "press back"
+msgstr "按返回"
+
+msgid "Press right to send IFTTT"
+msgstr "按右键发送 IFTTT"
+
+msgid "command or press and hold"
+msgstr "命令, 或长按"
+
+msgid "back to return to the menu"
+msgstr "返回键回到菜单"
+
+msgid "Stop: Ok"
+msgstr "停止: 确定"
+
+msgid "Resume"
+msgstr "继续"
+
+msgid "Back/Right: close"
+msgstr "返回/右: 关闭"
+
+msgid "Searching Flipper.."
+msgstr "搜索 Flipper.."
+
+msgid "No Flipper found..."
+msgstr "未找到 Flipper..."
+
+msgid "Flock Detector"
+msgstr "Flock 探测"
+
+msgid "Scanning BLE.."
+msgstr "扫描 BLE.."
+
+msgid "No BLE device found..."
+msgstr "未找到 BLE 设备..."
+
+msgid "Meta Detector"
+msgstr "Meta 探测"
+
+msgid "BT Detectors"
+msgstr "蓝牙探测"
+
+msgid "BLE Recon Running.."
+msgstr "BLE 侦察运行中.."
+
+msgid "Spoof"
+msgstr "伪造"
+
+msgid "Searching..."
+msgstr "搜索中..."
+
+msgid "Searching AirTag/tracker..."
+msgstr "搜索 AirTag/追踪器..."
+
+msgid "Playing Sound"
+msgstr "播放声音"
+
+msgid "Device Info"
+msgstr "设备信息"
+
+msgid "Device"
+msgstr "设备"
+
+msgid "Sending HTML..."
+msgstr "发送 HTML..."
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Delete File"
+msgstr "删除文件"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Saved PCAPs"
+msgstr "已保存的 PCAP"
+
+msgid "No .pcap files yet"
+msgstr "暂无 .pcap 文件"
+
+msgid "Seen SSIDs"
+msgstr "已见 SSID"
+
+msgid "No SSIDs in this file"
+msgstr "此文件无 SSID"
+
+msgid "Frame too short/unreadable"
+msgstr "帧过短/无法读取"
+
+msgid "Could not read"
+msgstr "无法读取"
+
+msgid "Channel (2.4/5GHz)"
+msgstr "信道(2.4/5GHz)"
+
+msgid "PMKID Active"
+msgstr "PMKID 主动"
+
+msgid "PMKID Targeted"
+msgstr "PMKID 定向"
+
+msgid "PMKID Channel"
+msgstr "PMKID 信道"
+
+msgid "New File Name"
+msgstr "新文件名"
+
+msgid "Cannot open SD file"
+msgstr "无法打开 SD 文件"
+
+msgid "Waiting for APs..."
+msgstr "等待 AP..."
+
+msgid "PCAP Capture"
+msgstr "PCAP 抓包"
+
+msgid "Empty/invalid .pcap"
+msgstr "空/无效 .pcap"
+
+msgid "Right: Rename/Delete"
+msgstr "右: 重命名/删除"
+
+msgid "Matches"
+msgstr "匹配"
+
+msgid "No matches"
+msgstr "无匹配"
+
+msgid "Marauder command"
+msgstr "Marauder 命令"
+
+msgid "New Command"
+msgstr "新命令"
+
+msgid "Clone AP MAC"
+msgstr "克隆 AP MAC"
+
+msgid "Sending..."
+msgstr "发送中..."
+
+msgid "Clone Client MAC"
+msgstr "克隆客户端 MAC"
+
+msgid "Searching for devices..."
+msgstr "搜索设备..."
+
+msgid "Packet Counter"
+msgstr "数据包计数"
+
+msgid "Client Fox Hunt"
+msgstr "客户端猎狐"
+
+msgid "Analysis&Tools"
+msgstr "分析与工具"
+
+msgid "WiFi Password"
+msgstr "WiFi 密码"
+
+msgid "Connecting... (~10s)"
+msgstr "连接中... (约10秒)"
+
+msgid "Connection failed"
+msgstr "连接失败"
+
+msgid "Connected (assumed)"
+msgstr "已连接(推定)"
+
+msgid "Saved Network"
+msgstr "已保存网络"
+
+msgid "Random AP MAC"
+msgstr "随机 AP MAC"
+
+msgid "Random Client MAC"
+msgstr "随机客户端 MAC"
+
+msgid "MAC Settings"
+msgstr "MAC 设置"
+
+msgid "Not connected"
+msgstr "未连接"
+
+msgid "Packet Counter (Stopped)"
+msgstr "数据包计数(已停止)"
+
+msgid "Back: Stop"
+msgstr "返回: 停止"
+
+msgid "Searching IP.."
+msgstr "搜索 IP.."
+
+msgid "Listening Probes.."
+msgstr "监听探测.."
+
+msgid "Searching for probe requests..."
+msgstr "搜索探测请求..."
+
+msgid "WiFi Recon Running.."
+msgstr "WiFi 侦察运行中.."
+
+msgid "No AP found..."
+msgstr "未找到 AP..."
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Scanning..."
+msgstr "扫描中..."
+
+msgid "Searching for AP..."
+msgstr "搜索 AP..."
+
+msgid "Stopped (Right:Attack)"
+msgstr "已停止(右:攻击)"
+
+msgid "To All Selected"
+msgstr "对所有已选"
+
+msgid "WiFi Spam"
+msgstr "WiFi 泛洪"
+
+msgid "How many fake APs?"
+msgstr "多少个假 AP?"
+
+msgid "Searching Client.."
+msgstr "搜索客户端.."
+
+msgid "No client found..."
+msgstr "未找到客户端..."
+
+msgid "Capture & deauth"
+msgstr "抓包与去认证"
+
+msgid "No ESP32"
+msgstr "无 ESP32"
+
+msgid "Firmware update"
+msgstr "固件更新"
+
+msgid "Any key: dismiss"
+msgstr "任意键: 关闭"
+
+msgid "no pwned APs yet"
+msgstr "暂无已攻破 AP"
+
+msgid "no APs seen yet"
+msgstr "暂无已见 AP"
+
+msgid "no friends met yet"
+msgstr "暂无遇到的伙伴"
+
+msgid "no fix"
+msgstr "无定位"
+
+msgid "Back: cancel"
+msgstr "返回: 取消"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Persona name"
+msgstr "角色名称"
+
+msgid "Add target from AP list"
+msgstr "从 AP 列表添加目标"
