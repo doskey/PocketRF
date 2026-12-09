@@ -590,6 +590,44 @@ static void marauder_worker(void) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Flipagotchi / Pwnpal: a pwnagotchi face display. A real setup needs an  */
+/* ESP companion running pwnagotchi (monitor mode + handshake capture),    */
+/* which the BCM43439 cannot do. We keep the app alive (so it does not      */
+/* exit on "module disconnected") and, for Flipagotchi, show a clear        */
+/* message. Protocol: a frame is START(0x02) <code> <args...> END(0x03);    */
+/* 0x04=face (arg = face enum + 4), 0x05=hostname, 0x0c=message (both       */
+/* NUL-terminated strings). Pwnpal uses its own richer protocol and ignores */
+/* these; it just gets the keep-alive.                                      */
+/* ------------------------------------------------------------------ */
+
+static void pwn_send_frame(uint8_t code, const void* args, size_t n) {
+    uint8_t b = 0x02; /* START */
+    furi_stream_buffer_send(B.rsp, &b, 1, 0);
+    furi_stream_buffer_send(B.rsp, &code, 1, 0);
+    if(n) furi_stream_buffer_send(B.rsp, args, n, 0);
+    b = 0x03; /* END */
+    furi_stream_buffer_send(B.rsp, &b, 1, 0);
+}
+
+static void pwn_worker(void) {
+    /* Let the app settle into its screen before the first frame (as wfsm). */
+    furi_delay_ms(400);
+    uint8_t broken_face = 22 + 4; /* Broken, encoded as enum + 4 */
+    pwn_send_frame(0x04, &broken_face, 1);
+    pwn_send_frame(0x05, "PocketRF", strlen("PocketRF") + 1);
+    const char* msg = "No monitor mode on C0 Wi-Fi: pwnagotchi capture unavailable";
+    pwn_send_frame(0x0c, msg, strlen(msg) + 1);
+    /* Idle: keep the board attached (module-detect pin stays low so the app
+     * stays open) and drain whatever the app sends so the ring never fills. */
+    while(B.running) {
+        uint8_t junk[64];
+        while(furi_stream_buffer_receive(B.cmd, junk, sizeof(junk), 0) > 0)
+            ;
+        furi_delay_ms(100);
+    }
+}
+
+/* ------------------------------------------------------------------ */
 /* worker thread + public glue                                         */
 /* ------------------------------------------------------------------ */
 
@@ -610,6 +648,9 @@ static int32_t cp0_wifi_worker(void* ctx) {
         break;
     case Cp0WifiProtoMarauder:
         marauder_worker();
+        break;
+    case Cp0WifiProtoPwn:
+        pwn_worker();
         break;
     default:
         break;
@@ -635,6 +676,10 @@ void cp0_wifi_board_select_by_app(const char* app_name) {
         strcmp(app_name, "Marauder GUI") == 0 || strcmp(app_name, "Ghost ESP") == 0 ||
         strcmp(app_name, "Deauther v2") == 0)
         B.proto = Cp0WifiProtoMarauder;
+    /* Pwnagotchi display apps: no monitor mode on this chip, so they cannot
+     * capture. Keep them alive and show a message (see pwn_worker). */
+    else if(strcmp(app_name, "Flipagotchi") == 0 || strcmp(app_name, "Pwnpal") == 0)
+        B.proto = Cp0WifiProtoPwn;
 }
 
 bool cp0_wifi_board_active(void) {

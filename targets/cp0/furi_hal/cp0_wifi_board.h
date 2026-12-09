@@ -23,6 +23,7 @@ typedef enum {
     Cp0WifiProtoWifiMap, /* WIFI Mapping (passive UART text dump) */
     Cp0WifiProtoIfttt, /* IFTTT Btn (config + "send" -> HTTP webhook)  */
     Cp0WifiProtoMarauder, /* [ESP32] WiFi Marauder (CLI terminal) */
+    Cp0WifiProtoPwn, /* Flipagotchi / Pwnpal (pwnagotchi display; keep-alive) */
 } Cp0WifiProto;
 
 /* Loader hook: called before an app thread starts, with the app's (English)

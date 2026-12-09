@@ -16,6 +16,8 @@ base_pack/wifi_marauder_companion esp32_wifi_marauder
 non_catalog_apps/marauder_gui marauder_gui
 non_catalog_apps/ghost_esp_app ghost_esp
 non_catalog_apps/wifi_deauther esp8266_wifi_deauther_v2
+non_catalog_apps/flipagotchi flipagotchi
+non_catalog_apps/pwnpal pwnpal
 
 # Bluetooth
 base_pack/ble_spam ble_spam
