@@ -500,10 +500,15 @@ static void marauder_handle_cmd(char* cmd) {
     while(*cmd == ' ') cmd++;
     if(marauder_needs_monitor(cmd)) {
         marauder_print(MARAUDER_NO_MON);
-    } else if(strncmp(cmd, "scan", 4) == 0) { /* scan / scanap / scanall / pingscan... */
+    } else if(
+        strcmp(cmd, "scan") == 0 || strncmp(cmd, "scanap", 6) == 0 ||
+        strncmp(cmd, "scanall", 7) == 0) { /* AP scan */
         marauder_print("Scanning APs...\n");
         wifi_do_scan();
         marauder_print_aps();
+    } else if(strncmp(cmd, "scan", 4) == 0) {
+        /* scanports / scanssh / scansta / wardrive... : not an AP scan */
+        marauder_print("Only AP scanning works on this device.\n");
     } else if(strncmp(cmd, "list", 4) == 0) {
         marauder_print_aps();
     } else if(strncmp(cmd, "select", 6) == 0) {
@@ -603,7 +608,14 @@ void cp0_wifi_board_select_by_app(const char* app_name) {
         B.proto = Cp0WifiProtoWifiMap;
     else if(strcmp(app_name, "IFTTT Btn") == 0)
         B.proto = Cp0WifiProtoIfttt;
-    else if(strcmp(app_name, "[ESP32] WiFi Marauder") == 0)
+    /* The Marauder CLI emulator (send command text, show raw reply, refuse
+     * monitor/injection) also serves the other terminal-style WiFi apps:
+     * Marauder GUI, Ghost ESP and Deauther v2. They send the same style of
+     * commands (scan/list/select/...) and just display the text we return. */
+    else if(
+        strcmp(app_name, "[ESP32] WiFi Marauder") == 0 ||
+        strcmp(app_name, "Marauder GUI") == 0 || strcmp(app_name, "Ghost ESP") == 0 ||
+        strcmp(app_name, "Deauther v2") == 0)
         B.proto = Cp0WifiProtoMarauder;
 }
 
