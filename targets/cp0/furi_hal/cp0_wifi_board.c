@@ -400,6 +400,87 @@ static void ifttt_worker(void) {
 }
 
 /* ------------------------------------------------------------------ */
+/* [ESP32] WiFi Marauder: a CLI terminal. The app sends a command line   */
+/* ("scanap\n", "list -a\n", "attack -t deauth\n", ...) and shows the raw */
+/* reply text. We implement the commands the built-in WiFi can do and     */
+/* clearly refuse the monitor/injection ones.                             */
+/* ------------------------------------------------------------------ */
+
+static const char* MARAUDER_NO_MON =
+    "Not available on this device.\n"
+    "The built-in WiFi (BCM43439) has no\n"
+    "monitor mode or packet injection, so\n"
+    "sniffing, deauth, beacon/probe spam\n"
+    "and PMKID capture can't run here.\n"
+    "Scanning and listing work.\n";
+
+static void marauder_print(const char* s) {
+    furi_stream_buffer_send(B.rsp, s, strlen(s), 0);
+}
+
+static void marauder_print_aps(void) {
+    char line[160];
+    snprintf(line, sizeof(line), "%d APs:\n", B.total);
+    marauder_print(line);
+    for(int i = 0; i < B.total && B.running; i++) {
+        Cp0Ap* a = &B.ap[i];
+        snprintf(
+            line,
+            sizeof(line),
+            "%d | %s | %d | %d | %s\n",
+            i,
+            a->hidden ? "(hidden)" : a->ssid,
+            a->rssi,
+            a->channel,
+            a->bssid);
+        marauder_print(line);
+        furi_delay_ms(5);
+    }
+}
+
+static void marauder_handle_cmd(char* cmd) {
+    while(*cmd == ' ') cmd++;
+    if(strncmp(cmd, "scanap", 6) == 0) {
+        marauder_print("Scanning APs...\n");
+        wifi_do_scan();
+        marauder_print_aps();
+    } else if(strncmp(cmd, "list", 4) == 0) {
+        if(strstr(cmd, "-s"))
+            marauder_print("Station list needs monitor mode (unavailable).\n");
+        else
+            marauder_print_aps();
+    } else if(strncmp(cmd, "stopscan", 8) == 0 || strncmp(cmd, "stop", 4) == 0) {
+        marauder_print("Stopped.\n");
+    } else if(strncmp(cmd, "clearlist", 9) == 0) {
+        B.total = 0;
+        marauder_print("List cleared.\n");
+    } else if(strncmp(cmd, "channel", 7) == 0) {
+        marauder_print("Managed mode: channel follows the AP.\n");
+    } else if(strncmp(cmd, "help", 4) == 0 || cmd[0] == '\0') {
+        /* the app prints its own help; nothing to add */
+    } else {
+        marauder_print(MARAUDER_NO_MON);
+    }
+}
+
+static void marauder_worker(void) {
+    char buf[256];
+    size_t len = 0;
+    marauder_print("PocketRF WiFi (built-in BCM43439)\n");
+    while(B.running) {
+        uint8_t b;
+        if(furi_stream_buffer_receive(B.cmd, &b, 1, 100) != 1) continue;
+        if(b == '\n' || b == '\r') {
+            buf[len] = '\0';
+            marauder_handle_cmd(buf);
+            len = 0;
+        } else if(len < sizeof(buf) - 1) {
+            buf[len++] = (char)b;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
 /* worker thread + public glue                                         */
 /* ------------------------------------------------------------------ */
 
@@ -418,6 +499,9 @@ static int32_t cp0_wifi_worker(void* ctx) {
     case Cp0WifiProtoIfttt:
         ifttt_worker();
         break;
+    case Cp0WifiProtoMarauder:
+        marauder_worker();
+        break;
     default:
         break;
     }
@@ -433,6 +517,8 @@ void cp0_wifi_board_select_by_app(const char* app_name) {
         B.proto = Cp0WifiProtoWifiMap;
     else if(strcmp(app_name, "IFTTT Btn") == 0)
         B.proto = Cp0WifiProtoIfttt;
+    else if(strcmp(app_name, "[ESP32] WiFi Marauder") == 0)
+        B.proto = Cp0WifiProtoMarauder;
 }
 
 bool cp0_wifi_board_active(void) {
