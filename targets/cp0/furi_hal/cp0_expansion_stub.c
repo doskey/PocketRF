@@ -1,34 +1,20 @@
 #include "cp0_expansion_stub.h"
 
 #include <furi.h>
-#include <furi_hal_serial_types.h>
 
 #define RECORD_EXPANSION "expansion"
 
-/* Opaque to callers; the real service's layout is irrelevant to the stub. */
-typedef struct Expansion Expansion;
+/* The real expansion service (upstream/applications/services/expansion) is
+ * compiled in: it provides expansion_enable/disable/... and normally creates
+ * RECORD_EXPANSION in its on-system-start hook. This is only a safety net: if
+ * that startup is ever not registered, create the record with a dummy so a
+ * WiFi app's furi_record_open(RECORD_EXPANSION) does not block forever. It runs
+ * after flipper_init() (i.e. after on-system-start hooks), so the guard keeps
+ * us from double-creating the record. */
 static int cp0_expansion_dummy;
 
 void cp0_expansion_stub_init(void) {
-    furi_record_create(RECORD_EXPANSION, &cp0_expansion_dummy);
-}
-
-/* --- public expansion API, as no-ops (signatures match expansion.h) --- */
-
-void expansion_enable(Expansion* instance) {
-    UNUSED(instance);
-}
-
-void expansion_disable(Expansion* instance) {
-    UNUSED(instance);
-}
-
-bool expansion_is_connected(Expansion* instance) {
-    UNUSED(instance);
-    return false;
-}
-
-void expansion_set_listen_serial(Expansion* instance, FuriHalSerialId serial_id) {
-    UNUSED(instance);
-    UNUSED(serial_id);
+    if(!furi_record_exists(RECORD_EXPANSION)) {
+        furi_record_create(RECORD_EXPANSION, &cp0_expansion_dummy);
+    }
 }

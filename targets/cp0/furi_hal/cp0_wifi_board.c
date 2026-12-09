@@ -278,6 +278,10 @@ void cp0_wifi_board_detach(void) {
     furi_stream_buffer_free(B.rsp);
     B.cmd = B.rsp = NULL;
     B.attached = false;
+    /* The foreground WiFi app is done with the UART: stop routing it, so a
+     * later built-in app on the USART (e.g. the USB-UART Bridge) gets the real
+     * TTY and furi_hal_gpio_read(PC0) stops being forced low. */
+    B.proto = Cp0WifiProtoNone;
 }
 
 void cp0_wifi_board_tx(const uint8_t* data, size_t len) {
