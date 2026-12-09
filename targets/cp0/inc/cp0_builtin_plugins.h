@@ -13,6 +13,19 @@ typedef struct {
 extern const Cp0BuiltinPlugin CP0_BUILTIN_PLUGINS[];
 extern const size_t CP0_BUILTIN_PLUGINS_COUNT;
 
+/* Firmware apps that are .fap files in an Apps category folder on the
+ * Flipper (Snake, Bluetooth Remote, the Sub-GHz tools...). They are built in
+ * (listed in FLIPPER_SYSTEM_APPS) and appear in the Apps browser through
+ * placeholder files /ext/apps/<category>/<appid>.fap. */
+typedef struct {
+    const char* appid;
+    const char* category;
+} Cp0BuiltinApp;
+
+extern const Cp0BuiltinApp CP0_BUILTIN_APPS[];
+extern const size_t CP0_BUILTIN_APPS_COUNT;
+
 /** Create the placeholder .fal files under <sd root>/apps_data so that apps
- *  which list their plugin directory find the built-in plugins. */
+ *  which list their plugin directory find the built-in plugins, and the
+ *  placeholder .fap files of the built-in apps under <sd root>/apps. */
 void cp0_builtin_plugins_install(const char* sd_root);

@@ -13,15 +13,20 @@
 #include <cp0_platform.h>
 #include <cp0_wifi_board.h>
 
+#include <applications.h>
+
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
 #define TAG "BuiltinPlugin"
 
+#define CP0_BUILTIN_APP_MARKER "PocketRF built-in app\n"
+
 struct FlipperApplication {
     FlipperApplicationManifest manifest;
     const Cp0BuiltinPlugin* plugin;
+    const FlipperInternalApplication* builtin; /* built-in app behind a placeholder .fap */
     Cp0NativeFap native; /* loaded app pack file, when not built in */
 };
 
@@ -38,7 +43,69 @@ static const Cp0BuiltinPlugin* builtin_plugin_by_path(const char* path) {
     return NULL;
 }
 
+static const FlipperInternalApplication* builtin_app_by_appid(const char* appid, size_t len) {
+    for(size_t i = 0; i < FLIPPER_SYSTEM_APPS_COUNT; i++) {
+        const FlipperInternalApplication* app = &FLIPPER_SYSTEM_APPS[i];
+        if(app->appid && strlen(app->appid) == len && strncmp(app->appid, appid, len) == 0) {
+            return app;
+        }
+    }
+    return NULL;
+}
+
+/* A placeholder file written by cp0_builtin_plugins_install(): <appid>.fap
+ * holding the marker. A pack app that happens to share the name is a real
+ * ELF file and is left to cp0_native_fap. */
+static const FlipperInternalApplication* builtin_app_by_path(const char* path) {
+    const char* name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    size_t len = strlen(name);
+    if(len <= 4 || strcmp(name + len - 4, ".fap") != 0) return NULL;
+    bool listed = false;
+    for(size_t i = 0; i < CP0_BUILTIN_APPS_COUNT; i++) {
+        if(strlen(CP0_BUILTIN_APPS[i].appid) == len - 4 &&
+           strncmp(CP0_BUILTIN_APPS[i].appid, name, len - 4) == 0) {
+            listed = true;
+            break;
+        }
+    }
+    if(!listed) return NULL;
+    char host[1024];
+    if(!cp0_native_fap_host_path(path, host, sizeof(host))) return NULL;
+    char head[sizeof(CP0_BUILTIN_APP_MARKER)] = {0};
+    FILE* f = fopen(host, "r");
+    if(!f) return NULL;
+    size_t got = fread(head, 1, sizeof(head) - 1, f);
+    fclose(f);
+    if(got != sizeof(head) - 1 || memcmp(head, CP0_BUILTIN_APP_MARKER, got) != 0) return NULL;
+    return builtin_app_by_appid(name, len - 4);
+}
+
+static void builtin_app_manifest(const FlipperInternalApplication* app, FlipperApplicationManifest* m) {
+    memset(m, 0, sizeof(*m));
+    snprintf(m->name, sizeof(m->name), "%s", app->name);
+    m->stack_size = app->stack_size;
+}
+
+static void builtin_apps_install(const char* sd_root) {
+    char path[1024];
+    for(size_t i = 0; i < CP0_BUILTIN_APPS_COUNT; i++) {
+        const Cp0BuiltinApp* a = &CP0_BUILTIN_APPS[i];
+        snprintf(path, sizeof(path), "%s/apps/%s", sd_root, a->category);
+        cp0_mkdirs(path);
+        snprintf(path, sizeof(path), "%s/apps/%s/%s.fap", sd_root, a->category, a->appid);
+        struct stat st;
+        if(lstat(path, &st) == 0) continue; /* ours already, or a pack app of that name */
+        FILE* f = fopen(path, "w");
+        if(f) {
+            fputs(CP0_BUILTIN_APP_MARKER, f);
+            fclose(f);
+        }
+    }
+}
+
 void cp0_builtin_plugins_install(const char* sd_root) {
+    builtin_apps_install(sd_root);
     char path[1024];
     for(size_t i = 0; i < CP0_BUILTIN_PLUGINS_COUNT; i++) {
         const Cp0BuiltinPlugin* p = &CP0_BUILTIN_PLUGINS[i];
@@ -117,6 +184,11 @@ void flipper_application_free(FlipperApplication* app) {
 
 FlipperApplicationPreloadStatus
     flipper_application_preload(FlipperApplication* app, const char* path) {
+    app->builtin = builtin_app_by_path(path);
+    if(app->builtin) {
+        builtin_app_manifest(app->builtin, &app->manifest);
+        return FlipperApplicationPreloadStatusSuccess;
+    }
     app->plugin = builtin_plugin_by_path(path);
     if(app->plugin) {
         memset(&app->manifest, 0, sizeof(app->manifest));
@@ -128,6 +200,11 @@ FlipperApplicationPreloadStatus
 
 FlipperApplicationPreloadStatus
     flipper_application_preload_manifest(FlipperApplication* app, const char* path) {
+    app->builtin = builtin_app_by_path(path);
+    if(app->builtin) {
+        builtin_app_manifest(app->builtin, &app->manifest);
+        return FlipperApplicationPreloadStatusSuccess;
+    }
     app->plugin = builtin_plugin_by_path(path);
     if(app->plugin) {
         memset(&app->manifest, 0, sizeof(app->manifest));
@@ -142,11 +219,18 @@ const FlipperApplicationManifest* flipper_application_get_manifest(FlipperApplic
 }
 
 FlipperApplicationLoadStatus flipper_application_map_to_memory(FlipperApplication* app) {
-    if(app->plugin || app->native.handle) return FlipperApplicationLoadStatusSuccess;
+    if(app->builtin || app->plugin || app->native.handle) return FlipperApplicationLoadStatusSuccess;
     return FlipperApplicationLoadStatusUnspecifiedError;
 }
 
 FuriThread* flipper_application_alloc_thread(FlipperApplication* app, const char* args) {
+    if(app->builtin) {
+        return furi_thread_alloc_ex(
+            app->builtin->name,
+            cp0_native_fap_stack_size(&app->manifest),
+            app->builtin->app,
+            (void*)args);
+    }
     furi_check(app->native.app_entry);
     /* Select the virtual WiFi board protocol (if any) for this app, so the
      * USART routes to the built-in WiFi while the app runs. */
@@ -176,6 +260,11 @@ bool flipper_application_load_name_and_icon(
     FuriString* item_name) {
     UNUSED(storage);
     FlipperApplicationManifest manifest;
+    const FlipperInternalApplication* builtin = builtin_app_by_path(furi_string_get_cstr(path));
+    if(builtin) {
+        furi_string_set(item_name, builtin->name);
+        return true; /* the browser shows its default app icon */
+    }
     char real[1024];
     if(!cp0_native_fap_host_path(furi_string_get_cstr(path), real, sizeof(real))) return false;
     if(cp0_native_fap_read_manifest(real, &manifest) != FlipperApplicationPreloadStatusSuccess) {
