@@ -7,7 +7,7 @@ export LC_ALL=C
 [[ $(cat /var/lib/cloud/data/instance-id) == c0-build ]]
 version=$1
 commit=$2
-[[ $version =~ ^[0-9.]+\+git[0-9]{14}\.[0-9a-f]+(\.dirty[0-9]{14})?$ ]]
+[[ $version =~ ^[0-9.]+(\+git[0-9]{14}\.[0-9a-f]+(\.dirty[0-9]{14})?)?$ ]]
 [[ $commit =~ ^[0-9a-f]+(-dirty)?$ ]]
 out=$PWD/build-c0
 mkdir "$out"
