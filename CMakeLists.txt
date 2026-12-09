@@ -143,7 +143,7 @@ if(NOT POCKETRF_GIT_COMMIT)
     set(POCKETRF_GIT_COMMIT "unknown")
 endif()
 string(TIMESTAMP POCKETRF_BUILD_DATE "%d-%m-%Y")
-set(POCKETRF_VERSION "0.2.2")
+set(POCKETRF_VERSION "0.2.3")
 configure_file(${CP0}/inc/version.inc.h.in ${CMAKE_BINARY_DIR}/generated/version.inc.h)
 
 # Protobuf (RPC) version, upstream takes it from the protobuf repo's git tag;

@@ -107,6 +107,17 @@ static void soc_release(Cp0SocLine* line) {
     }
 }
 
+/* G2/G3 are I2C1 SDA/SCL. On the C0 that bus is internal: the keyboard
+ * (tca8418), battery gauge (bq27220), RTC and IMU sit on it, and it is only
+ * shared with EXT pins 8/10. Requesting either line through the GPIO character
+ * device switches the pin out of its I2C function, and releasing it does not
+ * switch it back, so the whole bus hangs (keyboard dead, -110 timeouts) until
+ * a reboot. WiFi apps do exactly that with gpio_ext_pc0 (module-detect pin).
+ * Never hand these two lines out; they read as idle-high. */
+static bool soc_reserved(uint16_t offset) {
+    return offset == 2 || offset == 3;
+}
+
 static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
     soc_lines_init();
     furi_check(offset < CP0_SOC_LINES);
@@ -115,6 +126,14 @@ static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
     line->mode = mode;
     line->pull = pull;
     if(mode == GpioModeAnalog || soc_chip() < 0) return;
+    if(soc_reserved(offset)) {
+        static bool reported[2];
+        if(!reported[offset - 2]) {
+            FURI_LOG_W(TAG, "G%u is the internal I2C bus (keyboard, battery), left alone", offset);
+            reported[offset - 2] = true;
+        }
+        return;
+    }
 
     struct gpio_v2_line_request req;
     memset(&req, 0, sizeof(req));
@@ -197,6 +216,7 @@ static void soc_write(uint16_t offset, bool state) {
 static bool soc_read(uint16_t offset) {
     soc_lines_init();
     if(offset >= CP0_SOC_LINES) return false;
+    if(soc_reserved(offset)) return true; /* I2C lines idle high */
     Cp0SocLine* line = &soc_lines[offset];
     if(line->fd < 0) return line->output_value;
     struct gpio_v2_line_values values = {.mask = 1};

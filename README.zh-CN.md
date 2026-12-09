@@ -170,7 +170,7 @@ Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 | `POCKETRF_NAME` | 主机名 | 设备名（BLE 名称、关于页面） |
 | `POCKETRF_NO_RT` | 未设置 | `1` 关闭实时（SCHED_FIFO）线程 |
 | `POCKETRF_AUDIO_DEVICE` | `default` | 扬声器使用的 ALSA 设备 |
-| `POCKETRF_I2C_EXTERNAL` | `/dev/i2c-1` | 外部 I2C 总线 |
+| `POCKETRF_I2C_EXTERNAL` | 未设置（无） | 外部 I2C 总线，如 `/dev/i2c-1`。默认关闭：在 C0 上它是键盘、电量计和时钟共用的内部总线，扫描它的应用可能把总线弄卡 |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO 串口 |
 
 ## 中文和其他非 ASCII 文字

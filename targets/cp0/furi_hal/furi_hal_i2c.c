@@ -5,8 +5,11 @@
  * are collected and issued as one I2C_RDWR so the bus sees the same
  * start/restart/stop sequence as on the Flipper.
  *
- * Buses: "external" is the Grove/EXT port ($POCKETRF_I2C_EXTERNAL, default
- * /dev/i2c-1). "power" has no device here (battery data comes from sysfs). */
+ * Buses: "external" is $POCKETRF_I2C_EXTERNAL and has no default: on the C0
+ * the only I2C on the EXT pins is i2c-1, the internal bus of the keyboard,
+ * battery gauge and RTC, and apps probing or writing it (I2C scanners, sensor
+ * apps) can hang it or upset those chips. "power" has no device here (battery
+ * data comes from sysfs). */
 #include <furi_hal_i2c.h>
 #include <furi_hal_i2c_config.h>
 #include <furi.h>
@@ -36,7 +39,7 @@ struct Cp0I2cDev {
 };
 
 static I2C_TypeDef cp0_i2c_external = {
-    .env = "POCKETRF_I2C_EXTERNAL", .default_path = "/dev/i2c-1", .fd = -2};
+    .env = "POCKETRF_I2C_EXTERNAL", .default_path = NULL, .fd = -2};
 static I2C_TypeDef cp0_i2c_power = {.env = "POCKETRF_I2C_POWER", .default_path = NULL, .fd = -2};
 
 static void cp0_i2c_bus_event(FuriHalI2cBus* bus, FuriHalI2cBusEvent event) {
