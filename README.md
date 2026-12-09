@@ -77,7 +77,8 @@ GPLv3); you use it at your own risk.
 - **App packs**: about 280 community apps (games, tools, infrared remotes,
   Sub-GHz and NFC tools) in the Apps menu, loaded as plugins.
 - **Languages**: English and Simplified Chinese (Settings > Language), with
-  CJK glyphs drawn sharp for the C0 LCD.
+  CJK glyphs drawn sharp for the C0 LCD. The system apps, the plugin apps,
+  app names and category folders are all translated.
 - 125 kHz RFID is left out (no hardware).
 
 ## Hardware
@@ -190,7 +191,9 @@ Apps menu, the Archive and the apps' own file paths work as on a Flipper.
 - `packs/apps.list` names the apps that are built: everything except apps
   for hardware on the Flipper's GPIO header (the C0 has none), 125 kHz RFID
   and iButton. The ESP32/ESP8266 WiFi-board apps are planned on top of the
-  C0's own WiFi and are not built yet.
+  C0's own WiFi and are not built yet. Six apps that build but do not run on
+  the C0 are left out too: Catacombs Of The Damned, Maze of doom, Flipcraft,
+  Furious Birds, Reaction test and Super-chip.
 - An app is packaged only if it compiles for aarch64 Linux and every symbol it
   needs is provided by PocketRF (`scripts/stage_packs.py`); apps that touch
   STM32 registers or timers directly are left out. The list of packaged and
@@ -283,6 +286,11 @@ targets/cp0/apps --extra platform --po i18n/zh_Hans.po` adds the new strings
 to the catalog (with file:line references for context) and keeps the
 translations. Card parsers of the NFC "supported cards" plugins (foreign
 transit cards) stay in English.
+
+The app-pack apps, their names in the Apps menu and the category folders are
+translated in `i18n/packs/zh_Hans.po`, without `msgctxt` (one catalog for all
+plugins); an entry that `i18n/zh_Hans.po` already translates wins. Game names,
+brand names and protocol names stay in English.
 
 ## Status and limits
 
