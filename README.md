@@ -123,7 +123,8 @@ member of the `gpio` group) start it as root. Data (the Flipper SD card)
 lives in `~/.pocketrf/sd` of the user who started it.
 
 To uninstall, quit PocketRF first (so no process is running), then run
-`sudo apt remove pocketrf`. That removes the app but keeps your data in
+`sudo apt remove pocketrf` (the package name is all lowercase: apt
+names are case-sensitive, so `PocketRF` is not found). That removes the app but keeps your data in
 `~/.pocketrf`; delete that folder too for a clean removal.
 
 PocketRF used to be called FilpperApp and then FlipperApp (packages

@@ -74,7 +74,7 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 
 装好后在 APPLaunch 里就能看到 PocketRF。它要用到 SPI、GPIO、LIRC、USB gadget 和 BlueZ，所以安装包会加一条 sudoers 规则，允许启动器（`gpio` 组成员）以 root 身份启动它。数据（相当于 Flipper 的 SD 卡）在启动用户的 `~/.pocketrf/sd`。
 
-卸载：先退出 PocketRF（确保没有进程在运行），再运行 `sudo apt remove pocketrf`。这会删除应用，但保留 `~/.pocketrf` 里的数据；要彻底清除可一并删掉该目录。
+卸载：先退出 PocketRF（确保没有进程在运行），再运行 `sudo apt remove pocketrf`（包名全是小写；apt 区分大小写，写成 `PocketRF` 会提示找不到）。这会删除应用，但保留 `~/.pocketrf` 里的数据；要彻底清除可一并删掉该目录。
 
 PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包，首次启动时会把 `~/.flipper` 或 `~/.filpper` 移到 `~/.pocketrf`。
 
