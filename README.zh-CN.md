@@ -61,9 +61,21 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 
 - M5Stack Cardputer Zero（C0），使用原厂 Linux 系统。
 - Sub-GHz 和 NFC 需要 **Cap CC1101** 模块（CC1101 + ST25R3916）。没有这个模块时，Sub-GHz 和 NFC 显示"未连接模块"，其他功能照常可用。
-- Cap 不支持热插拔，请关机后再更换。
 
-引脚和各功能的实现方式见[英文 README](README.md#pins-and-backends)。
+### 引脚和实现方式
+
+| 功能 | 硬件 | 实现方式 |
+|---|---|---|
+| Sub-GHz | Cap CC1101（CC1101 接 `/dev/spidev0.1`，GDO0 G15，射频开关 G14） | 上游 CC1101 驱动，异步接收靠 GPIO 边沿捕获，异步发射靠实时脉冲线程 |
+| NFC | Cap CC1101（ST25R3916 接 `/dev/spidev0.2`，IRQ G23） | 上游 ST25R3916 驱动 |
+| 红外 | 内置红外（发射 G12，接收 G13） | LIRC（`/dev/lirc*`），备用 GPIO |
+| iButton | G22 上的 1-Wire | GPIO，模拟用实时线程 |
+| BadUSB、U2F、USB 串口、USB 遥控 | USB-C（设备模式） | configfs gadget `pocketrf`（HID、ACM） |
+| 蓝牙（手机 App、蓝牙遥控、BLE 版 BadUSB） | 内置 BLE | 通过 D-Bus 调用 BlueZ（GATT 应用、广播、配对代理） |
+| GPIO、UART 桥、I2C | Grove / GPIO 排针 | gpiochip、termios、i2c-dev |
+| 125 kHz RFID | 无 | 未移植 |
+
+启动时会给 Cap 上电（G26，5 V 输出）并加载 NFC 的设备树覆盖层。退出后两者都保持不变：屏幕和 Cap 共用 SPI0 和 3.3 V 电源，断开会让屏幕反色或卡住。退出时会恢复 UART 引脚功能，并按板子的屏幕固件重新发送屏幕反色设置（和 Cap 初始化之后一样）。Cap 不支持热插拔，请关机后再更换。没有 Cap 时，Sub-GHz 和 NFC 显示正常的"未连接模块"界面。
 
 ## 安装
 
@@ -76,7 +88,7 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 
 卸载：先退出 PocketRF（确保没有进程在运行），再运行 `sudo apt remove pocketrf`（包名全是小写；apt 区分大小写，写成 `PocketRF` 会提示找不到）。这会删除应用，但保留 `~/.pocketrf` 里的数据；要彻底清除可一并删掉该目录。
 
-PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包，首次启动时会把 `~/.flipper` 或 `~/.filpper` 移到 `~/.pocketrf`。
+PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包，首次启动时会把 `~/.flipper` 或 `~/.filpper` 移到 `~/.pocketrf`。环境变量现在统一为 `POCKETRF_*`（以前是 `FILPPER_*`/`FLIPPER_*`）。
 
 ## 按键
 
@@ -84,7 +96,7 @@ PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包�
 |---|---|---|
 | F / X / Z / C（或 Fn + F/X/Z/C 方向键） | 上 / 下 / 左 / 右 | F/X/Z/C 输入字母；方向键移动光标（上 = 开头，下 = 末尾） |
 | Enter | 确定 | 保存 |
-| 空格 | 返回 | 输入空格 |
+| 空格 | 返回 | 输入空格（相当于 Flipper 键盘的 Shift+_） |
 | Backspace | 返回 | 删除光标前的字符或选中的文字 |
 | 字母、数字 | | 直接输入，同时点亮软键盘上对应的键；Shift / Caps Lock 切换大小写 |
 | Shift + 方向键、Ctrl+A | | 选择文字，输入或 Backspace 会替换选中内容 |
@@ -92,7 +104,11 @@ PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包�
 | 按住 Esc 5 秒 | 退出 PocketRF | 退出 PocketRF |
 | Ctrl+Q | 退出 PocketRF | 退出 PocketRF |
 
-设备上的"设置 → 帮助"里有同样的按键说明。Sym+E 输入下划线 `_`；Flipper 键盘没有的字符（如 `-`、`.`）会被忽略，以保证文件名对各应用有效。
+设备上的"设置 → 帮助"里有同样的按键说明。
+
+Sym 层的符号由键盘驱动以借用的键码发出（Sym+E 是 `KEY_SCROLLLOCK`），PocketRF 用和驱动控制台键位表相同的对照表把它们还原成字符，所以 Sym+E 输入 `_`。Flipper 键盘没有的字符（如 `-`、`.`）会被忽略，以保证名称对各应用有效。
+
+![设置 → 帮助](docs/images/settings-help.png)
 
 ## 编译
 
@@ -109,9 +125,9 @@ PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包�
 
 交叉编译时 arm64 库来自 `CARDPUTER_SYSROOT=<BSP sysroot>` 或 `POCKETRF_DEPS_ROOT=<目录>`；都没设置时，`packaging/fetch_arm64_deps.sh` 会把 Ubuntu 24.04 的 arm64 开发包解到 `build-deps-arm64/`。
 
-在 Apple Silicon Mac 上可以用 `packaging/mac/build_mac.py` 在临时 Debian arm64 虚拟机里编译、测试并打包，再用 `packaging/mac/install_mac.py` 通过 USB ADB 装到 C0 上，详见 [packaging/mac/README.md](packaging/mac/README.md)。
+在 Apple Silicon Mac 上可以用 `packaging/mac/build_mac.py` 在临时 Debian arm64 虚拟机里运行 `build_deb.sh`、测试，并无界面启动一次装好的包，再用 `packaging/mac/install_mac.py` 通过 USB ADB 装到 C0 上，详见 [packaging/mac/README.md](packaging/mac/README.md)。
 
-测试：`ctest --test-dir build`。
+测试：`ctest --test-dir build` 会运行 furi 冒烟测试和蓝牙测试（`tests/ble/run.sh`：在私有 D-Bus 总线上用模拟的 BlueZ 扮演手机，通过串口服务做一次 RPC ping，然后切到蓝牙遥控应用并检查 HID 按键报告）。
 
 ## 应用包
 
@@ -124,17 +140,69 @@ Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 
 ## 工作原理
 
-固件的 `furi` 运行时跑在单个 Linux 进程里的 FreeRTOS 上：所有任务共用一个内核线程，在用户态切换栈，和在单片机上一样（[细节和测量数据](tests/furi/freertos-speed.md)）。`targets/cp0/furi_hal` 是 `furi_hal` 的 Linux 实现（spidev、GPIO 字符设备、LIRC、USB gadget configfs、BlueZ D-Bus、termios、ALSA）。128x64 的界面放大 2.5 倍铺满 320x170 屏幕。环境变量、中文字形和翻译流程见[英文 README](README.md)。
+固件的 `furi` 运行时跑在单个 Linux 进程里的 FreeRTOS 上：所有任务共用一个内核线程，在用户态切换栈，和在单片机上一样（[细节和测量数据](tests/furi/freertos-speed.md)）。`targets/cp0/furi_hal` 是 `furi_hal` 的 Linux 实现（spidev、GPIO 字符设备、LIRC、USB gadget configfs、BlueZ D-Bus、termios、ALSA）。128x64 的界面放大 2.5 倍铺满 320x170 屏幕的宽度。
+
+## 环境变量
+
+| 变量 | 默认值 | 含义 |
+|---|---|---|
+| `POCKETRF_HOME` | `~/.pocketrf` | 数据根目录（`sd/` 相当于 Flipper 的 SD 卡） |
+| `POCKETRF_SD` | `$POCKETRF_HOME/sd` | 用作 `/ext` 的目录 |
+| `POCKETRF_DISPLAY` | 自动 | `fbdev`、`sdl` 或 `headless` |
+| `POCKETRF_FBDEV` | `/dev/fb0` | 帧缓冲设备 |
+| `POCKETRF_SCALE` | `fit` | `fit`：2.5 倍，320x160；`fill`：320x170，拉伸；`2`：2 倍，256x128，像素均匀 |
+| `POCKETRF_DRM` | `POCKETRF_FBDEV` 对应的显卡 | fbdev 后端：通过 DRM 绘制，使 CC1101 读取 RSSI 时暂停刷新屏幕；`/dev/dri/cardN` 指定显卡，`0` 改为直接写帧缓冲 |
+| `POCKETRF_CJK_FONT` | `/usr/share/pocketrf/fonts/pocketrf-cjk.bin` | 中日韩字形文件 |
+| `POCKETRF_KEYBOARD` | 自动 | evdev 键盘设备 |
+| `POCKETRF_SCRIPT` | | 按键/截图脚本（任何显示后端都可用） |
+| `POCKETRF_LOG_LEVEL` | 已保存的设置 | 本次运行的日志级别：`trace`、`debug`、`info`、`warn`、`error` |
+| `POCKETRF_REGION` | 未设置（不限制） | `EU`/`US`/`JP` 把 Sub-GHz 限制在该地区的频段规划内 |
+| `POCKETRF_CAP_POWER` | `1` | `0` 不控制 Cap 电源 |
+| `POCKETRF_NFC_OVERLAY` | `1` | `0` 不加载 `spi0-spidev2-gpio22-overlay` 覆盖层 |
+| `POCKETRF_SPI_SUBGHZ` / `POCKETRF_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap 的 SPI 设备 |
+| `POCKETRF_SPI_MAX_HZ` | | SPI 时钟上限 |
+| `POCKETRF_GPIOCHIP` | 自动 | GPIO 字符设备 |
+| `POCKETRF_IR_TX` / `POCKETRF_IR_RX` | 第一个 LIRC 设备 | LIRC 设备，或 `gpio` |
+| `POCKETRF_USB_UDC` | 第一个 UDC | USB 设备控制器 |
+| `POCKETRF_USB_CLI` | `0` | `1` 同时把 Flipper 命令行作为 USB 串口提供 |
+| `POCKETRF_BT` | `1` | `0` 关闭蓝牙 |
+| `POCKETRF_BT_ADAPTER` | `/org/bluez/hci0` | BlueZ 适配器 |
+| `POCKETRF_NAME` | 主机名 | 设备名（BLE 名称、关于页面） |
+| `POCKETRF_NO_RT` | 未设置 | `1` 关闭实时（SCHED_FIFO）线程 |
+| `POCKETRF_AUDIO_DEVICE` | `default` | 扬声器使用的 ALSA 设备 |
+| `POCKETRF_I2C_EXTERNAL` | 未设置（无） | 外部 I2C 总线，如 `/dev/i2c-1`。默认关闭：在 C0 上它是键盘、电量计和时钟共用的内部总线，扫描它的应用可能把总线弄卡 |
+| `POCKETRF_UART_USART` | `/dev/serial0` | GPIO 串口 |
+
+## 中文和其他非 ASCII 文字
+
+Flipper 的字体只有 ASCII。它们画不了的 UTF-8 文字（文件名和中文界面）用 `fonts/pocketrf-cjk.bin` 显示，这个字形文件由 Fusion Pixel Font 转换而来（OFL-1.1，见 `fonts/README.md`）。一个中日韩字符占 8x8 个 Flipper 像素，和 Flipper 字体的行高相同，所以布局不变。在 128x64 画面里它是 8 px 字形；在屏幕上则用 10 px 字形放大两倍（20 个屏幕像素），按屏幕本身的分辨率绘制，而不是用较模糊的 2.5 倍缩放。`POCKETRF_SCALE=2` 时直接使用放大两倍的 8 px 字形。粗体（FontPrimary）文字会加粗一个屏幕像素。
+
+## 语言
+
+"设置 → 语言"可以把整个界面在英文（默认）和简体中文之间切换；选择保存在 `~/.pocketrf/language`（`POCKETRF_LANG=en|zh-Hans` 可以在单次运行时覆盖）。应用本身保留英文字符串：文字在绘制时翻译（补丁 0013 挂接了画布和 GUI 控件），所以文件名、按键和程序逻辑都不受影响，文件名和输入的文字永远不会被翻译。
+
+翻译在 `i18n/zh_Hans.po` 里（gettext 格式，由 `scripts/i18n_gen.py` 编译进程序，它还会检查每个字符在中文字形文件里是否存在）：
+
+- `msgctxt "<应用 id>"` 让一个条目只用于该应用的界面。
+- 标记为 `c-format` 的条目匹配已填入数值的绘制文字（`Keys found: %d/%d`）；译文里可以用 `%1$s` 调整顺序。
+- 没有单独条目的多行文字会逐行翻译，每个条目的每一行也都算作一个条目。
+- 一个中文字符宽 8 个 Flipper 像素：请按 128x64 的布局检查宽度。`POCKETRF_I18N_MISSES=<文件>` 会记录没有翻译的绘制文字，以及超出屏幕边缘的文字。
+
+应用源码改动后，运行 `scripts/i18n_extract.py build/generated/apps.cmake build/pocketrf.pot --extra build/generated/applications.c --extra targets/cp0/apps --extra platform --po i18n/zh_Hans.po` 把新字符串加入翻译目录（附带文件和行号作为上下文），已有译文保持不变。NFC"支持的卡片"插件里的卡片解析器（外国交通卡）保留英文。
+
+应用包里的应用、它们在 Apps 菜单里的名称和分类文件夹在 `i18n/packs/zh_Hans.po` 里翻译，不使用 `msgctxt`（所有插件共用一个目录）；`i18n/zh_Hans.po` 已经翻译的条目优先。游戏名、品牌名和协议名保留英文。
 
 ## 现状和限制
 
-除 125 kHz RFID 外，所有固件应用都能编译运行。已在装了 Cap CC1101 的 C0 上实测：Sub-GHz 收发（与 Z0 互测）、NFC 读卡、MIFARE Classic 和 ISO15693 模拟、扬声器、键盘和中文界面。其他功能（红外、iButton、USB、蓝牙、GPIO）按 C0 引脚编写，在 PC 上用模拟环境测过，欢迎反馈实机结果。主要限制：
+除 125 kHz RFID 外，所有固件应用都能编译运行，包括固件自带、在 Apps 菜单里的应用（蓝牙遥控、USB 遥控、贪吃蛇）。已在装了 Cap CC1101 的 C0 上实测：Sub-GHz 收发（与 Z0 互测）、NFC 读卡、MIFARE Classic 和 ISO15693 模拟、扬声器、键盘和中文界面。其他功能（红外、iButton、USB、蓝牙、GPIO）按 C0 引脚编写，在 PC 上测过（蓝牙用模拟的 BlueZ），欢迎反馈实机结果。主要限制：
 
+- NFC：所有支持的协议都能读卡。模拟时由芯片自己应答防冲突，所以卡片 UID 总能模拟。MIFARE Classic 模拟能通过 Flipper 读卡（1K 卡 16/16 个扇区）。它的加密应答带自定义校验位，芯片在卡模式下无法组帧，所以和 Flipper 一样改用芯片的透明模式发送：芯片不选中时，以 fc/8 从 SPI0 输出 ISO14443A 波形。芯片只在 SCLK 为高电平时调制，所以发送波形期间通过 `/dev/gpiomem` 把 SCLK 保持为高；没有它的访问权限时，大约九分之一的应答会在读卡器端失败。ISO15693（及 SLIX）模拟也能用：Flipper 能读出 UID、系统信息和所有数据块。
 - Sub-GHz：发射时序由 Linux 实时线程产生，抖动在几十微秒级，常见 OOK/2-FSK 遥控没问题。
 - 滚动码密钥库：Unleashed 自带的厂商密钥库（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全芯片的密钥加密的，C0 上无法解密，所以 KeeLoq 等滚动码遥控不显示厂商名，也不能用解出的密钥发送。明文的用户密钥库（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常读取。
-- iButton 使用 G22，而 Cap CC1101 用 G22 做 NFC 片选，所以装着这个 Cap 时 iButton 不可用。Dallas 钥匙模拟可能不稳定。
-- USB 串口无法获取主机的波特率和 DTR。
-- 蓝牙配对信息由 BlueZ 保存；没有射频测试模式。
+- iButton：Dallas 钥匙模拟以 1 ms 轮询响应复位，可能不稳定；读取和 Cyfral/Metakom 效果更好。
+- iButton 使用 G22（EXT 第 5 脚），而 CC1101/NFC Cap 用 G22 做 NFC 片选，所以只有不装这个 Cap 时 iButton 才能用。
+- USB 串口无法获取主机的波特率和 DTR（ACM gadget 的限制）。
+- 蓝牙：和 Flipper 上一样，蓝牙设置在离开蓝牙设置界面时生效。配对信息由 BlueZ 保存，不在 Flipper 的密钥文件里；没有射频测试模式。
 
 ## 参与贡献
 

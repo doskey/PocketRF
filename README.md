@@ -250,7 +250,7 @@ termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 fr
 | `POCKETRF_NAME` | hostname | Device name (BLE name, About) |
 | `POCKETRF_NO_RT` | unset | `1` disables realtime (SCHED_FIFO) threads |
 | `POCKETRF_AUDIO_DEVICE` | `default` | ALSA device for the speaker |
-| `POCKETRF_I2C_EXTERNAL` | `/dev/i2c-1` | External I2C bus |
+| `POCKETRF_I2C_EXTERNAL` | unset (none) | External I2C bus, e.g. `/dev/i2c-1`. Off by default: on the C0 that is the internal bus of the keyboard, battery gauge and clock, and apps that probe it can hang it |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO UART |
 
 ## Chinese and other non-ASCII text
