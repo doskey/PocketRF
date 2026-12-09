@@ -78,6 +78,38 @@ static char* ltrim(char* s) {
     return s;
 }
 
+static int hexval(char c) {
+    if(c >= '0' && c <= '9') return c - '0';
+    if(c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if(c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* iw prints non-printable/non-ASCII SSID bytes as \xHH (and "\\" for a
+ * backslash). Decode them back to raw bytes so UTF-8 names (e.g. CJK) render
+ * with the on-device font. */
+static void unescape_ssid(char* dst, size_t dstsz, const char* src) {
+    size_t o = 0;
+    for(size_t i = 0; src[i] && o + 1 < dstsz;) {
+        if(src[i] == '\\' && src[i + 1] == 'x' && hexval(src[i + 2]) >= 0 &&
+           hexval(src[i + 3]) >= 0) {
+            dst[o++] = (char)((hexval(src[i + 2]) << 4) | hexval(src[i + 3]));
+            i += 4;
+        } else if(src[i] == '\\' && src[i + 1] == '\\') {
+            dst[o++] = '\\';
+            i += 2;
+        } else {
+            dst[o++] = src[i++];
+        }
+    }
+    dst[o] = '\0';
+}
+
+static int ap_cmp_rssi_desc(const void* x, const void* y) {
+    int rx = ((const Cp0Ap*)x)->rssi, ry = ((const Cp0Ap*)y)->rssi;
+    return (rx < ry) - (rx > ry); /* strongest (least negative) first */
+}
+
 static void ap_finalize(Cp0Ap* a, int freq, bool rsn, bool wpa) {
     if(a->channel == 0 && freq >= 2412) a->channel = (freq - 2407) / 5;
     if(rsn)
@@ -122,8 +154,7 @@ static void wifi_parse_scan(char* text) {
         } else if(strncmp(p, "freq:", 5) == 0) {
             freq = (int)strtod(p + 5, NULL);
         } else if(strncmp(p, "SSID:", 5) == 0) {
-            char* s = ltrim(p + 5);
-            strncpy(a->ssid, s, sizeof(a->ssid) - 1);
+            unescape_ssid(a->ssid, sizeof(a->ssid), ltrim(p + 5));
         } else if(strstr(p, "primary channel:")) {
             a->channel = atoi(strchr(p, ':') + 1);
         } else if(strncmp(p, "DS Parameter set: channel", 25) == 0) {
@@ -157,6 +188,7 @@ static void wifi_do_scan(void) {
         return;
     }
     wifi_parse_scan(buf);
+    if(B.total > 1) qsort(B.ap, B.total, sizeof(Cp0Ap), ap_cmp_rssi_desc);
     FURI_LOG_I(TAG, "scan found %d AP", B.total);
 }
 
@@ -200,6 +232,12 @@ static void wfsm_send_ap(void) {
 static void wfsm_handle(uint8_t cmd) {
     switch(cmd) {
     case 'r': /* restart: announce the module */
+        /* A real ESP board boots slowly, so its init reply lands after the app
+         * has run its first module-detect pass. The virtual board would reply
+         * instantly, leaving the app in a state it never draws (blank screen).
+         * Delay so the app settles into its "Scanning" screen. (This runs on
+         * the board worker thread; furi_delay_ms yields to the UI.) */
+        furi_delay_ms(400);
         wfsm_send("WFSM_0.1");
         break;
     case 's': /* scan */
