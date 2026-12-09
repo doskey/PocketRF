@@ -247,6 +247,12 @@ static void wfsm_handle(uint8_t cmd) {
          * the board worker thread; furi_delay_ms yields to the UI.) */
         furi_delay_ms(400);
         wfsm_send("WFSM_0.1");
+        /* The app then sits on its "Scanning" animation until OK is held,
+         * and in that state only a long Back exits, which reads as a hang.
+         * Scan right away instead, so the list shows and a short Back works. */
+        wifi_do_scan();
+        B.index = 0;
+        wfsm_send_ap();
         break;
     case 's': /* scan */
         wfsm_send("scan_anim");
