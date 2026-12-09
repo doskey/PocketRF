@@ -3,7 +3,13 @@
 # Left out: apps that need Z0 GPIO-header hardware, 125 kHz RFID and iButton.
 # Also left out (crash or do not run on C0, Doskey 2026-12-09): catacombs, doom2,
 # flipcraft, furious_birds, reaction, schip.
-# WiFi-board (ESP32/ESP8266) apps are listed in packs/README.md for later.
+# WiFi-board (ESP32/ESP8266) apps: these talk to an ESP companion board over the
+# EXT UART. On the CardputerZero they reach the built-in WiFi through the
+# in-process virtual board (targets/cp0/furi_hal/cp0_wifi_board.c). Scan/connect/
+# AP work; monitor-mode features (deauth/sniff) are not supported by BCM43439.
+
+# WiFi
+base_pack/wifi_scanner wifi_scanner
 
 # Bluetooth
 base_pack/ble_spam ble_spam

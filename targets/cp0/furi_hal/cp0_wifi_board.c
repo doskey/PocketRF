@@ -1,0 +1,295 @@
+#include "cp0_wifi_board.h"
+#include "cp0_wifi_proc.h"
+
+#include <furi.h>
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TAG "WifiBoard"
+
+#define CP0_WIFI_MAX_AP   48
+#define CP0_WIFI_SCAN_BUF (48 * 1024)
+#define CP0_WIFI_CMD_RING 32
+#define CP0_WIFI_RSP_RING 4096
+
+typedef struct {
+    char ssid[64];
+    char sec[8]; /* "OPEN" / "WEP" / "WPA" / "WPA2" / "WPA3" */
+    char bssid[20]; /* xx:xx:xx:xx:xx:xx */
+    int rssi; /* dBm */
+    int channel;
+    bool hidden;
+} Cp0Ap;
+
+static struct {
+    Cp0WifiProto proto; /* protocol selected for the foreground app */
+    bool attached;
+    bool running;
+    FuriThread* worker;
+    FuriStreamBuffer* cmd; /* app  -> board (command bytes) */
+    FuriStreamBuffer* rsp; /* board -> app  (reply bytes)   */
+    char ifname[32];
+    Cp0Ap ap[CP0_WIFI_MAX_AP];
+    int total;
+    int index;
+} B;
+
+/* ------------------------------------------------------------------ */
+/* WiFi interface + scan backend (nl80211 via iw, we run as root)      */
+/* ------------------------------------------------------------------ */
+
+static bool wifi_detect_iface(void) {
+    char out[2048];
+    if(cp0_wifi_proc_capture((const char* const[]){"iw", "dev", NULL}, out, sizeof(out), 4000) != 0)
+        return false;
+    char* p = strstr(out, "Interface ");
+    if(!p) return false;
+    p += strlen("Interface ");
+    if(sscanf(p, "%31s", B.ifname) != 1) return false;
+    return B.ifname[0] != '\0';
+}
+
+/* The brcmfmac driver sometimes fails to load its firmware at boot and leaves
+ * no wlan interface. Reloading the module recovers it (seen on Doskey's C0). */
+static bool wifi_reload_driver(void) {
+    FURI_LOG_I(TAG, "no wlan interface; reloading brcmfmac");
+    cp0_wifi_proc_run(
+        (const char* const[]){
+            "sh",
+            "-c",
+            "modprobe -r brcmfmac brcmutil 2>/dev/null; sleep 1; "
+            "modprobe brcmfmac 2>/dev/null; sleep 4",
+            NULL},
+        12000);
+    return wifi_detect_iface();
+}
+
+static bool wifi_ready(void) {
+    if(B.ifname[0] && wifi_detect_iface()) return true;
+    if(wifi_detect_iface()) return true;
+    return wifi_reload_driver();
+}
+
+static char* ltrim(char* s) {
+    while(*s == ' ' || *s == '\t') s++;
+    return s;
+}
+
+static void ap_finalize(Cp0Ap* a, int freq, bool rsn, bool wpa) {
+    if(a->channel == 0 && freq >= 2412) a->channel = (freq - 2407) / 5;
+    if(rsn)
+        strcpy(a->sec, "WPA2");
+    else if(wpa)
+        strcpy(a->sec, "WPA");
+    /* trim trailing whitespace from the SSID and mark hidden if empty */
+    size_t n = strlen(a->ssid);
+    while(n && (a->ssid[n - 1] == ' ' || a->ssid[n - 1] == '\t' || a->ssid[n - 1] == '\n'))
+        a->ssid[--n] = '\0';
+    a->hidden = (a->ssid[0] == '\0');
+}
+
+/* Parse the text of `iw dev <if> scan` into B.ap[]. */
+static void wifi_parse_scan(char* text) {
+    B.total = 0;
+    Cp0Ap* a = NULL;
+    int freq = 0;
+    bool rsn = false, wpa = false;
+
+    char* save = NULL;
+    for(char* line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+        if(strncmp(line, "BSS ", 4) == 0) {
+            if(a) ap_finalize(a, freq, rsn, wpa);
+            if(B.total >= CP0_WIFI_MAX_AP) {
+                a = NULL;
+                continue;
+            }
+            a = &B.ap[B.total++];
+            memset(a, 0, sizeof(*a));
+            strcpy(a->sec, "OPEN");
+            strncpy(a->bssid, line + 4, 17);
+            a->bssid[17] = '\0';
+            freq = 0;
+            rsn = wpa = false;
+            continue;
+        }
+        if(!a) continue;
+        char* p = ltrim(line);
+        if(strncmp(p, "signal:", 7) == 0) {
+            a->rssi = (int)strtod(p + 7, NULL);
+        } else if(strncmp(p, "freq:", 5) == 0) {
+            freq = (int)strtod(p + 5, NULL);
+        } else if(strncmp(p, "SSID:", 5) == 0) {
+            char* s = ltrim(p + 5);
+            strncpy(a->ssid, s, sizeof(a->ssid) - 1);
+        } else if(strstr(p, "primary channel:")) {
+            a->channel = atoi(strchr(p, ':') + 1);
+        } else if(strncmp(p, "DS Parameter set: channel", 25) == 0) {
+            a->channel = atoi(p + 25);
+        } else if(strncmp(p, "RSN:", 4) == 0) {
+            rsn = true;
+        } else if(strncmp(p, "WPA:", 4) == 0) {
+            wpa = true;
+        }
+    }
+    if(a) ap_finalize(a, freq, rsn, wpa);
+}
+
+static void wifi_do_scan(void) {
+    B.total = 0;
+    B.index = 0;
+    if(!wifi_ready()) {
+        FURI_LOG_W(TAG, "WiFi interface unavailable");
+        return;
+    }
+    static char buf[CP0_WIFI_SCAN_BUF];
+    int rc = cp0_wifi_proc_capture(
+        (const char* const[]){"iw", "dev", B.ifname, "scan", NULL}, buf, sizeof(buf), 12000);
+    if(rc != 0) {
+        /* a scan may collide with the driver's own; one retry */
+        rc = cp0_wifi_proc_capture(
+            (const char* const[]){"iw", "dev", B.ifname, "scan", NULL}, buf, sizeof(buf), 12000);
+    }
+    if(rc != 0) {
+        FURI_LOG_W(TAG, "scan failed rc=%d", rc);
+        return;
+    }
+    wifi_parse_scan(buf);
+    FURI_LOG_I(TAG, "scan found %d AP", B.total);
+}
+
+/* ------------------------------------------------------------------ */
+/* WFSM protocol ([WiFi] Scanner): '+'-delimited records               */
+/*   Context+SSID+Enc+RSSI+BSSID+Channel+IsHidden+CurIndex+TotalAps     */
+/* ------------------------------------------------------------------ */
+
+static void wfsm_send(const char* s) {
+    furi_stream_buffer_send(B.rsp, s, strlen(s), 0);
+}
+
+static void wfsm_send_ap(void) {
+    char msg[160];
+    if(B.total <= 0) {
+        snprintf(
+            msg,
+            sizeof(msg),
+            "scan+%s++0+00:00:00:00:00:00+0+0+0+0",
+            B.ifname[0] ? "No networks" : "WiFi driver down");
+    } else {
+        if(B.index < 0) B.index = 0;
+        if(B.index >= B.total) B.index = B.total - 1;
+        Cp0Ap* a = &B.ap[B.index];
+        snprintf(
+            msg,
+            sizeof(msg),
+            "scan+%s+%s+%d+%s+%d+%d+%d+%d",
+            a->hidden ? "" : a->ssid,
+            a->sec,
+            a->rssi,
+            a->bssid,
+            a->channel,
+            a->hidden ? 1 : 0,
+            B.index + 1, /* 1-based for the x/total display */
+            B.total);
+    }
+    wfsm_send(msg);
+}
+
+static void wfsm_handle(uint8_t cmd) {
+    switch(cmd) {
+    case 'r': /* restart: announce the module */
+        wfsm_send("WFSM_0.1");
+        break;
+    case 's': /* scan */
+        wfsm_send("scan_anim");
+        wifi_do_scan();
+        B.index = 0;
+        wfsm_send_ap();
+        break;
+    case 'n':
+        if(B.total > 0) B.index = (B.index + 1) % B.total;
+        wfsm_send_ap();
+        break;
+    case 'p':
+        if(B.total > 0) B.index = (B.index + B.total - 1) % B.total;
+        wfsm_send_ap();
+        break;
+    case 'm': /* monitor mode is not supported on this chip; stay on the AP */
+        wfsm_send_ap();
+        break;
+    default:
+        break;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* worker thread + public glue                                         */
+/* ------------------------------------------------------------------ */
+
+static int32_t cp0_wifi_worker(void* ctx) {
+    UNUSED(ctx);
+    while(B.running) {
+        uint8_t cmd;
+        if(furi_stream_buffer_receive(B.cmd, &cmd, 1, 100) == 1) {
+            switch(B.proto) {
+            case Cp0WifiProtoWfsm:
+                wfsm_handle(cmd);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+void cp0_wifi_board_select_by_app(const char* app_name) {
+    B.proto = Cp0WifiProtoNone;
+    if(!app_name) return;
+    if(strcmp(app_name, "[WiFi] Scanner") == 0) B.proto = Cp0WifiProtoWfsm;
+}
+
+bool cp0_wifi_board_active(void) {
+    return B.proto != Cp0WifiProtoNone;
+}
+
+void cp0_wifi_board_attach(void) {
+    if(!cp0_wifi_board_active() || B.attached) return;
+    B.cmd = furi_stream_buffer_alloc(CP0_WIFI_CMD_RING, 1);
+    B.rsp = furi_stream_buffer_alloc(CP0_WIFI_RSP_RING, 1);
+    B.total = 0;
+    B.index = 0;
+    B.running = true;
+    B.worker = furi_thread_alloc_ex("WifiBoard", 8 * 1024, cp0_wifi_worker, NULL);
+    furi_thread_start(B.worker);
+    B.attached = true;
+    FURI_LOG_I(TAG, "attached (proto %d)", B.proto);
+}
+
+void cp0_wifi_board_detach(void) {
+    if(!B.attached) return;
+    B.running = false;
+    furi_thread_join(B.worker);
+    furi_thread_free(B.worker);
+    B.worker = NULL;
+    furi_stream_buffer_free(B.cmd);
+    furi_stream_buffer_free(B.rsp);
+    B.cmd = B.rsp = NULL;
+    B.attached = false;
+}
+
+void cp0_wifi_board_tx(const uint8_t* data, size_t len) {
+    if(!B.attached || !B.cmd) return;
+    furi_stream_buffer_send(B.cmd, data, len, 0);
+}
+
+bool cp0_wifi_board_rx_available(void) {
+    return B.attached && B.rsp && furi_stream_buffer_bytes_available(B.rsp) > 0;
+}
+
+size_t cp0_wifi_board_rx(uint8_t* out, size_t max) {
+    if(!B.attached || !B.rsp) return 0;
+    return furi_stream_buffer_receive(B.rsp, out, max, 0);
+}

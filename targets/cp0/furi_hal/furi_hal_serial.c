@@ -9,6 +9,7 @@
 #include <furi_hal_serial_types_i.h>
 #include <furi_hal_resources.h>
 #include <cp0_platform.h>
+#include <cp0_wifi_board.h>
 #include <furi.h>
 
 #include <asm/termbits.h>
@@ -36,6 +37,7 @@ typedef struct {
     uint8_t ring[CP0_SERIAL_RING];
     size_t head, tail; /* written by the hook, read by the app */
     bool rx_enabled, tx_enabled;
+    bool virt; /* routed to the in-process virtual WiFi board, not a TTY */
 } Cp0Serial;
 
 static Cp0Serial serial[FuriHalSerialIdMax] = {
@@ -60,6 +62,19 @@ static void serial_hook(void* context);
 void furi_hal_serial_init(FuriHalSerialHandle* handle, uint32_t baud) {
     furi_check(handle && handle->id < FuriHalSerialIdMax);
     Cp0Serial* s = &serial[handle->id];
+
+    /* A foreground WiFi app on the USART talks to the in-process virtual board
+     * (built-in WiFi) instead of a real TTY. */
+    s->virt = (handle->id == FuriHalSerialIdUsart) && cp0_wifi_board_active();
+    if(s->virt) {
+        s->fd = -1;
+        s->baud = baud;
+        s->head = s->tail = 0;
+        s->rx_enabled = s->tx_enabled = true;
+        cp0_wifi_board_attach();
+        return;
+    }
+
     const char* path = getenv(s->env);
     if(!path) path = s->default_path;
     s->fd = path ? open(path, O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC) : -1;
@@ -88,6 +103,10 @@ void furi_hal_serial_deinit(FuriHalSerialHandle* handle) {
     }
     s->async_cb = NULL;
     s->dma_cb = NULL;
+    if(s->virt) {
+        cp0_wifi_board_detach();
+        s->virt = false;
+    }
     if(s->fd >= 0) close(s->fd);
     s->fd = -1;
 }
@@ -140,6 +159,10 @@ void furi_hal_serial_configure_framing(
 void furi_hal_serial_tx(FuriHalSerialHandle* handle, const uint8_t* buffer, size_t buffer_size) {
     furi_check(handle && handle->id < FuriHalSerialIdMax);
     Cp0Serial* s = &serial[handle->id];
+    if(s->virt) {
+        if(s->tx_enabled) cp0_wifi_board_tx(buffer, buffer_size);
+        return;
+    }
     if(s->fd < 0 || !s->tx_enabled) return;
     size_t done = 0;
     while(done < buffer_size) {
@@ -169,13 +192,15 @@ void furi_hal_serial_tx_wait_complete(FuriHalSerialHandle* handle) {
 static void serial_hook(void* context) {
     FuriHalSerialHandle* handle = context;
     Cp0Serial* s = &serial[handle->id];
-    if(s->fd < 0 || !s->rx_enabled) return;
+    if(!s->rx_enabled) return;
+    if(!s->virt && s->fd < 0) return;
     uint8_t buf[256];
     bool got = false;
     for(;;) {
         size_t space = CP0_SERIAL_RING - 1 - ring_count(s);
         if(!space) break;
-        ssize_t n = read(s->fd, buf, MIN(space, sizeof(buf)));
+        ssize_t n = s->virt ? (ssize_t)cp0_wifi_board_rx(buf, MIN(space, sizeof(buf))) :
+                              read(s->fd, buf, MIN(space, sizeof(buf)));
         if(n <= 0) break;
         for(ssize_t i = 0; i < n; i++) {
             s->ring[s->head] = buf[i];

@@ -11,6 +11,7 @@
 #include <cp0_gpio.h>
 #include <cp0_gpio_ext.h>
 #include <cp0_platform.h>
+#include <cp0_wifi_board.h>
 #include <furi.h>
 
 #include <errno.h>
@@ -304,6 +305,10 @@ bool furi_hal_gpio_read_port_pin(GPIO_TypeDef* port, uint16_t pin) {
 }
 
 bool furi_hal_gpio_read(const GpioPin* gpio) {
+    /* WiFi apps poll the module-detect pin (PC0): low = module attached. While
+     * the virtual WiFi board stands in for the ESP companion, report attached
+     * so the app runs and does not immediately exit on "module disconnected". */
+    if(gpio == &gpio_ext_pc0 && cp0_wifi_board_active()) return false;
     return furi_hal_gpio_read_port_pin(gpio->port, gpio->pin);
 }
 
