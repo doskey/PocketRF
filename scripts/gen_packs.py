@@ -163,7 +163,13 @@ def unit_target(args, unit, app, FlipperAppType, assemble_manifest_data, api_maj
         cflags += [c for c in lib.cflags if not c.startswith("-m")]
 
     packs_root = os.path.abspath(args.packs)
-    sources = [_overlay(s, packs_root) for s in sources]
+    # Apply PocketRF source overlays. When a source is overlaid, its replacement
+    # lives under packs/overlay/..., so quoted includes like #include "cJSON.h"
+    # no longer resolve against the original source's directory. Add that
+    # directory to the include path so the overlay compiles like the original.
+    overlaid = [(s, _overlay(s, packs_root)) for s in sources]
+    sources = [o for _, o in overlaid]
+    includes += [os.path.dirname(os.path.abspath(s)) for s, o in overlaid if o != s]
 
     icons = ""
     if unit.fap_icon_assets:
