@@ -6,7 +6,7 @@
 
 <p align="center">
   Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙等工具，<br>
-  来自 Flipper Zero 官方固件，原生运行在 M5Stack Cardputer Zero 上。
+  来自 Flipper Zero 固件（Unleashed）和约 280 个社区应用，原生运行在 M5Stack Cardputer Zero 上。
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 
 ## 简介
 
-PocketRF 把 Flipper Zero 官方固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面可选英文或简体中文。它直接使用未修改的上游固件（git 子模块），加上少量补丁和一层 Linux 硬件适配。
+PocketRF 把 Flipper Zero 固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面可选英文或简体中文。从 0.2.0 起基于 [Unleashed 固件](https://github.com/DarkFlippers/unleashed-firmware)（`unlshd-097`，git 子模块；之前的版本基于官方固件），加上少量补丁和一层 Linux 硬件适配，并以插件形式附带 [all-the-plugins](https://github.com/xMasterX/all-the-plugins) 的社区应用（见[应用包](#应用包)）。
 
 PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也未获其认可或赞助。"Flipper" 和 "Flipper Zero" 是 Flipper Devices Inc. 的商标，这里只用来说明应用的来源。
 
@@ -53,6 +53,7 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 - **Bad USB、U2F、USB 串口、USB 遥控**，走 USB-C 口（设备模式）。
 - **蓝牙**：Flipper 手机 App、蓝牙遥控、BLE 版 BadUSB。
 - 固件自带的应用（贪吃蛇、JavaScript 等），C0 扬声器提示音，用 C0 键盘导航和输入文字。
+- **应用包**：约 280 个社区应用（游戏、工具、红外遥控、Sub-GHz 和 NFC 工具），在 Apps 菜单里，以插件方式加载。
 - **语言**：英文和简体中文（设置 → 语言），中文字形按 C0 屏幕单独绘制，清晰锐利。
 - 125 kHz RFID 没有移植（C0 没有这个硬件）。
 
@@ -110,15 +111,25 @@ PocketRF 以前叫 FilpperApp、FlipperApp。安装 `pocketrf` 会替换旧包�
 
 测试：`ctest --test-dir build`。
 
+## 应用包
+
+Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-plugins)，子模块 `packs/all-the-plugins`）不链接进 PocketRF 本体。每个应用单独编译成一个共享库：`apps/<分类>/<appid>.fap`（应用自己的插件为 `apps_data/<appid>/plugins/<名字>.fal`），安装在 `/usr/lib/pocketrf/fap`，启动时链接到 SD 卡目录，所以 Apps 菜单、文件管理和应用自己的文件路径都和 Flipper 上一样。
+
+- `packs/apps.list` 列出要编译的应用：去掉了需要接在 Flipper GPIO 排针上的外设的应用（C0 没有这个排针）、125 kHz RFID 和 iButton。ESP32/ESP8266 WiFi 板的应用计划改用 C0 自带的 WiFi 实现，暂未编译。
+- 只有能编译成 aarch64 Linux 代码、且用到的每个符号 PocketRF 都提供的应用才会打包（`scripts/stage_packs.py`）；直接操作 STM32 寄存器或定时器的应用会被去掉。打包和去掉的清单在 `/usr/share/doc/pocketrf/app-packs.txt`。
+- 每个文件带有 Flipper 应用清单（名称、图标、API 版本）和 PocketRF ABI 标记。为其他固件 API 主版本、更新的次版本或其他 ABI 编译的插件会被拒绝加载并提示错误，而不是崩溃。Flipper Zero 的 `.fap` 文件（ARM Thumb 代码）不能在 C0 上运行，会提示这一点。
+- 编译：CMake 目标 `pocketrf_packs`（`ninja -k 0 pocketrf_packs`），再运行 `scripts/stage_packs.py`；`packaging/build_deb.sh` 会自动做这两步（`PACKS=0` 跳过）。
+
 ## 工作原理
 
 固件的 `furi` 运行时跑在单个 Linux 进程里的 FreeRTOS 上：所有任务共用一个内核线程，在用户态切换栈，和在单片机上一样（[细节和测量数据](tests/furi/freertos-speed.md)）。`targets/cp0/furi_hal` 是 `furi_hal` 的 Linux 实现（spidev、GPIO 字符设备、LIRC、USB gadget configfs、BlueZ D-Bus、termios、ALSA）。128x64 的界面放大 2.5 倍铺满 320x170 屏幕。环境变量、中文字形和翻译流程见[英文 README](README.md)。
 
 ## 现状和限制
 
-除 125 kHz RFID 外，所有官方固件应用都能编译运行。已在装了 Cap CC1101 的 C0 上实测：Sub-GHz 收发（与 Z0 互测）、NFC 读卡、MIFARE Classic 和 ISO15693 模拟、扬声器、键盘和中文界面。其他功能（红外、iButton、USB、蓝牙、GPIO）按 C0 引脚编写，在 PC 上用模拟环境测过，欢迎反馈实机结果。主要限制：
+除 125 kHz RFID 外，所有固件应用都能编译运行。已在装了 Cap CC1101 的 C0 上实测：Sub-GHz 收发（与 Z0 互测）、NFC 读卡、MIFARE Classic 和 ISO15693 模拟、扬声器、键盘和中文界面。其他功能（红外、iButton、USB、蓝牙、GPIO）按 C0 引脚编写，在 PC 上用模拟环境测过，欢迎反馈实机结果。主要限制：
 
-- Sub-GHz：发射时序由 Linux 实时线程产生，抖动在几十微秒级，常见 OOK/2-FSK 遥控没问题。厂商密钥库是给 Flipper 安全芯片加密的，无法加载，KeeLoq 遥控不显示厂商名。
+- Sub-GHz：发射时序由 Linux 实时线程产生，抖动在几十微秒级，常见 OOK/2-FSK 遥控没问题。
+- 滚动码密钥库：Unleashed 自带的厂商密钥库（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全芯片的密钥加密的，C0 上无法解密，所以 KeeLoq 等滚动码遥控不显示厂商名，也不能用解出的密钥发送。明文的用户密钥库（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常读取。
 - iButton 使用 G22，而 Cap CC1101 用 G22 做 NFC 片选，所以装着这个 Cap 时 iButton 不可用。Dallas 钥匙模拟可能不稳定。
 - USB 串口无法获取主机的波特率和 DTR。
 - 蓝牙配对信息由 BlueZ 保存；没有射频测试模式。

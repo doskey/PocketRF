@@ -39,6 +39,23 @@ typedef enum {
  */
 void furi_hal_subghz_set_async_mirror_pin(const GpioPin* pin);
 
+/** Unleashed: whether TX is allowed on this frequency. PocketRF has no
+ * region lock, so this is any frequency the CC1101 can tune to.
+ *
+ * @param      value  frequency in Hz
+ * @return     true if allowed
+ */
+bool furi_hal_subghz_is_tx_allowed(uint32_t value);
+
+/** Unleashed: rolling-code counter step used when sending (-50..50) */
+int32_t furi_hal_subghz_get_rolling_counter_mult(void);
+void furi_hal_subghz_set_rolling_counter_mult(int32_t mult);
+
+/** Unleashed: external CC1101 module amplifier/LED control. The C0 Cap has
+ * none; the setting is only kept so the radio settings screen works. */
+void furi_hal_subghz_set_ext_leds_and_amp(bool enabled);
+bool furi_hal_subghz_get_ext_leds_and_amp(void);
+
 /** Get data GPIO
  *
  * @return     pointer to the gpio pin structure

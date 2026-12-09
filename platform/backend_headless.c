@@ -21,6 +21,7 @@
 #define cp0_kbd_key_h(code, value) cp0_kbd_key((code), (value), true)
 #include <cp0_platform.h>
 #include <furi.h>
+#include <loader/loader.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -183,6 +184,14 @@ void cp0_script_poll(void) {
         if(!cp0_io_save_pgm(arg)) FURI_LOG_E(TAG, "cannot write %s", arg);
     } else if(strcmp(cmd, "lcd") == 0 && sscanf(line, "%*s %199s", arg) == 1) {
         if(!cp0_io_save_lcd(arg)) FURI_LOG_E(TAG, "cannot write %s", arg);
+    } else if(strcmp(cmd, "open") == 0 && sscanf(line, "%*s %199s", arg) == 1) {
+        /* open <app name or /ext/...fap path> [args]: start an app directly */
+        const char* args = strstr(line, arg) + strlen(arg);
+        while(*args == ' ')
+            args++;
+        Loader* loader = furi_record_open(RECORD_LOADER);
+        loader_start_detached_with_gui_error(loader, arg, *args ? args : NULL);
+        furi_record_close(RECORD_LOADER);
     } else if(strcmp(cmd, "mark") == 0) {
         FURI_LOG_I(TAG, "MARK %s", line + 4);
     } else if(strcmp(cmd, "quit") == 0) {

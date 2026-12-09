@@ -1,0 +1,64 @@
+diff --git a/applications/services/gui/modules/file_browser.c b/applications/services/gui/modules/file_browser.c
+index 51adaa0f4..a8b5a6653 100644
+--- a/applications/services/gui/modules/file_browser.c
++++ b/applications/services/gui/modules/file_browser.c
+@@ -602,6 +602,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+ 
+         BrowserItemType item_type;
+         uint8_t* custom_icon_data = NULL;
++        bool cp0_apps_folder = false;
+ 
+         if(browser_is_item_in_array(model, idx)) {
+             BrowserItem_t* item = items_array_get(
+@@ -614,6 +615,14 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+                 furi_string_set(filename, item->display_name);
+                 if(item_type == BrowserItemTypeFile) {
+                     custom_icon_data = item->custom_icon_data;
++                } else if(item_type == BrowserItemTypeFolder) {
++                    static const char* const categories[] = {
++                        "Bluetooth", "Games", "GPIO", "iButton", "Infrared", "Media",
++                        "Misc", "NFC", "RFID", "Scripts", "Sub-GHz", "Tools", "USB"};
++                    for(size_t c = 0; c < COUNT_OF(categories); c++) {
++                        if(furi_string_cmp_str(item->display_name, categories[c]) == 0)
++                            cp0_apps_folder = true;
++                    }
+                 }
+             }
+         } else {
+@@ -648,7 +657,11 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+             canvas_draw_icon(
+                 canvas, 2, Y_OFFSET + 1 + i * FRAME_HEIGHT, BrowserItemIcons[item_type]);
+         }
+-        cp0_i18n_suppress(true); /* file names stay as they are */
++        /* File names stay as they are. App names from a .fap manifest (they
++         * come with their icon) and the app category folders (Games,
++         * Tools...) are UI text and get translated. */
++        bool cp0_ui_name = custom_icon_data != NULL || cp0_apps_folder;
++        if(!cp0_ui_name) cp0_i18n_suppress(true);
+         elements_scrollable_text_line(
+             canvas,
+             15,
+@@ -657,7 +670,7 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
+             filename,
+             scroll_counter,
+             (model->item_idx != idx));
+-        cp0_i18n_suppress(false);
++        if(!cp0_ui_name) cp0_i18n_suppress(false);
+     }
+ 
+     if(show_scrollbar) {
+diff --git a/applications/services/loader/loader.c b/applications/services/loader/loader.c
+index 7193bec49..d57db701c 100644
+--- a/applications/services/loader/loader.c
++++ b/applications/services/loader/loader.c
+@@ -639,6 +639,10 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
+         FuriString* app_name = furi_string_alloc();
+         path_extract_filename_no_ext(path, app_name);
+         furi_thread_set_appid(loader->app.thread, furi_string_get_cstr(app_name));
++        /* PocketRF: translations of this app (msgctxt = file name = appid) */
++        static char cp0_fap_appid[64];
++        snprintf(cp0_fap_appid, sizeof(cp0_fap_appid), "%s", furi_string_get_cstr(app_name));
++        cp0_i18n_set_context(cp0_fap_appid);
+         furi_string_free(app_name);
+ 
+         /* This flag is set by the debugger - to break on app start */

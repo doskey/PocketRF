@@ -146,6 +146,9 @@ typedef struct {
 
 /** @brief Technology declaration for ISO14443 (Type A). */
 extern const FuriHalNfcTechBase furi_hal_nfc_iso14443a;
+
+/** @brief Technology declaration for Texkom (Unleashed; not supported on CardputerZero). */
+extern const FuriHalNfcTechBase furi_hal_nfc_texkom;
 /** @brief Technology declaration for ISO14443 (Type B). */
 extern const FuriHalNfcTechBase furi_hal_nfc_iso14443b;
 /** @brief Technology declaration for ISO15693. */

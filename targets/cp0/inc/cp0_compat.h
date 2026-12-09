@@ -7,6 +7,13 @@
 #define _ATTRIBUTE(attrs) __attribute__(attrs)
 #endif
 #define FURI_HAL_TARGET_CP0 1
+/* newlib <sys/cdefs.h> names that some apps use */
+#ifndef __packed
+#define __packed __attribute__((packed))
+#endif
+#ifndef __FBSDID
+#define __FBSDID(s) struct __hack
+#endif
 
 /* Flipper code expects malloc() to return zeroed memory and to crash instead of
  * returning NULL. Route upstream allocations through cp0_zalloc without
@@ -46,4 +53,23 @@ int cp0_putchar(int ch);
 /* CMSIS byte reverse, used directly by some apps. */
 #ifndef __REV
 #define __REV(x) __builtin_bswap32(x)
+#endif
+
+/* CMSIS/STM32 helpers that Flipper apps get through the STM32 headers
+ * (Unleashed uses them in the Sub-GHz and NFC apps). */
+#ifndef SET_BIT
+#define SET_BIT(REG, BIT)   ((REG) |= (BIT))
+#define CLEAR_BIT(REG, BIT) ((REG) &= ~(BIT))
+#define READ_BIT(REG, BIT)  ((REG) & (BIT))
+#endif
+#ifndef WRITE_REG
+#define WRITE_REG(REG, VAL)                    ((REG) = (VAL))
+#define READ_REG(REG)                          ((REG))
+#define MODIFY_REG(REG, CLEARMASK, SETMASK)    WRITE_REG((REG), (((READ_REG(REG)) & (~(CLEARMASK))) | (SETMASK)))
+#endif
+#ifndef __COMPILER_BARRIER
+#define __COMPILER_BARRIER() __atomic_signal_fence(__ATOMIC_SEQ_CST)
+#endif
+#ifndef __REV16
+#define __REV16(x) ((uint32_t)((((uint32_t)(x) & 0xFF00FF00u) >> 8) | (((uint32_t)(x) & 0x00FF00FFu) << 8)))
 #endif

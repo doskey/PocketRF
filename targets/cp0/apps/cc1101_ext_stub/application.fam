@@ -1,0 +1,11 @@
+# The C0 has no Flipper GPIO header, so no external CC1101 module can be
+# attached. This stands in for the Z0 driver plugin (radio_device_cc1101_ext, skipped) so that apps asking for
+# "cc1101_ext" (radio_device_loader in many Sub-GHz apps) are told that it is
+# not connected and fall back to the Cap CC1101, as on a Z0 without a module.
+App(
+    appid="radio_device_cc1101_ext_none",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="subghz_device_cc1101_ext_ep",
+    requires=["subghz"],
+    sources=["cc1101_ext_stub.c"],
+)

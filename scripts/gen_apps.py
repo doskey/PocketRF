@@ -35,7 +35,12 @@ def gather_sources(root, patterns):
             path = os.path.join(d, name)
             if os.path.isdir(path):
                 walk(path)
-            elif any(fnmatch.fnmatch(name, p) for p in include):
+            elif any(
+                fnmatch.fnmatch(os.path.relpath(path, root), p)
+                if "/" in p
+                else fnmatch.fnmatch(name, p)
+                for p in include
+            ):
                 if name.endswith((".c", ".cpp", ".cc")):
                     result.append(path)
 
@@ -60,6 +65,7 @@ def main():
     ap.add_argument("--apps", required=True, help="comma separated app ids / packages")
     ap.add_argument("--skip", default="", help="comma separated app ids to leave out")
     ap.add_argument("--autorun", default="")
+    ap.add_argument("--isolate", default="subghz_remote", help="menu apps linked like plugins")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -137,6 +143,9 @@ def main():
     # Each one is linked like a plugin: one relocatable object with only its
     # entry point left global, renamed to cp0_plugin_<appid>_ep.
     isolated = {a.appid for a in apps if a.apptype == FlipperAppType.EXTERNAL}
+    # Menu apps that are separate .fap files on the Flipper and reuse names
+    # from other apps (subghz_remote has its own copy of subghz_txrx_*).
+    isolated |= {a.appid for a in apps if a.appid in set(filter(None, args.isolate.split(",")))}
     for a in apps:
         if a.appid in isolated:
             a._cp0_entry = f"cp0_plugin_{a.appid}_ep"
@@ -199,6 +208,8 @@ def main():
     out.append("const size_t CP0_BUILTIN_PLUGINS_COUNT = COUNT_OF(CP0_BUILTIN_PLUGINS);")
     out.append("const FlipperExternalApplication FLIPPER_EXTERNAL_APPS[] = {};")
     out.append("const size_t FLIPPER_EXTERNAL_APPS_COUNT = 0;")
+    out.append("const FlipperExternalApplication FLIPPER_EXTSETTINGS_APPS[] = {};")
+    out.append("const size_t FLIPPER_EXTSETTINGS_APPS_COUNT = 0;")
 
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "applications.c"), "w") as f:
@@ -215,16 +226,27 @@ def main():
     plugin_sources = {}
     plugin_defines = {}
     seen_dirs = set()
+    explicit_dirs = {
+        os.path.abspath(str(a._appdir)) for a in apps if list(a.sources) != ["*.c*"]
+    }
     for app in sorted(apps, key=lambda a: a.appid):
         appdir = os.path.abspath(str(app._appdir))
         appids.append(app.appid)
         if app.appid in isolated:
-            srcs = gather_sources(appdir, list(app.sources))
+            srcs = [x for x in gather_sources(appdir, list(app.sources)) if not x.endswith("_api_table.cpp")]
             plugin_sources[app.appid] = srcs
             plugin_defines[app.appid] = [
                 d if isinstance(d, str) else f"{d[0]}={d[1]}" for d in app.cdefines
             ]
-            plugin_entries.append(f"{app.appid}|{app.entry_point}|cp0_plugin_{app.appid}_ep")
+            # Functions the app exports to its own plugins (js_app ->
+            # js_value_parse...) stay global, as through its api table.
+            keep = [f"cp0_plugin_{app.appid}_ep"]
+            for hdr in glob.glob(os.path.join(appdir, "plugin_api", "*_api_table_i.h")) + glob.glob(
+                os.path.join(appdir, "api", "*_api_table_i.h")
+            ):
+                keep.extend(re.findall(r"API_METHOD\(\s*(\w+)", open(hdr).read()))
+                keep.extend(re.findall(r"API_VARIABLE\(\s*(\w+)", open(hdr).read()))
+            plugin_entries.append(f"{app.appid}|{app.entry_point}|{','.join(sorted(set(keep)))}")
             if app.fap_icon_assets:
                 symbol = app.fap_icon_assets_symbol or app.appid
                 srcs.append(os.path.join(os.path.abspath(args.out), f"{symbol}_icons.c"))
@@ -232,7 +254,12 @@ def main():
             defines.extend(app.cdefines)
         # Several apps can share a directory (cli + cli_vcp, bt + bt_start...):
         # each contributes its own source list, duplicates are dropped below.
-        if app.appid not in isolated:
+        # An app that keeps the default sources (["*.c*"]) next to an app
+        # with its own list (subghz_load_dangerous_settings beside subghz)
+        # adds nothing on the Flipper; here it would pull in plugins/ too.
+        if app.appid not in isolated and not (
+            list(app.sources) == ["*.c*"] and appdir in explicit_dirs
+        ):
             sources.extend(gather_sources(appdir, list(app.sources)))
         includes.append(appdir)
         if appdir in seen_dirs:

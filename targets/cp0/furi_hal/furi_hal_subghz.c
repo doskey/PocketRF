@@ -66,6 +66,41 @@ static volatile bool furi_hal_subghz_isolate_follow = false;
 static FuriHalSubGhzPath furi_hal_subghz_isolate_band = FuriHalSubGhzPathIsolate;
 static void furi_hal_subghz_isolate_follow_frequency(void);
 
+/* Unleashed additions: rolling-code counter step, "dangerous" frequency
+ * switch and the external-module amplifier flag. */
+static int32_t cp0_subghz_rolling_counter_mult = 1;
+static bool cp0_subghz_ext_leds_and_amp = true;
+static bool cp0_subghz_dangerous_frequency = false;
+
+int32_t furi_hal_subghz_get_rolling_counter_mult(void) {
+    return cp0_subghz_rolling_counter_mult;
+}
+
+void furi_hal_subghz_set_rolling_counter_mult(int32_t mult) {
+    cp0_subghz_rolling_counter_mult = mult;
+}
+
+void furi_hal_subghz_set_dangerous_frequency(bool state_i) {
+    cp0_subghz_dangerous_frequency = state_i;
+}
+
+void furi_hal_subghz_set_ext_leds_and_amp(bool enabled) {
+    cp0_subghz_ext_leds_and_amp = enabled;
+}
+
+bool furi_hal_subghz_get_ext_leds_and_amp(void) {
+    return cp0_subghz_ext_leds_and_amp;
+}
+
+/* PocketRF has no region lock (see furi_hal_region.c): TX is allowed on
+ * every frequency the CC1101 tunes to, with or without the "dangerous"
+ * setting. */
+bool furi_hal_subghz_is_tx_allowed(uint32_t value) {
+    (void)cp0_subghz_dangerous_frequency;
+    return furi_hal_subghz_is_frequency_valid(value) &&
+           furi_hal_region_is_frequency_allowed(value);
+}
+
 void furi_hal_subghz_set_async_mirror_pin(const GpioPin* pin) {
     furi_hal_subghz.async_mirror_pin = pin;
 }
@@ -306,7 +341,18 @@ void furi_hal_subghz_rx(void) {
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
     cc1101_switch_to_rx(&furi_hal_spi_bus_handle_subghz);
     //waiting for the chip to switch to Rx mode
-    furi_check(cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateRX, 10000));
+    if(!cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateRX, 10000)) {
+        /* PocketRF: apps that write CC1101 registers themselves (spectrum
+         * analyser) can leave the chip in FIFO overflow or mid-calibration.
+         * Recover through IDLE and a FIFO flush instead of crashing. */
+        FURI_LOG_W(TAG, "CC1101 did not enter RX, recovering");
+        cc1101_switch_to_idle(&furi_hal_spi_bus_handle_subghz);
+        cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateIDLE, 10000);
+        cc1101_flush_rx(&furi_hal_spi_bus_handle_subghz);
+        cc1101_switch_to_rx(&furi_hal_spi_bus_handle_subghz);
+        if(!cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateRX, 50000))
+            FURI_LOG_E(TAG, "CC1101 still not in RX");
+    }
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
 }
 
@@ -315,9 +361,19 @@ bool furi_hal_subghz_tx(void) {
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
     cc1101_switch_to_tx(&furi_hal_spi_bus_handle_subghz);
     //waiting for the chip to switch to Tx mode
-    furi_check(cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateTX, 10000));
+    bool ok = cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateTX, 10000);
+    if(!ok) {
+        /* PocketRF: recover as in furi_hal_subghz_rx() */
+        FURI_LOG_W(TAG, "CC1101 did not enter TX, recovering");
+        cc1101_switch_to_idle(&furi_hal_spi_bus_handle_subghz);
+        cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateIDLE, 10000);
+        cc1101_flush_tx(&furi_hal_spi_bus_handle_subghz);
+        cc1101_switch_to_tx(&furi_hal_spi_bus_handle_subghz);
+        ok = cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateTX, 50000);
+        if(!ok) FURI_LOG_E(TAG, "CC1101 still not in TX");
+    }
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
-    return true;
+    return ok;
 }
 
 float furi_hal_subghz_get_rssi(void) {
@@ -384,7 +440,15 @@ uint32_t furi_hal_subghz_set_frequency(uint32_t value) {
     uint32_t real_frequency = cc1101_set_frequency(&furi_hal_spi_bus_handle_subghz, value);
     cc1101_calibrate(&furi_hal_spi_bus_handle_subghz);
 
-    furi_check(cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateIDLE, 10000));
+    if(!cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateIDLE, 10000)) {
+        /* PocketRF: calibration started from RX or a FIFO error state */
+        FURI_LOG_W(TAG, "CC1101 calibration did not finish, recovering");
+        cc1101_switch_to_idle(&furi_hal_spi_bus_handle_subghz);
+        cc1101_flush_rx(&furi_hal_spi_bus_handle_subghz);
+        cc1101_calibrate(&furi_hal_spi_bus_handle_subghz);
+        if(!cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateIDLE, 50000))
+            FURI_LOG_E(TAG, "CC1101 still not idle after calibration");
+    }
 
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
     return real_frequency;

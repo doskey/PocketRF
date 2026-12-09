@@ -6,7 +6,8 @@
 
 <p align="center">
   Sub-GHz, NFC, infrared, iButton, Bad USB, U2F, GPIO and Bluetooth tools from the<br>
-  official Flipper Zero firmware, running natively on the M5Stack Cardputer Zero.
+  Flipper Zero firmware (Unleashed) and about 280 community apps, running natively<br>
+  on the M5Stack Cardputer Zero.
 </p>
 
 <p align="center">
@@ -37,12 +38,15 @@
 
 ## About
 
-PocketRF brings the applications of the official Flipper Zero firmware to the
+PocketRF brings the applications of the Flipper Zero firmware to the
 M5Stack Cardputer Zero (C0, Raspberry Pi CM0, aarch64 Linux): Sub-GHz, NFC,
 infrared, iButton, Bad USB, U2F, GPIO, Bluetooth remote, JavaScript and more,
-with an English or Simplified Chinese UI. It is built from the unmodified
-upstream firmware (a git submodule) plus a set of small patches and a Linux
-hardware layer.
+with an English or Simplified Chinese UI. Since 0.2.0 it is built from the
+[Unleashed firmware](https://github.com/DarkFlippers/unleashed-firmware)
+(`unlshd-097`, a git submodule; earlier versions used the official firmware)
+plus a set of small patches and a Linux hardware layer, and it ships the
+community apps of [all-the-plugins](https://github.com/xMasterX/all-the-plugins)
+as plugins (see [App packs](#app-packs)).
 
 PocketRF is an independent project. It is not affiliated with, endorsed by or
 sponsored by Flipper Devices Inc. or M5Stack. "Flipper" and "Flipper Zero" are
@@ -70,6 +74,8 @@ GPLv3); you use it at your own risk.
 - **Bluetooth**: Flipper mobile app, Bluetooth remote, BadUSB over BLE.
 - Apps shipped with the firmware (Snake, JavaScript, …), sounds on the C0
   speaker, the C0 keyboard for navigation and text entry.
+- **App packs**: about 280 community apps (games, tools, infrared remotes,
+  Sub-GHz and NFC tools) in the Apps menu, loaded as plugins.
 - **Languages**: English and Simplified Chinese (Settings > Language), with
   CJK glyphs drawn sharp for the C0 LCD.
 - 125 kHz RFID is left out (no hardware).
@@ -172,6 +178,32 @@ Tests: `ctest --test-dir build` runs the furi smoke test and the BLE test
 an RPC ping over the serial service, then switches to the Bluetooth remote
 app and checks HID key reports).
 
+## App packs
+
+The Unleashed app packs ([all-the-plugins](https://github.com/xMasterX/all-the-plugins),
+submodule `packs/all-the-plugins`) are not linked into PocketRF. Each app is
+built as its own shared object, `apps/<Category>/<appid>.fap` (plugins of an
+app: `apps_data/<appid>/plugins/<name>.fal`), installed under
+`/usr/lib/pocketrf/fap` and linked into the SD card folder at start, so the
+Apps menu, the Archive and the apps' own file paths work as on a Flipper.
+
+- `packs/apps.list` names the apps that are built: everything except apps
+  for hardware on the Flipper's GPIO header (the C0 has none), 125 kHz RFID
+  and iButton. The ESP32/ESP8266 WiFi-board apps are planned on top of the
+  C0's own WiFi and are not built yet.
+- An app is packaged only if it compiles for aarch64 Linux and every symbol it
+  needs is provided by PocketRF (`scripts/stage_packs.py`); apps that touch
+  STM32 registers or timers directly are left out. The list of packaged and
+  left-out apps is in `/usr/share/doc/pocketrf/app-packs.txt`.
+- Each file carries the Flipper app manifest (name, icon, API version) and a
+  PocketRF ABI tag. PocketRF refuses a plugin built for another firmware API
+  major version or a newer minor version, or for another ABI, with an error
+  instead of a crash. Flipper Zero `.fap` files (ARM Thumb code) cannot run on
+  the C0 and are reported as such.
+- Building: the `pocketrf_packs` CMake target (`ninja -k 0 pocketrf_packs`),
+  then `scripts/stage_packs.py`; `packaging/build_deb.sh` does both
+  (`PACKS=0` skips them).
+
 ## How it works
 
 The firmware's `furi` runtime runs on FreeRTOS inside a single Linux process:
@@ -254,7 +286,7 @@ transit cards) stay in English.
 
 ## Status and limits
 
-All official firmware apps except 125 kHz RFID build and run, including the
+All firmware apps except 125 kHz RFID build and run, including the
 Apps-menu ones shipped with the firmware (Bluetooth remote, USB remote, Snake).
 Tested on a C0 with the Cap CC1101: Sub-GHz receive and transmit (checked
 against a Flipper Zero), NFC reading, MIFARE Classic and ISO15693
@@ -274,9 +306,14 @@ Known limits:
   answer in nine fails at the reader. ISO15693 (and SLIX) emulation works
   too: a Flipper reads the UID, system info and all blocks.
 - Sub-GHz: TX timing comes from a realtime thread on Linux, so jitter is in
-  the tens of microseconds. Fine for common OOK/2-FSK remotes. The
-  manufacturer keystores are encrypted for the Flipper's secure enclave and
-  cannot be loaded, so KeeLoq remotes show no manufacturer name.
+  the tens of microseconds. Fine for common OOK/2-FSK remotes.
+- Rolling-code keystores: the manufacturer keystores that Unleashed ships
+  (`subghz/assets/keeloq_mfcodes`, `nice_flor_s`, `alutech_at_4n`, …) are
+  encrypted with the Flipper's secure-enclave key and cannot be decrypted on
+  the C0, so KeeLoq and other rolling-code remotes show no manufacturer name
+  and cannot be sent from a decoded key. A plain-text user keystore
+  (`subghz/assets/keeloq_mfcodes_user`, Flipper format, `Encryption: 0`) is
+  read normally.
 - iButton: Dallas key emulation answers resets from a 1 ms poll and may be
   unreliable; reading and Cyfral/Metakom work better.
 - iButton uses G22 (EXT pin 5), which the CC1101/NFC Cap uses as the NFC

@@ -2,6 +2,7 @@
 """Compile a translation catalog (gettext .po) into C for platform/cp0_i18n.c.
 
     scripts/i18n_gen.py i18n/zh_Hans.po zh_hans out.c [--font fonts/pocketrf-cjk.bin]
+        [--extra i18n/packs/zh_Hans.po]
 
 Entries without a translation, or marked fuzzy, are left out. msgctxt is an
 app id: the entry only applies to that app's screens. Entries flagged
@@ -110,9 +111,22 @@ def main():
     ap.add_argument("name")
     ap.add_argument("out")
     ap.add_argument("--font")
+    ap.add_argument(
+        "--extra",
+        action="append",
+        default=[],
+        help="more catalogs (app packs); an entry the main catalog already has is skipped",
+    )
     args = ap.parse_args()
 
-    entries = parse_po(args.po)
+    entries = [dict(e, file=args.po) for e in parse_po(args.po)]
+    main_keys = {(e.get("msgctxt"), e["msgid"]) for e in entries if e.get("msgstr")}
+    for extra in args.extra:
+        entries += [
+            dict(e, file=extra)
+            for e in parse_po(extra)
+            if (e.get("msgctxt"), e["msgid"]) not in main_keys
+        ]
     glyphs = font_chars(args.font) if args.font else None
     errors = []
     exact, fmt = [], []
@@ -123,7 +137,7 @@ def main():
             continue
         ctx = e.get("msgctxt")
         key = (ctx, en)
-        where = f"{args.po}:{e['line']}"
+        where = f"{e['file']}:{e['line']}"
         if key in seen:
             errors.append(f"{where}: duplicate entry {en!r}")
         seen.add(key)

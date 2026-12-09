@@ -1,5 +1,5 @@
 diff --git a/applications/system/js_app/js_thread.c b/applications/system/js_app/js_thread.c
-index a41a28d1..b77bedae 100644
+index a41a28d11..e57605cd2 100644
 --- a/applications/system/js_app/js_thread.c
 +++ b/applications/system/js_app/js_thread.c
 @@ -160,7 +160,18 @@ static void js_delay(struct mjs* mjs) {

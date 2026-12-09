@@ -35,13 +35,14 @@ static void version_load_uid(void) {
     version_ble_mac[5] = (version_ble_mac[5] | 0x02) & 0xFE;
 }
 
-void furi_hal_version_init(void) {
-    const char* name = getenv("POCKETRF_NAME");
+static void version_apply_name(const char* name) {
     char host[64] = {0};
+    if(!name || !name[0]) name = getenv("POCKETRF_NAME");
     if(!name || !name[0]) {
         if(gethostname(host, sizeof(host) - 1) != 0) strcpy(host, "Zero");
         name = host;
     }
+    memset(version_name, 0, sizeof(version_name));
     size_t n = 0;
     for(const char* p = name; *p && n < FURI_HAL_VERSION_NAME_LENGTH; p++) {
         if(isalnum((unsigned char)*p)) version_name[n++] = *p;
@@ -49,7 +50,16 @@ void furi_hal_version_init(void) {
     if(n == 0) strcpy(version_name, "Zero");
     snprintf(version_device_name, sizeof(version_device_name), "xPocketRF %s", version_name);
     snprintf(version_ble_name, sizeof(version_ble_name), "PocketRF %s", version_name);
+}
+
+void furi_hal_version_init(void) {
+    version_apply_name(NULL);
     version_load_uid();
+}
+
+/* Unleashed's name changer: NULL goes back to $POCKETRF_NAME / hostname. */
+void furi_hal_version_set_name(const char* name) {
+    version_apply_name(name);
 }
 
 bool furi_hal_version_do_i_belong_here(void) {
@@ -148,6 +158,11 @@ const char* furi_hal_version_get_hw_region_name(void) {
     default:
         return "R00";
     }
+}
+
+/* No OTP on the CardputerZero: the region it would hold is the configured one. */
+const char* furi_hal_version_get_hw_region_name_otp(void) {
+    return furi_hal_version_get_hw_region_name();
 }
 
 FuriHalVersionDisplay furi_hal_version_get_hw_display(void) {

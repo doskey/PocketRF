@@ -1,8 +1,8 @@
 diff --git a/applications/main/nfc/plugins/supported_cards/banapass.c b/applications/main/nfc/plugins/supported_cards/banapass.c
-index ac065c3a..e17df84c 100644
+index d600c740f..03ce21fc2 100644
 --- a/applications/main/nfc/plugins/supported_cards/banapass.c
 +++ b/applications/main/nfc/plugins/supported_cards/banapass.c
-@@ -8,8 +8,8 @@
+@@ -10,8 +10,8 @@
  
  #define TAG "Banapass"
  

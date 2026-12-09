@@ -3,6 +3,7 @@
  *
  * Root: $POCKETRF_SD, else <data root>/sd (e.g. ~/.pocketrf/sd). /int is mapped
  * by the upstream storage service to /ext/.int as on the Flipper. */
+#include <cp0_native_fap.h>
 #include <furi.h>
 #include <furi_hal_rtc.h>
 #include <cp0_platform.h>
@@ -19,6 +20,7 @@
 #include <ftw.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
@@ -62,9 +64,61 @@ static FS_Error errno_to_fs(int e) {
     }
 }
 
+/* The Z0 SD card is FAT: names are case-insensitive, and apps rely on it
+ * (hangman opens "English.dict" for english.dict). When the exact path does
+ * not exist, take each missing component from a case-insensitive match in
+ * its directory. Components with no match stay as given (new files). */
+static void fold_case(char* out, size_t root_len) {
+    struct stat st;
+    if(lstat(out, &st) == 0 || errno != ENOENT) return;
+    char* p = out + root_len;
+    while(*p == '/')
+        p++;
+    while(*p) {
+        char* end = strchr(p, '/');
+        char saved = end ? *end : '\0';
+        if(end) *end = '\0';
+        bool exists = lstat(out, &st) == 0;
+        if(!exists) {
+            char* slash = p - 1;
+            *slash = '\0';
+            DIR* dir = opendir(slash == out ? "/" : out);
+            *slash = '/';
+            bool found = false;
+            if(dir) {
+                struct dirent* de;
+                while((de = readdir(dir))) {
+                    if(strlen(de->d_name) == strlen(p) && strcasecmp(de->d_name, p) == 0) {
+                        memcpy(p, de->d_name, strlen(p));
+                        found = true;
+                        break;
+                    }
+                }
+                closedir(dir);
+            }
+            if(!found) {
+                if(end) *end = saved;
+                return;
+            }
+        }
+        if(!end) return;
+        *end = saved;
+        p = end + 1;
+    }
+}
+
 static void full_path(StorageData* storage, const char* path, char* out, size_t size) {
     PosixData* data = storage->data;
     snprintf(out, size, "%s%s", data->root, path);
+    /* FatFS ends a path at the first control character, and apps pass lines
+     * read from files with the newline still on (hangman). */
+    for(char* c = out; *c; c++) {
+        if((unsigned char)*c < 0x20) {
+            *c = '\0';
+            break;
+        }
+    }
+    fold_case(out, strlen(data->root));
 }
 
 static bool set_result(File* file, int e) {
@@ -520,4 +574,5 @@ void storage_ext_init(StorageData* storage) {
     sd_mount_card(storage, false);
     storage_ext_install_resources(data->root);
     cp0_builtin_plugins_install(data->root);
+    cp0_native_faps_install(data->root);
 }

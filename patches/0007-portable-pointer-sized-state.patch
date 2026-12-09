@@ -1,18 +1,5 @@
-Keep pointers whole on 64-bit targets.
-
-Upstream stores pointers in 32-bit integers in a few places, which is fine on
-the Flipper (ILP32) and truncates them on aarch64:
-- scene_manager scene state: Sub-GHz receiver config keeps its frequency
-  VariableItem there (crash on selecting Hopping), the desktop keeps the PIN
-  input state and the hardware mismatch text there. The state is now
-  uintptr_t.
-- The RPC context handed to apps as "RPC %08lX": printed and parsed with %p,
-  with room for 16 hex digits.
-- sscanf "%lX" into uint32_t writes 8 bytes with glibc: SCNx32 instead
-  (BadUSB ID, infrared CLI).
-
 diff --git a/applications/debug/rpc_debug_app/rpc_debug_app.c b/applications/debug/rpc_debug_app/rpc_debug_app.c
-index 1affeae2..4e3e4cf1 100644
+index 1affeae29..4e3e4cf1b 100644
 --- a/applications/debug/rpc_debug_app/rpc_debug_app.c
 +++ b/applications/debug/rpc_debug_app/rpc_debug_app.c
 @@ -72,8 +72,8 @@ static void rpc_debug_app_rpc_command_callback(const RpcAppSystemEvent* event, v
@@ -27,7 +14,7 @@ index 1affeae2..4e3e4cf1 100644
              rpc_system_app_set_callback(app->rpc, rpc_debug_app_rpc_command_callback, app);
              rpc_system_app_send_started(app->rpc);
 diff --git a/applications/main/bad_usb/helpers/ducky_script.c b/applications/main/bad_usb/helpers/ducky_script.c
-index 3ed38e80..bdf973a5 100644
+index b0aabb37d..dc0266148 100644
 --- a/applications/main/bad_usb/helpers/ducky_script.c
 +++ b/applications/main/bad_usb/helpers/ducky_script.c
 @@ -1,4 +1,5 @@
@@ -36,20 +23,20 @@ index 3ed38e80..bdf973a5 100644
  #include <furi_hal.h>
  #include <gui/gui.h>
  #include <input/input.h>
-@@ -228,7 +229,7 @@ static int32_t ducky_parse_line(BadUsbScript* bad_usb, FuriString* line) {
- }
- 
+@@ -233,7 +234,7 @@ static int32_t ducky_parse_line(BadUsbScript* bad_usb, FuriString* line) {
  static bool ducky_set_usb_id(BadUsbScript* bad_usb, const char* line) {
--    if(sscanf(line, "%lX:%lX", &bad_usb->hid_cfg.vid, &bad_usb->hid_cfg.pid) == 2) {
-+    if(sscanf(line, "%" SCNx32 ":%" SCNx32, &bad_usb->hid_cfg.vid, &bad_usb->hid_cfg.pid) == 2) {
-         bad_usb->hid_cfg.manuf[0] = '\0';
-         bad_usb->hid_cfg.product[0] = '\0';
+     FuriHalUsbHidConfig* usb_hid_cfg = &bad_usb->hid_cfg->usb;
+ 
+-    if(sscanf(line, "%lX:%lX", &usb_hid_cfg->vid, &usb_hid_cfg->pid) == 2) {
++    if(sscanf(line, "%" SCNx32 ":%" SCNx32, &usb_hid_cfg->vid, &usb_hid_cfg->pid) == 2) {
+         usb_hid_cfg->manuf[0] = '\0';
+         usb_hid_cfg->product[0] = '\0';
  
 diff --git a/applications/main/ibutton/ibutton.c b/applications/main/ibutton/ibutton.c
-index eff44c6d..e3f55b6b 100644
+index 6cd7c05e4..92db762ac 100644
 --- a/applications/main/ibutton/ibutton.c
 +++ b/applications/main/ibutton/ibutton.c
-@@ -273,7 +273,7 @@ int32_t ibutton_app(void* arg) {
+@@ -280,7 +280,7 @@ int32_t ibutton_app(void* arg) {
      bool key_loaded = false;
  
      if((arg != NULL) && (strlen(arg) != 0)) {
@@ -59,7 +46,7 @@ index eff44c6d..e3f55b6b 100644
  
              rpc_system_app_set_callback(ibutton->rpc, ibutton_rpc_command_callback, ibutton);
 diff --git a/applications/main/infrared/infrared_app.c b/applications/main/infrared/infrared_app.c
-index 4a03a822..ca989926 100644
+index 7fce8f8c0..cbae76d5f 100644
 --- a/applications/main/infrared/infrared_app.c
 +++ b/applications/main/infrared/infrared_app.c
 @@ -591,9 +591,9 @@ int32_t infrared_app(void* p) {
@@ -76,7 +63,7 @@ index 4a03a822..ca989926 100644
                  infrared->rpc_ctx, infrared_rpc_command_callback, infrared);
              rpc_system_app_send_started(infrared->rpc_ctx);
 diff --git a/applications/main/infrared/infrared_cli.c b/applications/main/infrared/infrared_cli.c
-index b953daad..4b7d3b37 100644
+index 09727491b..50aaf2251 100644
 --- a/applications/main/infrared/infrared_cli.c
 +++ b/applications/main/infrared/infrared_cli.c
 @@ -1,4 +1,5 @@
@@ -96,10 +83,10 @@ index b953daad..4b7d3b37 100644
      if(parsed != 3) {
          return false;
 diff --git a/applications/main/lfrfid/lfrfid.c b/applications/main/lfrfid/lfrfid.c
-index 2da29e13..71812f50 100644
+index 427c14c1d..685c628ba 100644
 --- a/applications/main/lfrfid/lfrfid.c
 +++ b/applications/main/lfrfid/lfrfid.c
-@@ -176,8 +176,8 @@ int32_t lfrfid_app(void* p) {
+@@ -225,8 +225,8 @@ int32_t lfrfid_app(void* p) {
      lfrfid_make_app_folder(app);
  
      if(args && strlen(args)) {
@@ -111,10 +98,10 @@ index 2da29e13..71812f50 100644
              rpc_system_app_set_callback(app->rpc_ctx, rpc_command_callback, app);
              rpc_system_app_send_started(app->rpc_ctx);
 diff --git a/applications/main/subghz/scenes/subghz_scene_receiver_config.c b/applications/main/subghz/scenes/subghz_scene_receiver_config.c
-index 2e2344d5..7a311d49 100644
+index 37dbf963b..a29553878 100644
 --- a/applications/main/subghz/scenes/subghz_scene_receiver_config.c
 +++ b/applications/main/subghz/scenes/subghz_scene_receiver_config.c
-@@ -255,7 +255,7 @@ void subghz_scene_receiver_config_on_enter(void* context) {
+@@ -404,7 +404,7 @@ void subghz_scene_receiver_config_on_enter(void* context) {
          subghz);
      value_index = subghz_scene_receiver_config_next_frequency(preset.frequency, subghz);
      scene_manager_set_scene_state(
@@ -124,14 +111,15 @@ index 2e2344d5..7a311d49 100644
      char text_buf[10] = {0};
      uint32_t frequency = subghz_setting_get_frequency(setting, value_index);
 diff --git a/applications/main/subghz/subghz.c b/applications/main/subghz/subghz.c
-index b17a232a..d28a7d0b 100644
+index 9bce80adf..0d717896f 100644
 --- a/applications/main/subghz/subghz.c
 +++ b/applications/main/subghz/subghz.c
-@@ -250,9 +250,9 @@ int32_t subghz_app(void* p) {
+@@ -360,10 +360,9 @@ int32_t subghz_app(void* p) {
  
      // Check argument and run corresponding scene
      if(p && strlen(p)) {
 -        uint32_t rpc_ctx = 0;
+-
 -        if(sscanf(p, "RPC %lX", &rpc_ctx) == 1) {
 -            subghz->rpc_ctx = (void*)rpc_ctx;
 +        void* rpc_ctx = NULL;
@@ -141,7 +129,7 @@ index b17a232a..d28a7d0b 100644
              rpc_system_app_send_started(subghz->rpc_ctx);
              view_dispatcher_attach_to_gui(
 diff --git a/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c b/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c
-index 4624b589..0490d0d5 100644
+index 4624b589c..0490d0d51 100644
 --- a/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c
 +++ b/applications/services/desktop/scenes/desktop_scene_hw_mismatch.c
 @@ -16,7 +16,7 @@ void desktop_scene_hw_mismatch_on_enter(void* context) {
@@ -154,7 +142,7 @@ index 4624b589..0490d0d5 100644
      snprintf(
          text_buffer,
 diff --git a/applications/services/desktop/scenes/desktop_scene_pin_input.c b/applications/services/desktop/scenes/desktop_scene_pin_input.c
-index 449dd97f..436e9830 100644
+index 449dd97f1..436e98303 100644
 --- a/applications/services/desktop/scenes/desktop_scene_pin_input.c
 +++ b/applications/services/desktop/scenes/desktop_scene_pin_input.c
 @@ -97,7 +97,7 @@ void desktop_scene_pin_input_on_enter(void* context) {
@@ -167,7 +155,7 @@ index 449dd97f..436e9830 100644
      desktop_view_pin_input_hide_pin(desktop->pin_input_view, true);
      desktop_view_pin_input_set_label_button(desktop->pin_input_view, "OK");
 diff --git a/applications/services/gui/scene_manager.c b/applications/services/gui/scene_manager.c
-index 485e31d1..e5a87e43 100644
+index 47d168007..9b7386b70 100644
 --- a/applications/services/gui/scene_manager.c
 +++ b/applications/services/gui/scene_manager.c
 @@ -24,14 +24,14 @@ void scene_manager_free(SceneManager* scene_manager) {
@@ -188,7 +176,7 @@ index 485e31d1..e5a87e43 100644
      furi_check(scene_id < scene_manager->scene_handlers->scene_num);
  
 diff --git a/applications/services/gui/scene_manager.h b/applications/services/gui/scene_manager.h
-index 8dad92aa..2c266038 100644
+index 8dad92aac..2c266038c 100644
 --- a/applications/services/gui/scene_manager.h
 +++ b/applications/services/gui/scene_manager.h
 @@ -54,7 +54,7 @@ typedef struct SceneManager SceneManager;
@@ -210,7 +198,7 @@ index 8dad92aa..2c266038 100644
  /** Scene Manager allocation and configuration
   *
 diff --git a/applications/services/gui/scene_manager_i.h b/applications/services/gui/scene_manager_i.h
-index 8bfe4699..af5549c3 100644
+index 8bfe46993..af5549c3e 100644
 --- a/applications/services/gui/scene_manager_i.h
 +++ b/applications/services/gui/scene_manager_i.h
 @@ -11,7 +11,7 @@
@@ -223,7 +211,7 @@ index 8bfe4699..af5549c3 100644
  
  struct SceneManager {
 diff --git a/applications/services/rpc/rpc_app.c b/applications/services/rpc/rpc_app.c
-index 484cddfb..a8c1abdb 100644
+index e155243cf..61f3cca9e 100644
 --- a/applications/services/rpc/rpc_app.c
 +++ b/applications/services/rpc/rpc_app.c
 @@ -21,7 +21,7 @@ struct RpcAppSystem {
@@ -235,7 +223,7 @@ index 484cddfb..a8c1abdb 100644
  
  LIST_DEF(RpcAppInstanceList, RpcAppSystem*, M_PTR_OPLIST)
  
-@@ -145,11 +145,11 @@ static void rpc_system_app_start_process(const PB_Main* request, void* context)
+@@ -149,11 +149,11 @@ static void rpc_system_app_start_process(const PB_Main* request, void* context)
  
          if(app_args && strcmp(app_args, "RPC") == 0) {
              // If app is being started in RPC mode - pass RPC context via args string

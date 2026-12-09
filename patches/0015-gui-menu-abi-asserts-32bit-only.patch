@@ -1,0 +1,22 @@
+diff --git a/applications/services/gui/modules/menu.c b/applications/services/gui/modules/menu.c
+index b80ad040e..faf8a7c89 100644
+--- a/applications/services/gui/modules/menu.c
++++ b/applications/services/gui/modules/menu.c
+@@ -11,6 +11,9 @@
+ // Rate at which MenuModel::scroll_counter advances, i.e. how fast styles scroll a long label
+ #define MENU_SCROLL_INTERVAL_MS (333)
+ 
++/* PocketRF: these offsets are the 32-bit Flipper ABI. On aarch64 the
++ * pointers are 8 bytes and the styles are built into the same binary. */
++#if UINTPTR_MAX == 0xFFFFFFFFu
+ // Plugin ABI - see MENU_STYLE_PLUGIN_API_VERSION in menu.h. Every field here is pointer-width, so
+ // sizeof alone cannot see a reorder; these pin the offsets a style actually reads. Fix the assert
+ // AND bump the version, or already-built styles read the wrong fields.
+@@ -25,6 +28,7 @@ static_assert(
+ static_assert(
+     offsetof(MenuStyle, draw) == 0 && sizeof(MenuStyle) == 8,
+     "MenuStyle is the plugin-owned vtable");
++#endif
+ 
+ struct Menu {
+     View* view;
