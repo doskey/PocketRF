@@ -18,6 +18,7 @@ non_catalog_apps/ghost_esp_app ghost_esp
 non_catalog_apps/wifi_deauther esp8266_wifi_deauther_v2
 non_catalog_apps/flipagotchi flipagotchi
 non_catalog_apps/pwnpal pwnpal
+non_catalog_apps/flipper_evil_portal evil_portal
 
 # Bluetooth
 base_pack/ble_spam ble_spam

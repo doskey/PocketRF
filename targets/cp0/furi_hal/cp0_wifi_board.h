@@ -24,6 +24,7 @@ typedef enum {
     Cp0WifiProtoIfttt, /* IFTTT Btn (config + "send" -> HTTP webhook)  */
     Cp0WifiProtoMarauder, /* [ESP32] WiFi Marauder (CLI terminal) */
     Cp0WifiProtoPwn, /* Flipagotchi / Pwnpal (pwnagotchi display; keep-alive) */
+    Cp0WifiProtoEvilPortal, /* Evil Portal (open AP + captive portal) */
 } Cp0WifiProto;
 
 /* Loader hook: called before an app thread starts, with the app's (English)
