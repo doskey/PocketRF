@@ -11,6 +11,10 @@
 
 #define TAG "WifiProc"
 
+/* FreeRTOS port tick mask (port.c); all tasks share one OS thread. */
+extern void cp0_port_preempt_disable(void);
+extern void cp0_port_preempt_enable(void);
+
 int cp0_wifi_proc_capture(
     const char* const argv[],
     char* out,
@@ -21,12 +25,16 @@ int cp0_wifi_proc_capture(
     int fds[2];
     if(pipe(fds) != 0) return -1;
 
+    /* glibc fork() takes every malloc arena lock across the clone (its atfork
+     * prepare handler) and releases it afterwards. Every task runs on one
+     * cooperative OS thread, so if the scheduler tick (SIGALRM) preempts us
+     * mid-fork while those locks are held, the next task to allocate blocks on
+     * the arena futex forever and the holder can never run again. Mask the
+     * tick across the fork, exactly as the allocator wrappers do. The child
+     * only calls async-signal-safe functions (dup2/close/execvp/_exit) before
+     * it execs, so it needs nothing more. */
+    cp0_port_preempt_disable();
     pid_t pid = fork();
-    if(pid < 0) {
-        close(fds[0]);
-        close(fds[1]);
-        return -1;
-    }
     if(pid == 0) {
         /* child */
         dup2(fds[1], STDOUT_FILENO);
@@ -35,6 +43,12 @@ int cp0_wifi_proc_capture(
         close(fds[1]);
         execvp(argv[0], (char* const*)argv);
         _exit(127);
+    }
+    cp0_port_preempt_enable();
+    if(pid < 0) {
+        close(fds[0]);
+        close(fds[1]);
+        return -1;
     }
 
     /* parent */
