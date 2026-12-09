@@ -5,21 +5,13 @@
 # flipcraft, furious_birds, reaction, schip.
 # WiFi-board (ESP32/ESP8266) apps: these talk to an ESP companion board over the
 # EXT UART. On the CardputerZero they reach the built-in WiFi through the
-# in-process virtual board (targets/cp0/furi_hal/cp0_wifi_board.c). Scan/connect/
-# AP work; monitor-mode features (deauth/sniff) are not supported by BCM43439.
+# in-process virtual board (targets/cp0/furi_hal/cp0_wifi_board.c). Only the two
+# Doskey keeps are built: WiFi Scanner and ESP32 WiFi Marauder (scan + CLI; the
+# monitor-mode commands are refused, BCM43439 can't do them).
 
 # WiFi
 base_pack/wifi_scanner wifi_scanner
-non_catalog_apps/wifi-map wifi_map
-non_catalog_apps/ifttt esp8266_ifttt_virtual_button
 base_pack/wifi_marauder_companion esp32_wifi_marauder
-non_catalog_apps/marauder_gui marauder_gui
-non_catalog_apps/ghost_esp_app ghost_esp
-non_catalog_apps/wifi_deauther esp8266_wifi_deauther_v2
-non_catalog_apps/flipagotchi flipagotchi
-non_catalog_apps/pwnpal pwnpal
-non_catalog_apps/flipper_evil_portal evil_portal
-non_catalog_apps/ssh_runner ssh_runner
 
 # Bluetooth
 base_pack/ble_spam ble_spam

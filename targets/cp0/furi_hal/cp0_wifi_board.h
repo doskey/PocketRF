@@ -20,12 +20,7 @@
 typedef enum {
     Cp0WifiProtoNone = 0,
     Cp0WifiProtoWfsm, /* [WiFi] Scanner (FlipperZeroWiFiModule, WFSM_0.1) */
-    Cp0WifiProtoWifiMap, /* WIFI Mapping (passive UART text dump) */
-    Cp0WifiProtoIfttt, /* IFTTT Btn (config + "send" -> HTTP webhook)  */
     Cp0WifiProtoMarauder, /* [ESP32] WiFi Marauder (CLI terminal) */
-    Cp0WifiProtoPwn, /* Flipagotchi / Pwnpal (pwnagotchi display; keep-alive) */
-    Cp0WifiProtoEvilPortal, /* Evil Portal (open AP + captive portal) */
-    Cp0WifiProtoSshRunner, /* SSH Runner (framed UART link emulated over built-in WiFi + ssh) */
 } Cp0WifiProto;
 
 /* Loader hook: called before an app thread starts, with the app's (English)
