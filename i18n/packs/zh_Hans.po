@@ -12650,3 +12650,209 @@ msgstr "角色名称"
 
 msgid "Add target from AP list"
 msgstr "从 AP 列表添加目标"
+
+# ---- SSH Runner (PocketRF 0.2.x) ----
+msgid "Network"
+msgstr "网络"
+
+msgid "Hosts"
+msgstr "主机"
+
+msgid "Keys"
+msgstr "密钥"
+
+msgid "Scripts"
+msgstr "脚本"
+
+msgid "Recent"
+msgstr "最近"
+
+msgid "Saved Commands"
+msgstr "已存命令"
+
+msgid "Trusted Keys"
+msgstr "受信密钥"
+
+msgid "Choose Network"
+msgstr "选择网络"
+
+msgid "Public Key"
+msgstr "公钥"
+
+msgid "Developer"
+msgstr "开发者"
+
+msgid "Connect Once"
+msgstr "仅连接一次"
+
+msgid "Disconnected"
+msgstr "已断开"
+
+msgid "Connection Failed"
+msgstr "连接失败"
+
+msgid "Connection refused"
+msgstr "连接被拒绝"
+
+msgid "Connection timed out"
+msgstr "连接超时"
+
+msgid "Connection closed by host"
+msgstr "主机关闭了连接"
+
+msgid "Host not found"
+msgstr "找不到主机"
+
+msgid "Authenticating..."
+msgstr "认证中…"
+
+msgid "Checking host key..."
+msgstr "检查主机密钥…"
+
+msgid "Forget"
+msgstr "忘记"
+
+msgid "Discard Changes?"
+msgstr "放弃更改？"
+
+msgid "Delete Command?"
+msgstr "删除命令？"
+
+msgid "Delete Host?"
+msgstr "删除主机？"
+
+msgid "Delete Key?"
+msgstr "删除密钥？"
+
+msgid "Delete from Recent?"
+msgstr "从最近中删除？"
+
+msgid "Forget Host Key?"
+msgstr "忘记主机密钥？"
+
+msgid "Forget Passphrase"
+msgstr "忘记口令"
+
+msgid "Host or IP"
+msgstr "主机或 IP"
+
+msgid "Host Key"
+msgstr "主机密钥"
+
+msgid "Host Key Changed"
+msgstr "主机密钥已更改"
+
+msgid "Host key rejected"
+msgstr "主机密钥被拒绝"
+
+msgid "Host key not accepted"
+msgstr "主机密钥未被接受"
+
+msgid "Key"
+msgstr "密钥"
+
+msgid "Key Type"
+msgstr "密钥类型"
+
+msgid "Key Name"
+msgstr "密钥名称"
+
+msgid "Default Key"
+msgstr "默认密钥"
+
+msgid "Generate Key"
+msgstr "生成密钥"
+
+msgid "Generating..."
+msgstr "生成中…"
+
+msgid "Export .pub"
+msgstr "导出 .pub"
+
+msgid "Exported"
+msgstr "已导出"
+
+msgid "Command"
+msgstr "命令"
+
+msgid "Edit Command"
+msgstr "编辑命令"
+
+msgid "Global Command"
+msgstr "全局命令"
+
+msgid "Last Output"
+msgstr "上次输出"
+
+msgid "Joining..."
+msgstr "加入中…"
+
+msgid "Could Not Join"
+msgstr "无法加入"
+
+msgid "DNS Server"
+msgstr "DNS 服务器"
+
+msgid "Gateway"
+msgstr "网关"
+
+msgid "Link Test"
+msgstr "链路测试"
+
+msgid "Link lost (no reply)."
+msgstr "链路丢失（无响应）。"
+
+msgid "Linked"
+msgstr "已连接"
+
+msgid "Low Memory"
+msgstr "内存不足"
+
+msgid "Encrypted"
+msgstr "已加密"
+
+msgid "Invalid host"
+msgstr "无效主机"
+
+msgid "Invalid user name"
+msgstr "无效用户名"
+
+msgid "Enter a user and host"
+msgstr "请输入用户和主机"
+
+msgid "Enter a value"
+msgstr "请输入一个值"
+
+msgid "Bad port"
+msgstr "端口无效"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Cannot Run"
+msgstr "无法运行"
+
+msgid "Cannot Save"
+msgstr "无法保存"
+
+msgid "Cannot Scan"
+msgstr "无法扫描"
+
+msgid "Cannot Ping"
+msgstr "无法 Ping"
+
+msgid "Cannot Delete"
+msgstr "无法删除"
+
+msgid "Cannot Open"
+msgstr "无法打开"
+
+msgid "Key auth not supported on PocketRF; use a password"
+msgstr "PocketRF 不支持密钥认证，请使用密码"
+
+msgid "Not supported on PocketRF"
+msgstr "PocketRF 不支持此功能"
+
+msgid "Authentication failed"
+msgstr "认证失败"
+
