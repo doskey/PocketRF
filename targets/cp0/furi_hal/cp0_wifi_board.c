@@ -178,8 +178,9 @@ static void wifi_do_scan(void) {
     static char buf[CP0_WIFI_SCAN_BUF];
     int rc = cp0_wifi_proc_capture(
         (const char* const[]){"iw", "dev", B.ifname, "scan", NULL}, buf, sizeof(buf), 12000);
-    if(rc != 0) {
-        /* a scan may collide with the driver's own; one retry */
+    if(rc != 0 && B.running) {
+        /* a scan may collide with the driver's own; one retry (unless we are
+         * being torn down, in which case rc=-3 abort already happened) */
         rc = cp0_wifi_proc_capture(
             (const char* const[]){"iw", "dev", B.ifname, "scan", NULL}, buf, sizeof(buf), 12000);
     }
@@ -647,6 +648,7 @@ void cp0_wifi_board_attach(void) {
     B.total = 0;
     B.index = 0;
     B.running = true;
+    cp0_wifi_proc_set_abort(false);
     B.worker = furi_thread_alloc_ex("WifiBoard", 8 * 1024, cp0_wifi_worker, NULL);
     furi_thread_start(B.worker);
     B.attached = true;
@@ -656,7 +658,11 @@ void cp0_wifi_board_attach(void) {
 void cp0_wifi_board_detach(void) {
     if(!B.attached) return;
     B.running = false;
+    /* If the worker is inside a scan/curl, abort it so the app exit is prompt
+     * instead of waiting out the command timeout. */
+    cp0_wifi_proc_set_abort(true);
     furi_thread_join(B.worker);
+    cp0_wifi_proc_set_abort(false);
     furi_thread_free(B.worker);
     B.worker = NULL;
     furi_stream_buffer_free(B.cmd);

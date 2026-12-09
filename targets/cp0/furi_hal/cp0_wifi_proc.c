@@ -15,6 +15,16 @@
 extern void cp0_port_preempt_disable(void);
 extern void cp0_port_preempt_enable(void);
 
+/* Set true to make an in-flight capture abort (kill the child and return)
+ * at its next poll. The board sets it when detaching so quitting a WiFi app
+ * mid-scan doesn't stall the app exit for the whole scan timeout. One worker
+ * runs captures, so a plain flag is enough. */
+static volatile sig_atomic_t s_abort = 0;
+
+void cp0_wifi_proc_set_abort(bool abort) {
+    s_abort = abort ? 1 : 0;
+}
+
 int cp0_wifi_proc_capture(
     const char* const argv[],
     char* out,
@@ -83,6 +93,14 @@ int cp0_wifi_proc_capture(
             child_done = true;
             /* loop once more to drain anything still in the pipe */
             continue;
+        }
+        if(s_abort) {
+            FURI_LOG_I(TAG, "%s aborted", argv[0]);
+            kill(pid, SIGKILL);
+            close(fds[0]);
+            waitpid(pid, &status, 0);
+            if(out && out_size) out[n] = '\0';
+            return -3;
         }
         furi_delay_ms(20);
         elapsed += 20;

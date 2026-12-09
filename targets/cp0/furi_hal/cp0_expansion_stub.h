@@ -1,12 +1,12 @@
-/* Minimal stand-in for the Flipper "expansion" service.
+/* Safety net for the Flipper "expansion" service record.
  *
- * The real expansion_start service (applications/services/expansion) drives the
- * EXT-UART module auto-detect handshake on real hardware. PocketRF does not
- * build it, so its RECORD_EXPANSION and expansion_* API are missing and any app
- * that frees the UART through them (e.g. [WiFi] Scanner) fails to load. The
- * CardputerZero has no detachable module and WiFi apps reach the built-in WiFi
- * through the in-process virtual board, so this stub just satisfies the API:
- * it registers the record and makes expansion_enable/disable no-ops. */
+ * The real expansion service (applications/services/expansion) IS compiled in
+ * and provides the expansion_* API and normally creates RECORD_EXPANSION in its
+ * on-system-start hook, so WiFi apps that open that record load fine. This stub
+ * does NOT reimplement the API; it only creates RECORD_EXPANSION as a fallback
+ * (guarded by furi_record_exists) in case that startup hook is ever not
+ * registered, so furi_record_open(RECORD_EXPANSION) can't block forever. Run it
+ * after flipper_init() (i.e. after the real service's hook). */
 #pragma once
 
-void cp0_expansion_stub_init(void); /* create RECORD_EXPANSION at startup */
+void cp0_expansion_stub_init(void); /* create RECORD_EXPANSION if missing */

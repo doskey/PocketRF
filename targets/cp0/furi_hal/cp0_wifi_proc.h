@@ -21,3 +21,9 @@ int cp0_wifi_proc_capture(
 
 /* Run a command for its exit status only, output discarded. Same rules. */
 int cp0_wifi_proc_run(const char* const argv[], int timeout_ms);
+
+/* When set true, an in-flight capture kills its child and returns -3 at its
+ * next poll instead of waiting for the command to finish or time out. The
+ * board sets it while detaching so quitting a WiFi app mid-scan is prompt.
+ * Reset it to false before starting new work. */
+void cp0_wifi_proc_set_abort(bool abort);
