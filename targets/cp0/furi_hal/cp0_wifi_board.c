@@ -444,28 +444,108 @@ static void marauder_print_aps(void) {
     }
 }
 
+static int marauder_sel = -1; /* selected AP index (select -a) */
+
+/* true if the command's core needs monitor mode or injection */
+static bool marauder_needs_monitor(const char* c) {
+    static const char* kw[] = {
+        "attack", "sniff", "deauth", "beacon", "probe", "pmkid",
+        "wardrive", "spam", "evilportal", "scansta", "sour", NULL};
+    for(int i = 0; kw[i]; i++)
+        if(strstr(c, kw[i])) return true;
+    return false;
+}
+
+static void marauder_join(char* cmd) {
+    /* "join -a <idx> -p <password>" (also -s <idx>) */
+    char* a = strstr(cmd, "-a ");
+    if(!a) a = strstr(cmd, "-s ");
+    int idx = a ? atoi(a + 3) : marauder_sel;
+    if(idx < 0 || idx >= B.total) {
+        marauder_print("No AP selected (use select -a <n>).\n");
+        return;
+    }
+    Cp0Ap* ap = &B.ap[idx];
+    if(ap->hidden) {
+        marauder_print("Cannot join a hidden SSID.\n");
+        return;
+    }
+    char pw[128] = {0};
+    char* p = strstr(cmd, "-p ");
+    if(p) {
+        p += 3;
+        size_t i = 0;
+        while(p[i] && p[i] != ' ' && i < sizeof(pw) - 1) {
+            pw[i] = p[i];
+            i++;
+        }
+        pw[i] = '\0';
+    }
+    char msg[128];
+    snprintf(msg, sizeof(msg), "Joining %s ...\n", ap->ssid);
+    marauder_print(msg);
+    int rc;
+    if(pw[0])
+        rc = cp0_wifi_proc_run(
+            (const char* const[]){
+                "nmcli", "dev", "wifi", "connect", ap->ssid, "password", pw, NULL},
+            25000);
+    else
+        rc = cp0_wifi_proc_run(
+            (const char* const[]){"nmcli", "dev", "wifi", "connect", ap->ssid, NULL}, 25000);
+    marauder_print(rc == 0 ? "Connected.\n" : "Join failed (wrong password?).\n");
+}
+
 static void marauder_handle_cmd(char* cmd) {
     while(*cmd == ' ') cmd++;
-    if(strncmp(cmd, "scanap", 6) == 0) {
+    if(marauder_needs_monitor(cmd)) {
+        marauder_print(MARAUDER_NO_MON);
+    } else if(strncmp(cmd, "scan", 4) == 0) { /* scan / scanap / scanall / pingscan... */
         marauder_print("Scanning APs...\n");
         wifi_do_scan();
         marauder_print_aps();
     } else if(strncmp(cmd, "list", 4) == 0) {
-        if(strstr(cmd, "-s"))
-            marauder_print("Station list needs monitor mode (unavailable).\n");
-        else
-            marauder_print_aps();
-    } else if(strncmp(cmd, "stopscan", 8) == 0 || strncmp(cmd, "stop", 4) == 0) {
+        marauder_print_aps();
+    } else if(strncmp(cmd, "select", 6) == 0) {
+        char* a = strstr(cmd, "-a ");
+        marauder_sel = a ? atoi(a + 3) : -1;
+        char msg[48];
+        snprintf(msg, sizeof(msg), "Selected AP %d.\n", marauder_sel);
+        marauder_print(msg);
+    } else if(strncmp(cmd, "join", 4) == 0 || strncmp(cmd, "connect", 7) == 0) {
+        marauder_join(cmd);
+    } else if(strncmp(cmd, "info", 4) == 0) {
+        int idx = marauder_sel;
+        char* a = strstr(cmd, "-a ");
+        if(a) idx = atoi(a + 3);
+        if(idx < 0 || idx >= B.total) {
+            marauder_print("No AP selected.\n");
+        } else {
+            Cp0Ap* ap = &B.ap[idx];
+            char msg[160];
+            snprintf(
+                msg,
+                sizeof(msg),
+                "%s\n %s  ch%d  %ddBm  %s\n",
+                ap->hidden ? "(hidden)" : ap->ssid,
+                ap->bssid,
+                ap->channel,
+                ap->rssi,
+                ap->sec);
+            marauder_print(msg);
+        }
+    } else if(strncmp(cmd, "stop", 4) == 0) {
         marauder_print("Stopped.\n");
     } else if(strncmp(cmd, "clearlist", 9) == 0) {
         B.total = 0;
+        marauder_sel = -1;
         marauder_print("List cleared.\n");
     } else if(strncmp(cmd, "channel", 7) == 0) {
         marauder_print("Managed mode: channel follows the AP.\n");
     } else if(strncmp(cmd, "help", 4) == 0 || cmd[0] == '\0') {
         /* the app prints its own help; nothing to add */
     } else {
-        marauder_print(MARAUDER_NO_MON);
+        marauder_print("Not supported on PocketRF.\n");
     }
 }
 
