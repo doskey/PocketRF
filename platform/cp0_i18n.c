@@ -3,6 +3,9 @@
 #include "cp0_i18n_catalog.h"
 
 #include <cp0_platform.h>
+#include <cp0_cjk.h>
+#include <ctype.h>
+#include <strings.h>
 #include <furi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,8 +17,22 @@
 #define CP0_I18N_CAPS   8
 #define CP0_I18N_MAXLEN 2048
 
-static const char* const cp0_i18n_codes[Cp0LangCount] = {"en", "zh-Hans"};
-static const char* const cp0_i18n_names[Cp0LangCount] = {"English", "简体中文"};
+static const struct {
+    const char* code; /* saved in ~/.pocketrf/language */
+    const char* name; /* in the language itself */
+    const Cp0I18nCatalog* catalog;
+    const char* glyphs; /* regional CJK glyph shapes (cp0_cjk_set_variant) */
+} cp0_i18n_langs[Cp0LangCount] = {
+    [Cp0LangEnglish] = {"en", "English", NULL, NULL},
+    [Cp0LangChineseSimplified] = {"zh-Hans", "简体中文", &cp0_i18n_catalog_zh_hans, NULL},
+    [Cp0LangChineseTraditional] = {"zh-Hant", "繁體中文", &cp0_i18n_catalog_zh_hant, "zh_tw"},
+    [Cp0LangJapanese] = {"ja", "日本語", &cp0_i18n_catalog_ja, "ja"},
+    [Cp0LangKorean] = {"ko", "한국어", &cp0_i18n_catalog_ko, "ko"},
+    [Cp0LangSpanish] = {"es", "Español", &cp0_i18n_catalog_es, NULL},
+    [Cp0LangPortuguese] = {"pt", "Português", &cp0_i18n_catalog_pt, NULL},
+    [Cp0LangGerman] = {"de", "Deutsch", &cp0_i18n_catalog_de, NULL},
+    [Cp0LangRussian] = {"ru", "Русский", &cp0_i18n_catalog_ru, NULL},
+};
 
 static struct {
     Cp0Lang lang;
@@ -28,21 +45,29 @@ static struct {
     FILE* misses; /* $POCKETRF_I18N_MISSES: log of drawn strings without a translation */
 } cp0_i18n;
 
-static const Cp0I18nCatalog* cp0_i18n_catalog_for(Cp0Lang lang) {
-    return lang == Cp0LangChineseSimplified ? &cp0_i18n_catalog_zh_hans : NULL;
-}
-
 static void cp0_i18n_apply(Cp0Lang lang) {
     if(lang >= Cp0LangCount) lang = Cp0LangEnglish;
+    cp0_cjk_set_variant(cp0_i18n_langs[lang].glyphs);
     cp0_i18n.lang = lang;
-    cp0_i18n.catalog = cp0_i18n_catalog_for(lang);
+    cp0_i18n.catalog = cp0_i18n_langs[lang].catalog;
 }
 
+/* "de", "de_DE.UTF-8", "zh-Hant", "zh_TW", ... */
 static Cp0Lang cp0_i18n_parse(const char* code) {
     for(int i = 0; i < Cp0LangCount; i++) {
-        if(strcmp(code, cp0_i18n_codes[i]) == 0) return (Cp0Lang)i;
+        if(strcasecmp(code, cp0_i18n_langs[i].code) == 0) return (Cp0Lang)i;
     }
-    if(strncmp(code, "zh", 2) == 0) return Cp0LangChineseSimplified;
+    if(strncasecmp(code, "zh", 2) == 0) {
+        if(strcasestr(code, "hant") || strcasestr(code, "tw") || strcasestr(code, "hk") ||
+           strcasestr(code, "mo"))
+            return Cp0LangChineseTraditional;
+        return Cp0LangChineseSimplified;
+    }
+    for(int i = 0; i < Cp0LangCount; i++) {
+        const char* c = cp0_i18n_langs[i].code;
+        if(strlen(c) == 2 && strncasecmp(code, c, 2) == 0 && !isalpha((unsigned char)code[2]))
+            return (Cp0Lang)i;
+    }
     return Cp0LangEnglish;
 }
 
@@ -71,7 +96,7 @@ void cp0_i18n_set(Cp0Lang lang) {
     cp0_data_path(path, sizeof(path), "language");
     FILE* f = fopen(path, "w");
     if(f) {
-        fprintf(f, "%s\n", cp0_i18n_codes[cp0_i18n.lang]);
+        fprintf(f, "%s\n", cp0_i18n_langs[cp0_i18n.lang].code);
         fclose(f);
     } else {
         FURI_LOG_E(TAG, "cannot save %s", path);
@@ -79,7 +104,7 @@ void cp0_i18n_set(Cp0Lang lang) {
 }
 
 const char* cp0_i18n_name(Cp0Lang lang) {
-    return lang < Cp0LangCount ? cp0_i18n_names[lang] : "";
+    return lang < Cp0LangCount ? cp0_i18n_langs[lang].name : "";
 }
 
 void cp0_i18n_set_context(const char* appid) {

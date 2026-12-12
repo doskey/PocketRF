@@ -347,20 +347,25 @@ set(PLATFORM_SRC
     ${CMAKE_SOURCE_DIR}/platform/backend_headless.c
     ${CMAKE_SOURCE_DIR}/platform/u8g2_glue_cp0.c
     ${CMAKE_SOURCE_DIR}/platform/cp0_cjk.c
-    ${CMAKE_SOURCE_DIR}/platform/cp0_i18n.c
-    ${GEN}/i18n_zh_hans.c)
+    ${CMAKE_SOURCE_DIR}/platform/cp0_latin.c
+    ${CMAKE_SOURCE_DIR}/platform/cp0_i18n.c)
 
-# UI translations: i18n/<lang>.po compiled into the binary
-add_custom_command(
-    OUTPUT ${GEN}/i18n_zh_hans.c
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py
-        ${CMAKE_SOURCE_DIR}/i18n/zh_Hans.po zh_hans ${GEN}/i18n_zh_hans.c
-        --extra ${CMAKE_SOURCE_DIR}/i18n/packs/zh_Hans.po
-        --font ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
-    DEPENDS ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py ${CMAKE_SOURCE_DIR}/i18n/zh_Hans.po
-        ${CMAKE_SOURCE_DIR}/i18n/packs/zh_Hans.po
-        ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
-    COMMENT "i18n: zh_Hans catalog")
+# UI translations: i18n/<lang>.po (+ i18n/packs/<lang>.po for the plugin
+# apps) compiled into the binary
+foreach(lang zh_Hans zh_Hant ja ko es pt de ru)
+    string(TOLOWER ${lang} name)
+    add_custom_command(
+        OUTPUT ${GEN}/i18n_${name}.c
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py
+            ${CMAKE_SOURCE_DIR}/i18n/${lang}.po ${name} ${GEN}/i18n_${name}.c
+            --extra ${CMAKE_SOURCE_DIR}/i18n/packs/${lang}.po
+            --font ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
+        DEPENDS ${CMAKE_SOURCE_DIR}/scripts/i18n_gen.py ${CMAKE_SOURCE_DIR}/i18n/${lang}.po
+            ${CMAKE_SOURCE_DIR}/i18n/packs/${lang}.po
+            ${CMAKE_SOURCE_DIR}/fonts/pocketrf-cjk.bin
+        COMMENT "i18n: ${lang} catalog")
+    list(APPEND PLATFORM_SRC ${GEN}/i18n_${name}.c)
+endforeach()
 
 # Sources replaced or not applicable on Linux (fap loading is replaced by built-in apps)
 list(FILTER POCKETRF_APP_SOURCES EXCLUDE REGEX "/firmware_api/|/storage/storages/storage_ext\\.c$|/bt/bt_cli\\.c$")
@@ -449,7 +454,11 @@ if(SDL2_FOUND)
 endif()
 install(TARGETS pocketrf RUNTIME DESTINATION bin)
 # CJK glyphs (fonts/README.md): converted from Fusion Pixel Font, OFL-1.1
-install(FILES fonts/pocketrf-cjk.bin fonts/pocketrf-cjk12.bin fonts/OFL.txt DESTINATION share/pocketrf/fonts)
+install(FILES fonts/pocketrf-cjk.bin fonts/pocketrf-cjk12.bin
+    fonts/pocketrf-cjk-ja.bin fonts/pocketrf-cjk12-ja.bin
+    fonts/pocketrf-cjk-ko.bin fonts/pocketrf-cjk12-ko.bin
+    fonts/pocketrf-cjk-zh_tw.bin fonts/pocketrf-cjk12-zh_tw.bin
+    fonts/OFL.txt DESTINATION share/pocketrf/fonts)
 install(DIRECTORY fonts/LICENSES DESTINATION share/pocketrf/fonts)
 
 option(POCKETRF_PACKS "App packs as native plugins (target pocketrf_packs)" ON)

@@ -9,6 +9,9 @@ twice their size: 24 LCD pixels, about as tall as Flipper's capitals scaled
 2.5x. Only characters of pocketrf-cjk.bin that are full width there (advance
 8) are included. Source and licence: see fonts/README.md.
 
+A regional variant takes --base fonts/pocketrf-cjk12.bin and keeps only
+the glyphs that differ from it (see make_cjk_font.py).
+
 Layout (little endian):
     header  "PRFCJK\\0\\2", u32 count, u32 reserved
     count x 28-byte records sorted by code point:
@@ -23,7 +26,22 @@ from make_cjk_font import read_bdf
 
 
 def main():
-    bdf, base, out = sys.argv[1:4]
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("bdf")
+    ap.add_argument("font")
+    ap.add_argument("out")
+    ap.add_argument("--base")
+    args = ap.parse_args()
+    bdf, base, out = args.bdf, args.font, args.out
+    prev = {}
+    if args.base:
+        d12 = open(args.base, "rb").read()
+        assert d12[:8] == b"PRFCJK\0\2"
+        for i in range(struct.unpack_from("<I", d12, 8)[0]):
+            rec = d12[16 + i * 28 : 16 + (i + 1) * 28]
+            prev[struct.unpack_from("<I", rec)[0]] = rec
     glyphs, ascent, descent = read_bdf(bdf)
     assert (ascent, descent) == (10, 2), (ascent, descent)
     data = open(base, "rb").read()
@@ -35,6 +53,8 @@ def main():
         if adv8 == 8 and cp in glyphs and any(glyphs[cp][1]):
             cps.append(cp)
     recs = [struct.pack("<I12H", cp, *glyphs[cp][1]) for cp in cps]
+    if args.base:
+        recs = [r for r in recs if prev.get(struct.unpack_from("<I", r)[0]) != r]
     with open(out, "wb") as f:
         f.write(b"PRFCJK\0\2" + struct.pack("<II", len(recs), 0))
         f.write(b"".join(recs))

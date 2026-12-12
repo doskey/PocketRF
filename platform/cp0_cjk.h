@@ -61,6 +61,10 @@ bool cp0_cjk_sharp_pixel(const Cp0CjkGlyph* g, int gx, int gy);
 /** LCD pixels to draw the sharp glyph above the centre of its cell. */
 int cp0_cjk_sharp_lift(const Cp0CjkGlyph* g);
 
+/** Regional glyph shapes for the UI language: "ja", "ko", "zh_tw", or NULL
+ *  for the base (Simplified Chinese) shapes. Loads fonts/pocketrf-cjk-<name>.bin. */
+void cp0_cjk_set_variant(const char* name);
+
 /** Large CJK text (main menu) while set; GUI thread only. */
 void cp0_cjk_set_large(bool large);
 

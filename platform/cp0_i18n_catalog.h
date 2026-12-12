@@ -16,3 +16,10 @@ typedef struct {
 } Cp0I18nCatalog;
 
 extern const Cp0I18nCatalog cp0_i18n_catalog_zh_hans;
+extern const Cp0I18nCatalog cp0_i18n_catalog_zh_hant;
+extern const Cp0I18nCatalog cp0_i18n_catalog_ja;
+extern const Cp0I18nCatalog cp0_i18n_catalog_ko;
+extern const Cp0I18nCatalog cp0_i18n_catalog_es;
+extern const Cp0I18nCatalog cp0_i18n_catalog_pt;
+extern const Cp0I18nCatalog cp0_i18n_catalog_de;
+extern const Cp0I18nCatalog cp0_i18n_catalog_ru;
