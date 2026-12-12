@@ -34,7 +34,8 @@ the author (see https://doskey.net) instead of a public issue.
 - If you changed what the device does, say how you tested it on a C0 (and
   against a Flipper Zero, where that applies).
 - New UI text: run `scripts/i18n_extract.py` (see README, "Language") and,
-  if you can, add the Chinese translation to `i18n/zh_Hans.po`.
+  if you can, add translations to `i18n/<lang>.po` (Chinese first:
+  `i18n/zh_Hans.po` is the reference catalog).
 - Use clear commit messages that say what changes and why.
 - Do not use the Flipper name or logo for branding.
 

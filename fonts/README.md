@@ -21,6 +21,21 @@ width only), drawn at 24 LCD pixels for large text such as the main menu:
     scripts/make_cjk_font12.py fusion-pixel-12px-monospaced-zh_hans.bdf \
         fonts/pocketrf-cjk.bin fonts/pocketrf-cjk12.bin
 
+`pocketrf-cjk-<variant>.bin` and `pocketrf-cjk12-<variant>.bin` (`ja`, `ko`,
+`zh_tw`) hold the regional glyph shapes used by the Japanese, Korean and
+Traditional Chinese UI, only where they differ from the base files. They come
+from the same release's `*-ja.bdf`, `*-ko.bdf` and `*-zh_tw.bdf` with
+`--base`:
+
+    scripts/make_cjk_font.py --base fonts/pocketrf-cjk.bin \
+        fusion-pixel-8px-monospaced-ja.bdf fusion-pixel-10px-monospaced-ja.bdf \
+        fonts/pocketrf-cjk-ja.bin
+    scripts/make_cjk_font12.py --base fonts/pocketrf-cjk12.bin \
+        fusion-pixel-12px-monospaced-ja.bdf fonts/pocketrf-cjk-ja.bin \
+        fonts/pocketrf-cjk12-ja.bin
+
+The base files also hold the Hangul syllables.
+
 ## Licence
 
 Fusion Pixel Font is Copyright (c) 2022, TakWolf, licensed under the SIL Open

@@ -76,7 +76,8 @@ GPLv3); you use it at your own risk.
   speaker, the C0 keyboard for navigation and text entry.
 - **App packs**: about 280 community apps (games, tools, infrared remotes,
   Sub-GHz and NFC tools) in the Apps menu, loaded as plugins.
-- **Languages**: English and Simplified Chinese (Settings > Language), with
+- **Languages**: English, Simplified Chinese, Traditional Chinese, Japanese,
+  Korean, Spanish, Portuguese, German and Russian (Settings > Language), with
   CJK glyphs drawn sharp for the C0 LCD. The system apps, the plugin apps,
   app names and category folders are all translated.
 - 125 kHz RFID is left out (no hardware).
@@ -256,7 +257,7 @@ termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 fr
 ## Chinese and other non-ASCII text
 
 Flipper's fonts are ASCII only. Text in UTF-8 that they cannot draw (file
-names, and the Chinese UI) uses `fonts/pocketrf-cjk.bin`, converted from
+names, and the CJK UI languages) uses `fonts/pocketrf-cjk.bin`, converted from
 Fusion Pixel Font (OFL-1.1, see `fonts/README.md`). One CJK character takes
 8x8 Flipper pixels, the line height of the Flipper fonts, so layouts stay as
 they are. In the 128x64 frame it is an 8 px glyph; on the LCD it is drawn
@@ -265,26 +266,37 @@ resolution instead of the blurrier 2.5x scaling. With `POCKETRF_SCALE=2` the
 8 px glyph, doubled, is used as is. Text in bold (FontPrimary) is drawn one
 LCD pixel bolder.
 
+Japanese, Korean and Traditional Chinese use their own glyph shapes
+(`fonts/pocketrf-cjk-<ja|ko|zh_tw>.bin`, holding only the glyphs that differ
+from the base font), so shared characters look the way readers of
+that language expect. Accented Latin letters (Spanish, Portuguese, German) and
+Cyrillic are drawn in Flipper-style fonts (`platform/cp0_latin.c`): the
+u8g2 fonts that have them where they exist, and accents composed onto the
+Flipper letters where they do not, so they match the English text around them.
+
 ## Language
 
-Settings > Language switches the whole UI between English (default) and
-Simplified Chinese (简体中文); the choice is saved in `~/.pocketrf/language`
-(`POCKETRF_LANG=en|zh-Hans` overrides it for one run). Apps keep their
+Settings > Language switches the whole UI between English (default),
+简体中文, 繁體中文, 日本語, 한국어, Español, Português, Deutsch and Русский; the
+choice is saved in `~/.pocketrf/language` (`POCKETRF_LANG=en|zh-Hans|zh-Hant|
+ja|ko|es|pt|de|ru` overrides it for one run). Apps keep their
 English strings: text is translated where it is drawn (patch 0013 hooks the
 canvas and the GUI elements), so file names, keys and logic are untouched,
 and file names or typed text are never translated.
 
-Translations live in `i18n/zh_Hans.po` (gettext format, compiled into the
-binary by `scripts/i18n_gen.py`, which also checks every character against
-the CJK font):
+Translations live in `i18n/<lang>.po` (`zh_Hans`, `zh_Hant`, `ja`, `ko`,
+`es`, `pt`, `de`, `ru`; gettext format, compiled into the binary by
+`scripts/i18n_gen.py`, which also checks that every character can be drawn).
+`i18n/zh_Hans.po` is the reference catalog: the others follow its entries.
 
 - `msgctxt "<app id>"` limits an entry to one app's screens.
 - Entries flagged `c-format` match drawn text with the values filled in
   (`Keys found: %d/%d`); `%1$s` in the translation reorders them.
 - Text with several lines that has no entry of its own is translated line by
   line, and every line of an entry also counts as an entry.
-- One CJK character is 8 Flipper pixels wide: check the width against the
-  128x64 layout. `POCKETRF_I18N_MISSES=<file>` logs drawn text that has no
+- One CJK character is 8 Flipper pixels wide, and Latin text keeps the
+  Flipper fonts: check the width against the 128x64 layout, and keep button
+  labels about as short as the English. `POCKETRF_I18N_MISSES=<file>` logs drawn text that has no
   translation and text drawn past the screen edge.
 
 After app sources change, `scripts/i18n_extract.py build/generated/apps.cmake
@@ -295,8 +307,8 @@ translations. Card parsers of the NFC "supported cards" plugins (foreign
 transit cards) stay in English.
 
 The app-pack apps, their names in the Apps menu and the category folders are
-translated in `i18n/packs/zh_Hans.po`, without `msgctxt` (one catalog for all
-plugins); an entry that `i18n/zh_Hans.po` already translates wins. Game names,
+translated in `i18n/packs/<lang>.po`, without `msgctxt` (one catalog for all
+plugins); an entry that `i18n/<lang>.po` already translates wins. Game names,
 brand names and protocol names stay in English.
 
 ## Status and limits
