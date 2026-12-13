@@ -26,7 +26,7 @@
   <img alt="platform: Cardputer Zero (arm64)" src="https://img.shields.io/badge/platform-Cardputer%20Zero%20%28arm64%29-orange">
   <a href="https://github.com/doskey/PocketRF/releases"><img alt="release" src="https://img.shields.io/github/v/release/doskey/PocketRF"></a>
   <a href="https://github.com/doskey/PocketRF/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/doskey/PocketRF"></a>
-  <img alt="language: English | 简体中文" src="https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey">
+  <img alt="UI: 9 languages" src="https://img.shields.io/badge/UI-9%20languages-lightgrey">
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 
 ## 简介
 
-PocketRF 把 Flipper Zero 固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面可选英文或简体中文。从 0.2.0 起基于 [Unleashed 固件](https://github.com/DarkFlippers/unleashed-firmware)（`unlshd-097`，git 子模块；之前的版本基于官方固件），加上少量补丁和一层 Linux 硬件适配，并以插件形式附带 [all-the-plugins](https://github.com/xMasterX/all-the-plugins) 的社区应用（见[应用包](#应用包)）。
+PocketRF 把 Flipper Zero 固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面支持 9 种语言（英文、简体中文、繁体中文、日文、韩文、西班牙文、葡萄牙文、德文、俄文）。从 0.2.0 起基于 [Unleashed 固件](https://github.com/DarkFlippers/unleashed-firmware)（`unlshd-097`，git 子模块；之前的版本基于官方固件），加上少量补丁和一层 Linux 硬件适配，并以插件形式附带 [all-the-plugins](https://github.com/xMasterX/all-the-plugins) 的社区应用（见[应用包](#应用包)）。
 
 PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也未获其认可或赞助。"Flipper" 和 "Flipper Zero" 是 Flipper Devices Inc. 的商标，这里只用来说明应用的来源。
 

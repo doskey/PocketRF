@@ -27,7 +27,7 @@
   <img alt="platform: Cardputer Zero (arm64)" src="https://img.shields.io/badge/platform-Cardputer%20Zero%20%28arm64%29-orange">
   <a href="https://github.com/doskey/PocketRF/releases"><img alt="release" src="https://img.shields.io/github/v/release/doskey/PocketRF"></a>
   <a href="https://github.com/doskey/PocketRF/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/doskey/PocketRF"></a>
-  <img alt="language: English | 简体中文" src="https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey">
+  <img alt="UI: 9 languages" src="https://img.shields.io/badge/UI-9%20languages-lightgrey">
 </p>
 
 <p align="center">
@@ -41,7 +41,8 @@
 PocketRF brings the applications of the Flipper Zero firmware to the
 M5Stack Cardputer Zero (C0, Raspberry Pi CM0, aarch64 Linux): Sub-GHz, NFC,
 infrared, iButton, Bad USB, U2F, GPIO, Bluetooth remote, JavaScript and more,
-with an English or Simplified Chinese UI. Since 0.2.0 it is built from the
+with the UI in nine languages (English, Simplified and Traditional Chinese,
+Japanese, Korean, Spanish, Portuguese, German, Russian). Since 0.2.0 it is built from the
 [Unleashed firmware](https://github.com/DarkFlippers/unleashed-firmware)
 (`unlshd-097`, a git submodule; earlier versions used the official firmware)
 plus a set of small patches and a Linux hardware layer, and it ships the
