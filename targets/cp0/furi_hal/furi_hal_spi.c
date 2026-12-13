@@ -11,6 +11,12 @@
  *   0  Sub-GHz CC1101 on the CC1101 Cap   POCKETRF_SPI_SUBGHZ  /dev/spidev0.1
  *   1  NFC ST25R3916 on the CC1101 Cap    POCKETRF_SPI_NFC     /dev/spidev0.2
  *   2  EXT header SPI (GPIO app)          POCKETRF_SPI_EXT     (none)
+ *
+ * The Cap configuration (cp0_cap_config.h) decides whether devices 0 and 1
+ * are opened at all: a Cap radio that is not configured (or failed its check)
+ * is never clocked, so its chip select line is never driven. When the Sub-GHz
+ * chip select is not the kernel's (G7), device 0 runs with SPI_NO_CS and
+ * PocketRF drives the configured line through its Cap role pin.
  */
 #include <furi_hal_spi.h>
 #include <furi_hal_spi_config.h>
@@ -18,6 +24,8 @@
 #include <cp0_gpio.h>
 #include <cp0_platform.h>
 #include <cp0_spi.h>
+#include <cp0_cap_config.h>
+#include <cp0_gpio_ext.h>
 #include <furi.h>
 
 #include <errno.h>
@@ -41,11 +49,23 @@ struct Cp0SpiDev {
     bool cs_active;
     uint8_t mode;
     uint32_t speed_hz;
+    bool (*enabled)(void); /* NULL: always */
+    bool soft_cs; /* SPI_NO_CS, chip select on a Cap role pin */
 };
 
+static const GpioPin cp0_spi_subghz_soft_cs = {.port = &cp0_gpio_chip_cap, .pin = Cp0CapRoleSubghzCs};
+
 static SPI_TypeDef cp0_spi_devs[] = {
-    {.env = "POCKETRF_SPI_SUBGHZ", .default_path = "/dev/spidev0.1", .max_speed_hz = 4000000, .fd = -2},
-    {.env = "POCKETRF_SPI_NFC", .default_path = "/dev/spidev0.2", .max_speed_hz = 5000000, .fd = -2},
+    {.env = "POCKETRF_SPI_SUBGHZ",
+     .default_path = "/dev/spidev0.1",
+     .max_speed_hz = 4000000,
+     .fd = -2,
+     .enabled = cp0_cap_subghz_enabled},
+    {.env = "POCKETRF_SPI_NFC",
+     .default_path = "/dev/spidev0.2",
+     .max_speed_hz = 5000000,
+     .fd = -2,
+     .enabled = cp0_cap_nfc_enabled},
     {.env = "POCKETRF_SPI_EXT", .default_path = NULL, .max_speed_hz = 2000000, .fd = -2},
 };
 
@@ -55,14 +75,42 @@ static SPI_TypeDef* cp0_spi_dev_of(const FuriHalSpiBusHandle* handle) {
     return &cp0_spi_devs[handle->cs->pin];
 }
 
+static void cp0_spi_soft_cs_setup(SPI_TypeDef* dev) {
+    if(dev != &cp0_spi_devs[0]) return;
+    const int line = cp0_cap_role_line(Cp0CapRoleSubghzCs);
+    if(line < 0 || line == CP0_CAP_SUBGHZ_KERNEL_CS_LINE) return;
+    dev->soft_cs = true;
+    dev->mode |= SPI_NO_CS;
+    if(ioctl(dev->fd, SPI_IOC_WR_MODE, &dev->mode) < 0) {
+        FURI_LOG_E(TAG, "SPI_NO_CS: %s, Sub-GHz chip select not usable", strerror(errno));
+        close(dev->fd);
+        dev->fd = -1;
+        return;
+    }
+    furi_hal_gpio_write(&cp0_spi_subghz_soft_cs, true);
+    furi_hal_gpio_init(&cp0_spi_subghz_soft_cs, GpioModeOutputPushPull, GpioPullNo, GpioSpeedVeryHigh);
+    furi_hal_gpio_write(&cp0_spi_subghz_soft_cs, true);
+    FURI_LOG_I(TAG, "Sub-GHz chip select on G%d", line);
+}
+
 static int cp0_spi_fd(SPI_TypeDef* dev) {
+    if(dev->fd >= 0 && dev->enabled && !dev->enabled()) {
+        /* the Cap check turned this radio off: never clock it again */
+        close(dev->fd);
+        dev->fd = -1;
+    }
     if(dev->fd == -2) {
+        if(dev->enabled && !dev->enabled()) {
+            dev->fd = -1;
+            return dev->fd;
+        }
         const char* path = getenv(dev->env);
         if(!path) path = dev->default_path;
         dev->fd = path ? open(path, O_RDWR | O_CLOEXEC) : -1;
         if(path && dev->fd < 0) FURI_LOG_W(TAG, "%s: %s", path, strerror(errno));
         const char* speed = getenv("POCKETRF_SPI_MAX_HZ");
         if(speed) dev->max_speed_hz = strtoul(speed, NULL, 0);
+        if(dev->fd >= 0) cp0_spi_soft_cs_setup(dev);
     }
     return dev->fd;
 }
@@ -98,6 +146,8 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
         if(!dev->cs_active) {
             /* SPI0 also drives the LCD: keep panel flushes out until CS is released */
             cp0_display_bus_begin();
+            if(dev->soft_cs && cp0_spi_fd(dev) >= 0)
+                furi_hal_gpio_write(&cp0_spi_subghz_soft_cs, false);
             dev->cs_active = true;
         }
     } else if(dev->cs_active) {
@@ -107,6 +157,7 @@ void cp0_spi_cs_write(uint16_t index, bool state) {
             struct spi_ioc_transfer xfer = {.len = 0, .speed_hz = dev->speed_hz, .cs_change = 0};
             ioctl(fd, SPI_IOC_MESSAGE(1), &xfer);
         }
+        if(dev->soft_cs) furi_hal_gpio_write(&cp0_spi_subghz_soft_cs, true);
         cp0_display_bus_end();
     }
 }
@@ -314,7 +365,8 @@ bool cp0_spi_tx_unselected(
 
 static void cp0_spi_apply_preset(SPI_TypeDef* dev, const LL_SPI_InitTypeDef* preset) {
     int fd = cp0_spi_fd(dev);
-    uint8_t mode = (preset->ClockPolarity ? SPI_CPOL : 0) | (preset->ClockPhase ? SPI_CPHA : 0);
+    uint8_t mode = (preset->ClockPolarity ? SPI_CPOL : 0) | (preset->ClockPhase ? SPI_CPHA : 0) |
+                   (dev->soft_cs ? SPI_NO_CS : 0);
     uint32_t speed = MIN(preset->BaudRate, dev->max_speed_hz);
     if(fd >= 0 && mode != dev->mode) ioctl(fd, SPI_IOC_WR_MODE, &mode);
     dev->mode = mode;

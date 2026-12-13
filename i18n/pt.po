@@ -11939,3 +11939,232 @@ msgid ""
 msgstr ""
 "Sem RAM para afastar\n"
 "Mova para o lado"
+
+# ---- Settings > Cap Pins (targets/cp0/apps/cap) ----
+
+msgid "Cap Pins"
+msgstr "Pinos Cap"
+
+msgid "Which Cap is attached?"
+msgstr "Qual Cap está?"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Official CC1101 Cap"
+msgstr "Cap CC1101 oficial"
+
+msgid "Third-party Cap"
+msgstr "Cap de terceiros"
+
+msgid "No Cap"
+msgstr "Sem Cap"
+
+msgid "3.3V logic only. Wrong\npins can damage it.\nIs it 3.3V logic?"
+msgstr "Só lógica 3.3V. Pinos\nerrados podem danificar.\nÉ lógica 3.3V?"
+
+msgctxt "cp0_cap"
+msgid "Yes"
+msgstr "Sim"
+
+msgid "Save and restart?"
+msgstr "Salvar e reiniciar?"
+
+msgid "PocketRF restarts\nand checks the Cap."
+msgstr "O PocketRF reinicia\ne verifica o Cap."
+
+msgid "Can't save"
+msgstr "Não é possível salvar"
+
+msgid "Not saved"
+msgstr "Não salvo"
+
+msgid "Could not write\nthe Cap settings."
+msgstr "Não foi possível\ngravar o Cap."
+
+msgid "5V output on?"
+msgstr "Ligar saída 5V?"
+
+msgid "3.3V-only parts on\nthe 5V pin will burn."
+msgstr "Peças só 3.3V no\npino 5V queimam."
+
+msgid "Turn on"
+msgstr "Ligar"
+
+msgid "Cap left off"
+msgstr "Cap desligado"
+
+msgid "The last Cap check\ndid not finish.\nCheck the pins."
+msgstr "A última verificação\ndo Cap não terminou.\nConfira os pinos."
+
+msgid "CC1101 CS"
+msgstr "CS CC1101"
+
+msgid "Antenna"
+msgstr "Antena"
+
+msgid "Switch SW0"
+msgstr "Chave SW0"
+
+msgid "Switch SW1"
+msgstr "Chave SW1"
+
+msgid "NFC (CS G22)"
+msgstr "NFC (CS G22)"
+
+msgid "Power pin"
+msgstr "Pino de energia"
+
+msgid "Power on ="
+msgstr "Ligado ="
+
+msgid "5V output"
+msgstr "Saída 5V"
+
+msgid "Check and save"
+msgstr "Verificar e salvar"
+
+msgid "Official"
+msgstr "Oficial"
+
+msgid "Custom"
+msgstr "Personal."
+
+msgid "Low"
+msgstr "Baixo"
+
+msgid "High"
+msgstr "Alto"
+
+msgid "Cap: official CC1101"
+msgstr "Cap: CC1101 oficial"
+
+msgid "Cap: third-party"
+msgstr "Cap: de terceiros"
+
+msgid "Cap: none"
+msgstr "Cap: nenhum"
+
+msgid "Cap: not set up"
+msgstr "Cap: não configurado"
+
+msgid "Last check stopped."
+msgstr "Verificação parou."
+
+msgid "Cap left off."
+msgstr "Cap desligado."
+
+msgid "Sub-GHz: OK"
+msgstr "Sub-GHz: OK"
+
+msgid "NFC: OK"
+msgstr "NFC: OK"
+
+msgid "Sub-GHz: no CC1101 found"
+msgstr "Sub-GHz: sem CC1101"
+
+msgid "NFC: no ST25R3916 found"
+msgstr "NFC: sem ST25R3916"
+
+msgid "Sub-GHz: not started"
+msgstr "Sub-GHz: não iniciado"
+
+msgid "NFC: not started"
+msgstr "NFC: não iniciado"
+
+msgid "Sub-GHz: off"
+msgstr "Sub-GHz: desligado"
+
+msgid "NFC: off"
+msgstr "NFC: desligado"
+
+#, c-format
+msgid "G%d is held high"
+msgstr "G%d preso em alto"
+
+#, c-format
+msgid "G%d is held low"
+msgstr "G%d preso em baixo"
+
+#, c-format
+msgid "G%d is in use"
+msgstr "G%d está em uso"
+
+msgid "by the board."
+msgstr "pela placa."
+
+msgid "by the system."
+msgstr "pelo sistema."
+
+msgid "G22: NFC chip select"
+msgstr "G22: CS do NFC"
+
+msgid "until C0 restarts."
+msgstr "até reiniciar o C0."
+
+msgid "PINS"
+msgstr "PINOS"
+
+#, c-format
+msgid "CC1101 CS: %s"
+msgstr "CS CC1101: %s"
+
+#, c-format
+msgid "GDO0: %s"
+msgstr "GDO0: %s"
+
+#, c-format
+msgid "Switch SW0: %s"
+msgstr "Chave SW0: %s"
+
+#, c-format
+msgid "Switch SW1: %s"
+msgstr "Chave SW1: %s"
+
+#, c-format
+msgid "NFC CS: %s"
+msgstr "CS NFC: %s"
+
+#, c-format
+msgid "NFC IRQ: %s"
+msgstr "IRQ NFC: %s"
+
+#, c-format
+msgid "Power pin: %s"
+msgstr "Pino energia: %s"
+
+msgid "5V output: On"
+msgstr "Saída 5V: Lig."
+
+msgid "5V output: Off"
+msgstr "Saída 5V: Desl."
+
+#, c-format
+msgid "iButton: %s"
+msgstr "iButton: %s"
+
+msgid "The board must use\n3.3V logic."
+msgstr "A placa deve usar\nlógica 3.3V."
+
+#, c-format
+msgid "%s is used twice."
+msgstr "%s usado duas vezes."
+
+#, c-format
+msgid "%s is not allowed."
+msgstr "%s não é permitido."
+
+msgid "G22 is the NFC\nchip select."
+msgstr "G22 é o CS\ndo NFC."
+
+msgid "Sub-GHz needs\nCS and GDO0."
+msgstr "Sub-GHz precisa\nde CS e GDO0."
+
+msgid "NFC needs an\nIRQ pin."
+msgstr "NFC precisa\nde um pino IRQ."
+
+msgid "Set the antenna\nswitch pins."
+msgstr "Defina os pinos\nda chave."
+
+msgid "GDO2 needs Sub-GHz."
+msgstr "GDO2 precisa Sub-GHz."

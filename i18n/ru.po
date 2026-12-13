@@ -11927,3 +11927,232 @@ msgid ""
 msgstr ""
 "Нет RAM для отдаления\n"
 "Сдвиньтесь вбок"
+
+# ---- Settings > Cap Pins (targets/cp0/apps/cap) ----
+
+msgid "Cap Pins"
+msgstr "Пины Cap"
+
+msgid "Which Cap is attached?"
+msgstr "Какой Cap стоит?"
+
+msgid "Status"
+msgstr "Состояние"
+
+msgid "Official CC1101 Cap"
+msgstr "Офиц. Cap CC1101"
+
+msgid "Third-party Cap"
+msgstr "Сторонний Cap"
+
+msgid "No Cap"
+msgstr "Без Cap"
+
+msgid "3.3V logic only. Wrong\npins can damage it.\nIs it 3.3V logic?"
+msgstr "Только логика 3.3В.\nОшибка в пинах опасна.\nЛогика 3.3В?"
+
+msgctxt "cp0_cap"
+msgid "Yes"
+msgstr "Да"
+
+msgid "Save and restart?"
+msgstr "Сохранить и перезап.?"
+
+msgid "PocketRF restarts\nand checks the Cap."
+msgstr "PocketRF перезапустится\nи проверит Cap."
+
+msgid "Can't save"
+msgstr "Нельзя сохранить"
+
+msgid "Not saved"
+msgstr "Не сохранено"
+
+msgid "Could not write\nthe Cap settings."
+msgstr "Не удалось записать\nнастройки Cap."
+
+msgid "5V output on?"
+msgstr "Включить 5В?"
+
+msgid "3.3V-only parts on\nthe 5V pin will burn."
+msgstr "Детали на 3.3В\nсгорят от 5В."
+
+msgid "Turn on"
+msgstr "Включить"
+
+msgid "Cap left off"
+msgstr "Cap не включен"
+
+msgid "The last Cap check\ndid not finish.\nCheck the pins."
+msgstr "Проверка Cap\nне завершилась.\nПроверьте пины."
+
+msgid "CC1101 CS"
+msgstr "CS CC1101"
+
+msgid "Antenna"
+msgstr "Антенна"
+
+msgid "Switch SW0"
+msgstr "Перекл. SW0"
+
+msgid "Switch SW1"
+msgstr "Перекл. SW1"
+
+msgid "NFC (CS G22)"
+msgstr "NFC (CS G22)"
+
+msgid "Power pin"
+msgstr "Пин питания"
+
+msgid "Power on ="
+msgstr "Вкл. ="
+
+msgid "5V output"
+msgstr "Выход 5В"
+
+msgid "Check and save"
+msgstr "Проверить и сохр."
+
+msgid "Official"
+msgstr "Офиц."
+
+msgid "Custom"
+msgstr "Свой"
+
+msgid "Low"
+msgstr "Низ."
+
+msgid "High"
+msgstr "Выс."
+
+msgid "Cap: official CC1101"
+msgstr "Cap: офиц. CC1101"
+
+msgid "Cap: third-party"
+msgstr "Cap: сторонний"
+
+msgid "Cap: none"
+msgstr "Cap: нет"
+
+msgid "Cap: not set up"
+msgstr "Cap: не настроен"
+
+msgid "Last check stopped."
+msgstr "Проверка прервана."
+
+msgid "Cap left off."
+msgstr "Cap не включен."
+
+msgid "Sub-GHz: OK"
+msgstr "Sub-GHz: OK"
+
+msgid "NFC: OK"
+msgstr "NFC: OK"
+
+msgid "Sub-GHz: no CC1101 found"
+msgstr "Sub-GHz: нет CC1101"
+
+msgid "NFC: no ST25R3916 found"
+msgstr "NFC: нет ST25R3916"
+
+msgid "Sub-GHz: not started"
+msgstr "Sub-GHz: не запущен"
+
+msgid "NFC: not started"
+msgstr "NFC: не запущен"
+
+msgid "Sub-GHz: off"
+msgstr "Sub-GHz: выкл."
+
+msgid "NFC: off"
+msgstr "NFC: выкл."
+
+#, c-format
+msgid "G%d is held high"
+msgstr "G%d держится high"
+
+#, c-format
+msgid "G%d is held low"
+msgstr "G%d держится low"
+
+#, c-format
+msgid "G%d is in use"
+msgstr "G%d занят"
+
+msgid "by the board."
+msgstr "платой."
+
+msgid "by the system."
+msgstr "системой."
+
+msgid "G22: NFC chip select"
+msgstr "G22: CS для NFC"
+
+msgid "until C0 restarts."
+msgstr "до перезапуска C0."
+
+msgid "PINS"
+msgstr "ПИНЫ"
+
+#, c-format
+msgid "CC1101 CS: %s"
+msgstr "CS CC1101: %s"
+
+#, c-format
+msgid "GDO0: %s"
+msgstr "GDO0: %s"
+
+#, c-format
+msgid "Switch SW0: %s"
+msgstr "Перекл. SW0: %s"
+
+#, c-format
+msgid "Switch SW1: %s"
+msgstr "Перекл. SW1: %s"
+
+#, c-format
+msgid "NFC CS: %s"
+msgstr "CS NFC: %s"
+
+#, c-format
+msgid "NFC IRQ: %s"
+msgstr "IRQ NFC: %s"
+
+#, c-format
+msgid "Power pin: %s"
+msgstr "Пин питания: %s"
+
+msgid "5V output: On"
+msgstr "Выход 5В: вкл."
+
+msgid "5V output: Off"
+msgstr "Выход 5В: выкл."
+
+#, c-format
+msgid "iButton: %s"
+msgstr "iButton: %s"
+
+msgid "The board must use\n3.3V logic."
+msgstr "Плата должна быть\nс логикой 3.3В."
+
+#, c-format
+msgid "%s is used twice."
+msgstr "%s занят дважды."
+
+#, c-format
+msgid "%s is not allowed."
+msgstr "%s нельзя использовать."
+
+msgid "G22 is the NFC\nchip select."
+msgstr "G22 — это CS\nдля NFC."
+
+msgid "Sub-GHz needs\nCS and GDO0."
+msgstr "Sub-GHz нужны\nCS и GDO0."
+
+msgid "NFC needs an\nIRQ pin."
+msgstr "NFC нужен\nпин IRQ."
+
+msgid "Set the antenna\nswitch pins."
+msgstr "Задайте пины\nперекл. антенны."
+
+msgid "GDO2 needs Sub-GHz."
+msgstr "GDO2 нужен Sub-GHz."

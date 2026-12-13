@@ -31,6 +31,8 @@ export DBUS_SYSTEM_BUS_ADDRESS=$(head -1 "$OUT/addr")
 
 # Bluetooth on (bt settings SavedStruct: magic 0x19, version 0, enabled=1)
 export POCKETRF_HOME=$OUT/home
+# no Cap here: skip the first-start "which Cap?" question
+export POCKETRF_CAP_PROFILE=none
 mkdir -p "$POCKETRF_HOME/sd/.int"
 printf '\x19\x00\x01\x00\x00\x00\x00\x00\x01' > "$POCKETRF_HOME/sd/.int/.bt.settings"
 sed "s|\$OUT|$OUT|g" "$HERE/script.txt" > "$OUT/script.txt"

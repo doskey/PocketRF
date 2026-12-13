@@ -69,6 +69,7 @@ PocketRF sirve para aprender y para probar equipos que te pertenecen o que tiene
 
 - M5Stack Cardputer Zero (C0) con su imagen Linux de fábrica.
 - Para Sub-GHz y NFC: el módulo **Cap CC1101** (CC1101 + ST25R3916). Sin él, Sub-GHz y NFC muestran su pantalla de «sin módulo» y el resto funciona. Cambia el Cap con el equipo apagado.
+- También sirve un Cap de terceros con los mismos chips (CC1101 / ST25R3916) y lógica de 3.3V. En el primer arranque eliges qué Cap tienes y los pines se configuran en **Ajustes → Pines Cap**. Hasta entonces el Cap no recibe alimentación y no se maneja ningún pin. PocketRF rechaza pines repetidos, comprueba antes de manejar un pin que la placa no lo tenga fijado al nivel contrario, verifica los ID de los chips tras encenderlo y apaga la radio que no responde. El software no puede medir tensiones: revisa el cableado y el nivel lógico antes.
 
 ## Instalación
 

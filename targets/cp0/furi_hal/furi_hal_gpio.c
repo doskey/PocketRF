@@ -12,6 +12,7 @@
 #include <cp0_gpio_ext.h>
 #include <cp0_platform.h>
 #include <cp0_wifi_board.h>
+#include <cp0_cap_config.h>
 #include <furi.h>
 
 #include <errno.h>
@@ -32,6 +33,7 @@ GPIO_TypeDef cp0_gpio_chip_absent = {.kind = Cp0GpioKindAbsent, .name = "absent"
 GPIO_TypeDef cp0_gpio_chip_soc = {.kind = Cp0GpioKindSoc, .name = "/dev/gpiochip0"};
 GPIO_TypeDef cp0_gpio_chip_buttons = {.kind = Cp0GpioKindButton, .name = "buttons"};
 GPIO_TypeDef cp0_gpio_chip_spi_cs = {.kind = Cp0GpioKindSpiCs, .name = "spi-cs"};
+GPIO_TypeDef cp0_gpio_chip_cap = {.kind = Cp0GpioKindCapRole, .name = "cap"};
 
 typedef struct {
     int fd; /* line request fd, -1 when not requested */
@@ -116,6 +118,31 @@ static void soc_release(Cp0SocLine* line) {
  * Never hand these two lines out; they read as idle-high. */
 static bool soc_reserved(uint16_t offset) {
     return offset == 2 || offset == 3;
+}
+
+/* The SoC line behind (port, pin), or -1. Cap role pins resolve through the
+ * Cap configuration. A line the Cap uses can only be reached through its role
+ * pin: anything else (GPIO app, WiFi apps, PWM...) gets -1, so it can neither
+ * drive a third-party Cap's line nor take one the Cap HAL holds. */
+static int soc_target(GPIO_TypeDef* port, uint16_t pin) {
+    if(port->kind == Cp0GpioKindCapRole) {
+        int line = cp0_cap_role_line((Cp0CapRole)pin);
+        return line >= 0 && line < CP0_SOC_LINES ? line : -1;
+    }
+    if(port->kind != Cp0GpioKindSoc || pin >= CP0_SOC_LINES) return -1;
+    if(cp0_cap_line_claimed(pin)) {
+        static uint64_t reported;
+        if(!(reported & (1ull << pin))) {
+            FURI_LOG_W(TAG, "G%u belongs to the Cap (Settings > Cap pins), left alone", pin);
+            reported |= 1ull << pin;
+        }
+        return -1;
+    }
+    return pin;
+}
+
+int cp0_gpio_soc_line(const GpioPin* pin) {
+    return pin ? soc_target(pin->port, pin->pin) : -1;
 }
 
 static void soc_request(uint16_t offset, GpioMode mode, GpioPull pull) {
@@ -245,9 +272,8 @@ void furi_hal_gpio_init_ex(
     furi_check(gpio);
     UNUSED(speed);
     UNUSED(alt_fn);
-    if(gpio->port->kind == Cp0GpioKindSoc) {
-        soc_request(gpio->pin, mode, pull);
-    }
+    int line = soc_target(gpio->port, gpio->pin);
+    if(line >= 0) soc_request(line, mode, pull);
 }
 
 void furi_hal_gpio_add_int_callback(const GpioPin* gpio, GpioExtiCallback cb, void* ctx) {
@@ -259,9 +285,9 @@ void furi_hal_gpio_add_int_callback(const GpioPin* gpio, GpioExtiCallback cb, vo
         button_int[gpio->pin].callback = cb;
         button_int[gpio->pin].context = ctx;
         button_int[gpio->pin].ready = true;
-    } else if(gpio->port->kind == Cp0GpioKindSoc) {
+    } else if(soc_target(gpio->port, gpio->pin) >= 0) {
         soc_lines_init();
-        Cp0SocLine* line = &soc_lines[gpio->pin];
+        Cp0SocLine* line = &soc_lines[soc_target(gpio->port, gpio->pin)];
         furi_check(line->callback == NULL);
         line->callback = cb;
         line->context = ctx;
@@ -273,8 +299,8 @@ void furi_hal_gpio_enable_int_callback(const GpioPin* gpio) {
     furi_check(gpio);
     if(gpio->port->kind == Cp0GpioKindButton) {
         button_int[gpio->pin].ready = true;
-    } else if(gpio->port->kind == Cp0GpioKindSoc) {
-        soc_lines[gpio->pin].int_enabled = true;
+    } else if(soc_target(gpio->port, gpio->pin) >= 0) {
+        soc_lines[soc_target(gpio->port, gpio->pin)].int_enabled = true;
     }
 }
 
@@ -282,8 +308,8 @@ void furi_hal_gpio_disable_int_callback(const GpioPin* gpio) {
     furi_check(gpio);
     if(gpio->port->kind == Cp0GpioKindButton) {
         button_int[gpio->pin].ready = false;
-    } else if(gpio->port->kind == Cp0GpioKindSoc) {
-        soc_lines[gpio->pin].int_enabled = false;
+    } else if(soc_target(gpio->port, gpio->pin) >= 0) {
+        soc_lines[soc_target(gpio->port, gpio->pin)].int_enabled = false;
     }
 }
 
@@ -293,17 +319,19 @@ void furi_hal_gpio_remove_int_callback(const GpioPin* gpio) {
         button_int[gpio->pin].callback = NULL;
         button_int[gpio->pin].context = NULL;
         button_int[gpio->pin].ready = false;
-    } else if(gpio->port->kind == Cp0GpioKindSoc) {
-        soc_lines[gpio->pin].int_enabled = false;
-        __atomic_store_n(&soc_lines[gpio->pin].callback, NULL, __ATOMIC_RELEASE);
+    } else if(soc_target(gpio->port, gpio->pin) >= 0) {
+        Cp0SocLine* line = &soc_lines[soc_target(gpio->port, gpio->pin)];
+        line->int_enabled = false;
+        __atomic_store_n(&line->callback, NULL, __ATOMIC_RELEASE);
         cp0_irq_sync();
-        soc_lines[gpio->pin].context = NULL;
+        line->context = NULL;
     }
 }
 
 void furi_hal_gpio_write_port_pin(GPIO_TypeDef* port, uint16_t pin, const bool state) {
-    if(port->kind == Cp0GpioKindSoc) {
-        soc_write(pin, state);
+    if(port->kind == Cp0GpioKindSoc || port->kind == Cp0GpioKindCapRole) {
+        int line = soc_target(port, pin);
+        if(line >= 0) soc_write(line, state);
     } else if(port->kind == Cp0GpioKindSpiCs) {
         cp0_spi_cs_write(pin, state);
     }
@@ -316,7 +344,10 @@ void furi_hal_gpio_write(const GpioPin* gpio, const bool state) {
 bool furi_hal_gpio_read_port_pin(GPIO_TypeDef* port, uint16_t pin) {
     switch(port->kind) {
     case Cp0GpioKindSoc:
-        return soc_read(pin);
+    case Cp0GpioKindCapRole: {
+        int line = soc_target(port, pin);
+        return line >= 0 ? soc_read(line) : false;
+    }
     case Cp0GpioKindButton:
         return pin < InputKeyMAX ? button_state[pin] : false;
     default:
@@ -353,15 +384,16 @@ bool cp0_gpio_capture_start(
     Cp0GpioCaptureCallback callback,
     void* context) {
     furi_check(pin && callback);
-    if(pin->port->kind != Cp0GpioKindSoc || soc_chip() < 0) return false;
+    const int offset = soc_target(pin->port, pin->pin);
+    if(offset < 0 || soc_chip() < 0) return false;
     soc_lines_init();
-    Cp0SocLine* line = &soc_lines[pin->pin];
+    Cp0SocLine* line = &soc_lines[offset];
     soc_release(line);
     line->capture = NULL;
 
     struct gpio_v2_line_request req;
     memset(&req, 0, sizeof(req));
-    req.offsets[0] = pin->pin;
+    req.offsets[0] = offset;
     req.num_lines = 1;
     req.event_buffer_size = 1024;
     strncpy(req.consumer, "pocketrf-capture", sizeof(req.consumer) - 1);
@@ -372,7 +404,7 @@ bool cp0_gpio_capture_start(
     else flags |= GPIO_V2_LINE_FLAG_BIAS_DISABLED;
     req.config.flags = flags;
     if(ioctl(soc_chip(), GPIO_V2_GET_LINE_IOCTL, &req) < 0) {
-        FURI_LOG_E(TAG, "capture G%u failed: %s", pin->pin, strerror(errno));
+        FURI_LOG_E(TAG, "capture G%d failed: %s", offset, strerror(errno));
         return false;
     }
     fcntl(req.fd, F_SETFL, fcntl(req.fd, F_GETFL) | O_NONBLOCK);
@@ -382,7 +414,7 @@ bool cp0_gpio_capture_start(
     line->capture_context = context;
     line->capture_timeout_us = timeout_us;
     line->capture_last_ns = monotonic_ns();
-    line->capture_level = soc_read(pin->pin);
+    line->capture_level = soc_read(offset);
     line->capture_timed_out = true;
     line->capture_filter_ns = 0;
     line->capture_pending = false;
@@ -391,9 +423,10 @@ bool cp0_gpio_capture_start(
 }
 
 void cp0_gpio_capture_stop(const GpioPin* pin) {
-    if(pin->port->kind != Cp0GpioKindSoc) return;
+    const int offset = soc_target(pin->port, pin->pin);
+    if(offset < 0) return;
     soc_lines_init();
-    Cp0SocLine* line = &soc_lines[pin->pin];
+    Cp0SocLine* line = &soc_lines[offset];
     __atomic_store_n(&line->capture, NULL, __ATOMIC_RELEASE);
     cp0_irq_sync(); /* a capture pass may still be using the callback and fd */
     soc_release(line);
@@ -401,15 +434,17 @@ void cp0_gpio_capture_stop(const GpioPin* pin) {
 }
 
 void cp0_gpio_capture_set_timeout(const GpioPin* pin, uint32_t timeout_us) {
-    if(pin->port->kind != Cp0GpioKindSoc) return;
+    const int offset = soc_target(pin->port, pin->pin);
+    if(offset < 0) return;
     soc_lines_init();
-    soc_lines[pin->pin].capture_timeout_us = timeout_us;
+    soc_lines[offset].capture_timeout_us = timeout_us;
 }
 
 void cp0_gpio_capture_set_filter(const GpioPin* pin, uint32_t filter_us) {
-    if(pin->port->kind != Cp0GpioKindSoc) return;
+    const int offset = soc_target(pin->port, pin->pin);
+    if(offset < 0) return;
     soc_lines_init();
-    soc_lines[pin->pin].capture_filter_ns = (uint64_t)filter_us * 1000u;
+    soc_lines[offset].capture_filter_ns = (uint64_t)filter_us * 1000u;
 }
 
 /* The level changed at `ts`: report the period that ended there. */
@@ -481,9 +516,10 @@ static void capture_poll(Cp0SocLine* line) {
 }
 
 int cp0_gpio_line_fd(const GpioPin* pin) {
-    if(pin->port->kind != Cp0GpioKindSoc) return -1;
+    const int offset = soc_target(pin->port, pin->pin);
+    if(offset < 0) return -1;
     soc_lines_init();
-    return soc_lines[pin->pin].fd;
+    return soc_lines[offset].fd;
 }
 
 void cp0_gpio_line_set(int fd, bool state) {

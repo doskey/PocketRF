@@ -1,8 +1,9 @@
 /* Sub-GHz (CC1101 on the CC1101 Cap) for CardputerZero.
  *
  * Register access, presets, power-on self test and RF path switching are the
- * STM32 code unchanged (CC1101 over spidev, GDO0 = G15, RF_SW0 = G14, RF_SW1
- * through GDO2). Async modes replace TIM2 and DMA:
+ * STM32 code unchanged (CC1101 over spidev; on the official Cap GDO0 = G15,
+ * RF_SW0 = G14, RF_SW1 through GDO2; other Caps take their lines and antenna
+ * switch from the Cap configuration). Async modes replace TIM2 and DMA:
  *  - RX: G15 edges are captured with kernel timestamps (cp0_gpio_capture).
  *  - TX: a realtime pthread plays the durations on G15 (cp0_pulse), refilled
  *    from the IRQ thread the way the DMA half-transfer interrupt refills it.
@@ -19,6 +20,8 @@
 #include <furi_hal_bus.h>
 
 #include <cp0_gpio_ext.h>
+#include <cp0_cap_config.h>
+#include <cp0_gpio.h>
 #include <cp0_platform.h>
 #include <cp0_pulse.h>
 
@@ -65,6 +68,10 @@ volatile FuriHalSubGhz furi_hal_subghz = {
 static volatile bool furi_hal_subghz_isolate_follow = false;
 static FuriHalSubGhzPath furi_hal_subghz_isolate_band = FuriHalSubGhzPathIsolate;
 static void furi_hal_subghz_isolate_follow_frequency(void);
+static void furi_hal_subghz_switches_init(void);
+
+/* Antenna switch line 1 when it is a C0 line rather than GDO2 */
+static const GpioPin cp0_subghz_rf_sw_1 = {.port = &cp0_gpio_chip_cap, .pin = Cp0CapRoleAntSw1};
 
 /* Unleashed additions: rolling-code counter step, "dangerous" frequency
  * switch and the external-module amplifier flag. */
@@ -97,6 +104,9 @@ bool furi_hal_subghz_get_ext_leds_and_amp(void) {
  * setting. */
 bool furi_hal_subghz_is_tx_allowed(uint32_t value) {
     (void)cp0_subghz_dangerous_frequency;
+    /* no (checked) CC1101: never start a transmission */
+    if(furi_hal_subghz.state == SubGhzStateBroken || furi_hal_subghz.state == SubGhzStateInit)
+        return false;
     return furi_hal_subghz_is_frequency_valid(value) &&
            furi_hal_region_is_frequency_allowed(value);
 }
@@ -112,6 +122,12 @@ const GpioPin* furi_hal_subghz_get_data_gpio(void) {
 void furi_hal_subghz_init(void) {
     furi_check(furi_hal_subghz.state == SubGhzStateInit);
     furi_hal_subghz.state = SubGhzStateBroken;
+
+    if(!cp0_cap_subghz_enabled()) {
+        /* no CC1101 in the Cap configuration: leave its lines alone */
+        FURI_LOG_I(TAG, "No CC1101 configured (Settings > Cap pins)");
+        return;
+    }
 
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
     do {
@@ -159,9 +175,19 @@ void furi_hal_subghz_init(void) {
         cc1101_write_reg(&furi_hal_spi_bus_handle_subghz, CC1101_IOCFG0, CC1101IocfgHighImpedance);
         furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeAnalog, GpioPullNo, GpioSpeedLow);
 
+        /* PocketRF: GDO0 toggling proves a chip answers on these lines; the
+         * part and version registers prove it is a CC1101. Only then are the
+         * antenna switch lines driven. */
+        uint8_t partnumber = cc1101_get_partnumber(&furi_hal_spi_bus_handle_subghz);
+        uint8_t version = cc1101_get_version(&furi_hal_spi_bus_handle_subghz);
+        FURI_LOG_I(TAG, "CC1101 part 0x%02X version 0x%02X", partnumber, version);
+        if(partnumber != 0x00 || version == 0x00 || version == 0xFF) {
+            FURI_LOG_E(TAG, "Not a CC1101");
+            break;
+        }
+
         // RF switches
-        furi_hal_gpio_init(&gpio_rf_sw_0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
-        cc1101_write_reg(&furi_hal_spi_bus_handle_subghz, CC1101_IOCFG2, CC1101IocfgHW);
+        furi_hal_subghz_switches_init();
 
         // Go to sleep
         cc1101_shutdown(&furi_hal_spi_bus_handle_subghz);
@@ -178,7 +204,12 @@ void furi_hal_subghz_init(void) {
     }
 }
 
+bool cp0_subghz_ready(void) {
+    return furi_hal_subghz.state != SubGhzStateBroken && furi_hal_subghz.state != SubGhzStateInit;
+}
+
 void furi_hal_subghz_sleep(void) {
+    if(furi_hal_subghz.state == SubGhzStateBroken) return; /* no CC1101: nothing to do */
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
 
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
@@ -454,6 +485,26 @@ uint32_t furi_hal_subghz_set_frequency(uint32_t value) {
     return real_frequency;
 }
 
+/* Antenna switch lines as the Cap configuration gives them. They are only
+ * driven once the CC1101 answered (furi_hal_subghz_init). GDO2 is used as a
+ * switch line on the official Cap; otherwise it is left high impedance. */
+static void furi_hal_subghz_switches_init(void) {
+    const Cp0CapConfig* cap = cp0_cap_active();
+    const bool gdo2_switch = cap->antenna != Cp0CapAntennaNone && cap->ant_sw1 == CP0_CAP_PIN_GDO2;
+    if(cap->antenna != Cp0CapAntennaNone) {
+        furi_hal_gpio_write(&gpio_rf_sw_0, false);
+        furi_hal_gpio_init(&gpio_rf_sw_0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
+        if(!gdo2_switch) {
+            furi_hal_gpio_write(&cp0_subghz_rf_sw_1, false);
+            furi_hal_gpio_init(&cp0_subghz_rf_sw_1, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
+        }
+    }
+    cc1101_write_reg(
+        &furi_hal_spi_bus_handle_subghz,
+        CC1101_IOCFG2,
+        gdo2_switch ? CC1101IocfgHW : CC1101IocfgHighImpedance);
+}
+
 /* The Cap's antenna switch is not wired like the Flipper's. RF_SW0 is G14
  * and RF_SW1 is GDO2 (IOCFG2 0x2F = low, 0x6F = high), following
  * CardputerZero/Cap-CC1101-SubG-Chat antennaSelection():
@@ -467,11 +518,17 @@ uint32_t furi_hal_subghz_set_frequency(uint32_t value) {
  * re-checked before each RSSI read, since the analyzer retunes the chip
  * directly. */
 static void furi_hal_subghz_write_switches(bool sw0, bool sw1) {
+    const Cp0CapConfig* cap = cp0_cap_active();
+    if(cap->antenna == Cp0CapAntennaNone) return;
     furi_hal_gpio_write(&gpio_rf_sw_0, sw0);
-    cc1101_write_reg(
-        &furi_hal_spi_bus_handle_subghz,
-        CC1101_IOCFG2,
-        sw1 ? (CC1101IocfgHW | CC1101_IOCFG_INV) : CC1101IocfgHW);
+    if(cap->ant_sw1 == CP0_CAP_PIN_GDO2) {
+        cc1101_write_reg(
+            &furi_hal_spi_bus_handle_subghz,
+            CC1101_IOCFG2,
+            sw1 ? (CC1101IocfgHW | CC1101_IOCFG_INV) : CC1101IocfgHW);
+    } else {
+        furi_hal_gpio_write(&cp0_subghz_rf_sw_1, sw1);
+    }
 }
 
 static FuriHalSubGhzPath furi_hal_subghz_path_for(uint32_t frequency) {
@@ -481,6 +538,17 @@ static FuriHalSubGhzPath furi_hal_subghz_path_for(uint32_t frequency) {
 }
 
 static void furi_hal_subghz_path_switches(FuriHalSubGhzPath path, bool* sw0, bool* sw1) {
+    const Cp0CapConfig* cap = cp0_cap_active();
+    if(cap->antenna == Cp0CapAntennaCustom) {
+        Cp0CapBand band = path == FuriHalSubGhzPath315 ? Cp0CapBand315 :
+                          path == FuriHalSubGhzPath433 ? Cp0CapBand433 :
+                          path == FuriHalSubGhzPath868 ? Cp0CapBand868 :
+                                                         Cp0CapBandCount;
+        if(band == Cp0CapBandCount) furi_crash("SubGhz: Incorrect path during set.");
+        *sw0 = cap->ant_band[band] & 1u;
+        *sw1 = (cap->ant_band[band] >> 1) & 1u;
+        return;
+    }
     if(path == FuriHalSubGhzPath433) {
         *sw0 = true;
         *sw1 = false;
@@ -548,6 +616,7 @@ static void furi_hal_subghz_capture_edge(void* context, bool level, uint32_t dur
 }
 
 void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void* context) {
+    if(furi_hal_subghz.state == SubGhzStateBroken) return; /* no CC1101 */
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
     furi_check(callback);
 
@@ -573,6 +642,7 @@ void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void*
 }
 
 void furi_hal_subghz_stop_async_rx(void) {
+    if(furi_hal_subghz.state == SubGhzStateBroken) return; /* no CC1101 */
     furi_check(furi_hal_subghz.state == SubGhzStateAsyncRx);
     furi_hal_subghz.state = SubGhzStateIdle;
 
@@ -697,6 +767,7 @@ static size_t furi_hal_subghz_async_tx_refill(void* context, Cp0Pulse* buffer, s
 }
 
 bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void* context) {
+    if(furi_hal_subghz.state == SubGhzStateBroken) return false; /* no CC1101 */
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
     furi_check(callback);
 
@@ -739,6 +810,7 @@ bool furi_hal_subghz_is_async_tx_complete(void) {
 }
 
 void furi_hal_subghz_stop_async_tx(void) {
+    if(furi_hal_subghz.state == SubGhzStateBroken) return; /* no CC1101 */
     furi_check(furi_hal_subghz.state == SubGhzStateAsyncTx);
 
     // Shutdown radio

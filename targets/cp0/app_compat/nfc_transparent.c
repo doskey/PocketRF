@@ -14,6 +14,7 @@
 #include <cp0_nfc.h>
 #include <cp0_platform.h>
 #include <cp0_spi.h>
+#include <cp0_gpio_ext.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -89,6 +90,7 @@ void digital_sequence_clear(DigitalSequence* sequence) {
  * the first test). Without /dev/gpiomem the reader never sees an edge. */
 struct SignalReader {
     const GpioPin* pin;
+    int line; /* SoC line behind pin, set when the line is requested */
     uint32_t size;
     GpioPull pull;
     SignalReaderPolarity polarity;
@@ -184,12 +186,18 @@ static int cp0_sr_request(SignalReader* instance) {
         FURI_LOG_E(TAG, "signal reader: /dev/gpiomem is not available");
         return -1;
     }
+    /* the NFC IRQ is a Cap role pin: its line comes from the Cap configuration */
+    instance->line = cp0_gpio_soc_line(instance->pin);
+    if(instance->line < 0) {
+        FURI_LOG_E(TAG, "signal reader: pin has no SoC line");
+        return -1;
+    }
     const char* path = getenv("POCKETRF_GPIOCHIP");
     int chip = open(path ? path : "/dev/gpiochip0", O_RDWR | O_CLOEXEC);
     if(chip < 0) return -1;
     struct gpio_v2_line_request req;
     memset(&req, 0, sizeof(req));
-    req.offsets[0] = instance->pin->pin;
+    req.offsets[0] = instance->line;
     req.num_lines = 1;
     strncpy(req.consumer, "pocketrf-sigread", sizeof(req.consumer) - 1);
     uint64_t flags = GPIO_V2_LINE_FLAG_INPUT;
@@ -200,7 +208,7 @@ static int cp0_sr_request(SignalReader* instance) {
     int err = errno;
     close(chip);
     if(ret < 0) {
-        FURI_LOG_E(TAG, "signal reader: request G%u failed: %s", instance->pin->pin, strerror(err));
+        FURI_LOG_E(TAG, "signal reader: request G%d failed: %s", instance->line, strerror(err));
         return -1;
     }
     return req.fd;
@@ -218,7 +226,7 @@ void signal_reader_start(SignalReader* instance, SignalReaderCallback callback, 
     instance->t0_ns = cp0_sr_now_ns();
     instance->level = false;
     if(instance->fd >= 0) {
-        instance->level = (instance->regs[CP0_GPIO_GPLEV0] >> instance->pin->pin) & 1U;
+        instance->level = (instance->regs[CP0_GPIO_GPLEV0] >> instance->line) & 1U;
         cp0_sr_watch_start(instance);
     }
     instance->next_sample = 0;
@@ -329,7 +337,7 @@ static void* cp0_sr_watch_thread(void* arg) {
 static void cp0_sr_watch_start(SignalReader* instance) {
     if(cp0_sr_watch.started) return;
     cp0_sr_watch.regs = instance->regs;
-    cp0_sr_watch.mask = 1U << instance->pin->pin;
+    cp0_sr_watch.mask = 1U << instance->line;
     atomic_store(&cp0_sr_watch.head, 0);
     atomic_store(&cp0_sr_watch.tail, 0);
     atomic_store(&cp0_sr_watch.missed, 0);

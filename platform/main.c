@@ -4,6 +4,7 @@
 #include <flipper.h>
 #include <cp0_platform.h>
 #include <cp0_expansion_stub.h>
+#include <cp0_cap.h>
 #include "cp0_io.h"
 #include "cp0_i18n.h"
 
@@ -98,6 +99,7 @@ static int32_t init_task(void* context) {
     FURI_LOG_I(TAG, "starting services");
     flipper_init();
     cp0_expansion_stub_init(); /* RECORD_EXPANSION for WiFi apps */
+    cp0_cap_app_autostart(); /* first start: which Cap is attached? */
     furi_background(); /* reaps finished threads, never returns */
     return 0;
 }
