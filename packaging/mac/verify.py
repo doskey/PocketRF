@@ -36,7 +36,8 @@ def main(out):
         env = {k: v for k, v in os.environ.items() if not k.startswith('POCKETRF_')}
         env.update(POCKETRF_DISPLAY='headless', POCKETRF_SCRIPT='input.txt', POCKETRF_LOG_LEVEL='info',
                    POCKETRF_HOME=str(root/'home'), POCKETRF_RESOURCES=RESOURCES, POCKETRF_BT='0',
-                   POCKETRF_NO_RT='1', POCKETRF_CAP_POWER='0', POCKETRF_NFC_OVERLAY='0',
+                   POCKETRF_NO_RT='1', POCKETRF_CAP_POWER='0', POCKETRF_CAP_PROFILE='none',
+                   POCKETRF_NFC_OVERLAY='0',
                    POCKETRF_SPI_NFC='/dev/null', POCKETRF_SPI_SUBGHZ='/dev/null',
                    POCKETRF_GPIOCHIP='/dev/null', POCKETRF_AUDIO_DEVICE='null', POCKETRF_USB_CLI='0')
         result = subprocess.run([BINARY], cwd=root, env=env, text=True, errors='replace',

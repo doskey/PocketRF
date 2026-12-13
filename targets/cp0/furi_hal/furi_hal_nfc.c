@@ -1,6 +1,7 @@
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
+#include <cp0_cap_config.h>
 #include <lib/drivers/st25r3916.h>
 
 #include <furi.h>
@@ -240,6 +241,13 @@ FuriHalNfcError furi_hal_nfc_init(void) {
 
     furi_hal_nfc_event_init();
     furi_hal_nfc_event_start();
+
+    if(!cp0_cap_nfc_enabled()) {
+        /* no ST25R3916 in the Cap configuration: leave its lines alone */
+        FURI_LOG_I(TAG, "No NFC chip configured (Settings > Cap pins)");
+        furi_hal_nfc_event_stop();
+        return FuriHalNfcErrorCommunication;
+    }
 
     do {
         error = furi_hal_nfc_acquire();

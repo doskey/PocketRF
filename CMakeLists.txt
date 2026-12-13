@@ -254,7 +254,7 @@ set(POCKETRF_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext
 execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_apps.py
         --upstream ${UP} --appdir ${UP}/applications --appdir ${CP0}/apps
-        "--apps=${POCKETRF_APPS},cp0_help,cp0_language" "--skip=${POCKETRF_SKIP_APPS}" --out ${GEN}
+        "--apps=${POCKETRF_APPS},cp0_help,cp0_language,cp0_cap" "--skip=${POCKETRF_SKIP_APPS}" --out ${GEN}
     RESULT_VARIABLE GEN_RESULT)
 if(NOT GEN_RESULT EQUAL 0)
     message(FATAL_ERROR "gen_apps.py failed")
@@ -465,6 +465,11 @@ option(POCKETRF_PACKS "App packs as native plugins (target pocketrf_packs)" ON)
 if(POCKETRF_PACKS)
     include(cmake/packs.cmake)
 endif()
+
+# Cap pin configuration (parser and checks; no hardware)
+add_executable(cap_config_test tests/cap_config_test.c targets/cp0/furi_hal/cp0_cap_config.c)
+target_include_directories(cap_config_test PRIVATE ${CP0}/inc)
+add_test(NAME cap_config COMMAND cap_config_test)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)

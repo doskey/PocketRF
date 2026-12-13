@@ -9929,3 +9929,232 @@ msgstr "撤销"
 #: upstream/applications/system/subghz_raw_editor/src/view.c:490
 msgid "No RAM to zoom out\nMove sideways"
 msgstr "内存不足无法缩小\n请左右移动"
+
+# ---- Settings > Cap Pins (targets/cp0/apps/cap) ----
+
+msgid "Cap Pins"
+msgstr "Cap 管脚"
+
+msgid "Which Cap is attached?"
+msgstr "装的是哪种 Cap?"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Official CC1101 Cap"
+msgstr "官方 CC1101 Cap"
+
+msgid "Third-party Cap"
+msgstr "第三方 Cap"
+
+msgid "No Cap"
+msgstr "没有 Cap"
+
+msgid "3.3V logic only. Wrong\npins can damage it.\nIs it 3.3V logic?"
+msgstr "仅支持 3.3V 逻辑,\n接错管脚可能损坏。\n是 3.3V 逻辑吗?"
+
+msgctxt "cp0_cap"
+msgid "Yes"
+msgstr "是"
+
+msgid "Save and restart?"
+msgstr "保存并重启?"
+
+msgid "PocketRF restarts\nand checks the Cap."
+msgstr "PocketRF 将重启\n并检测 Cap。"
+
+msgid "Can't save"
+msgstr "无法保存"
+
+msgid "Not saved"
+msgstr "未保存"
+
+msgid "Could not write\nthe Cap settings."
+msgstr "无法写入\nCap 设置。"
+
+msgid "5V output on?"
+msgstr "打开 5V 输出?"
+
+msgid "3.3V-only parts on\nthe 5V pin will burn."
+msgstr "只耐 3.3V 的器件\n接 5V 会烧毁。"
+
+msgid "Turn on"
+msgstr "打开"
+
+msgid "Cap left off"
+msgstr "Cap 未上电"
+
+msgid "The last Cap check\ndid not finish.\nCheck the pins."
+msgstr "上次 Cap 检测\n没有完成。\n请检查管脚。"
+
+msgid "CC1101 CS"
+msgstr "CC1101 片选"
+
+msgid "Antenna"
+msgstr "天线开关"
+
+msgid "Switch SW0"
+msgstr "开关 SW0"
+
+msgid "Switch SW1"
+msgstr "开关 SW1"
+
+msgid "NFC (CS G22)"
+msgstr "NFC (片选 G22)"
+
+msgid "Power pin"
+msgstr "电源管脚"
+
+msgid "Power on ="
+msgstr "上电电平"
+
+msgid "5V output"
+msgstr "5V 输出"
+
+msgid "Check and save"
+msgstr "检查并保存"
+
+msgid "Official"
+msgstr "官方"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Low"
+msgstr "低"
+
+msgid "High"
+msgstr "高"
+
+msgid "Cap: official CC1101"
+msgstr "Cap: 官方 CC1101"
+
+msgid "Cap: third-party"
+msgstr "Cap: 第三方"
+
+msgid "Cap: none"
+msgstr "Cap: 无"
+
+msgid "Cap: not set up"
+msgstr "Cap: 未设置"
+
+msgid "Last check stopped."
+msgstr "上次检测中断。"
+
+msgid "Cap left off."
+msgstr "Cap 未上电。"
+
+msgid "Sub-GHz: OK"
+msgstr "Sub-GHz: 正常"
+
+msgid "NFC: OK"
+msgstr "NFC: 正常"
+
+msgid "Sub-GHz: no CC1101 found"
+msgstr "Sub-GHz: 找不到 CC1101"
+
+msgid "NFC: no ST25R3916 found"
+msgstr "NFC: 找不到 ST25R3916"
+
+msgid "Sub-GHz: not started"
+msgstr "Sub-GHz: 未启动"
+
+msgid "NFC: not started"
+msgstr "NFC: 未启动"
+
+msgid "Sub-GHz: off"
+msgstr "Sub-GHz: 关"
+
+msgid "NFC: off"
+msgstr "NFC: 关"
+
+#, c-format
+msgid "G%d is held high"
+msgstr "G%d 被拉高"
+
+#, c-format
+msgid "G%d is held low"
+msgstr "G%d 被拉低"
+
+#, c-format
+msgid "G%d is in use"
+msgstr "G%d 已被占用"
+
+msgid "by the board."
+msgstr "(由板卡驱动)"
+
+msgid "by the system."
+msgstr "(被系统占用)"
+
+msgid "G22: NFC chip select"
+msgstr "G22: NFC 片选"
+
+msgid "until C0 restarts."
+msgstr "重启 C0 后释放。"
+
+msgid "PINS"
+msgstr "管脚"
+
+#, c-format
+msgid "CC1101 CS: %s"
+msgstr "CC1101 片选: %s"
+
+#, c-format
+msgid "GDO0: %s"
+msgstr "GDO0: %s"
+
+#, c-format
+msgid "Switch SW0: %s"
+msgstr "开关 SW0: %s"
+
+#, c-format
+msgid "Switch SW1: %s"
+msgstr "开关 SW1: %s"
+
+#, c-format
+msgid "NFC CS: %s"
+msgstr "NFC 片选: %s"
+
+#, c-format
+msgid "NFC IRQ: %s"
+msgstr "NFC 中断: %s"
+
+#, c-format
+msgid "Power pin: %s"
+msgstr "电源管脚: %s"
+
+msgid "5V output: On"
+msgstr "5V 输出: 开"
+
+msgid "5V output: Off"
+msgstr "5V 输出: 关"
+
+#, c-format
+msgid "iButton: %s"
+msgstr "iButton: %s"
+
+msgid "The board must use\n3.3V logic."
+msgstr "板卡必须是\n3.3V 逻辑。"
+
+#, c-format
+msgid "%s is used twice."
+msgstr "%s 被重复使用。"
+
+#, c-format
+msgid "%s is not allowed."
+msgstr "%s 不能使用。"
+
+msgid "G22 is the NFC\nchip select."
+msgstr "G22 是 NFC\n片选。"
+
+msgid "Sub-GHz needs\nCS and GDO0."
+msgstr "Sub-GHz 需要\n片选和 GDO0。"
+
+msgid "NFC needs an\nIRQ pin."
+msgstr "NFC 需要\n中断管脚。"
+
+msgid "Set the antenna\nswitch pins."
+msgstr "请设置天线\n开关管脚。"
+
+msgid "GDO2 needs Sub-GHz."
+msgstr "GDO2 需要 Sub-GHz。"

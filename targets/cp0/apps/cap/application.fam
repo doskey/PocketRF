@@ -1,0 +1,10 @@
+App(
+    appid="cp0_cap",
+    name="Cap Pins",
+    apptype=FlipperAppType.SETTINGS,
+    entry_point="cp0_cap_app",
+    requires=["gui"],
+    stack_size=2 * 1024,
+    order=6,
+    sources=["*.c"],
+)

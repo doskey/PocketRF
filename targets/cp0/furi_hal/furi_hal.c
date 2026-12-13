@@ -52,7 +52,9 @@ void furi_hal_init(void) {
     STEP(furi_hal_usb_init);
     STEP(cp0_cap_power_on);
     STEP(furi_hal_subghz_init);
-    STEP(furi_hal_nfc_init);
+    FURI_LOG_I(TAG, "init furi_hal_nfc_init");
+    const bool nfc_ok = furi_hal_nfc_init() == FuriHalNfcErrorNone;
+    cp0_cap_probe_finish(cp0_subghz_ready(), nfc_ok);
     FURI_LOG_I(TAG, "Init OK");
 }
 

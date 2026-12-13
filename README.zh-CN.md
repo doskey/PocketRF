@@ -68,22 +68,38 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 ## 硬件要求
 
 - M5Stack Cardputer Zero（C0），使用原厂 Linux 系统。
-- Sub-GHz 和 NFC 需要 **Cap CC1101** 模块（CC1101 + ST25R3916）。没有这个模块时，Sub-GHz 和 NFC 显示"未连接模块"，其他功能照常可用。
+- Sub-GHz 和 NFC 需要 **Cap CC1101** 模块（CC1101 + ST25R3916），或使用同款芯片的第三方 Cap（见 [Cap 设置](#cap-设置)）。没有这类模块时，Sub-GHz 和 NFC 显示"未连接模块"，其他功能照常可用。
 
 ### 引脚和实现方式
 
 | 功能 | 硬件 | 实现方式 |
 |---|---|---|
-| Sub-GHz | Cap CC1101（CC1101 接 `/dev/spidev0.1`，GDO0 G15，射频开关 G14） | 上游 CC1101 驱动，异步接收靠 GPIO 边沿捕获，异步发射靠实时脉冲线程 |
+| Sub-GHz | Cap CC1101（CC1101 接 `/dev/spidev0.1`，GDO0 G15，射频开关 G14；其他 Cap 见 设置 → Cap 管脚） | 上游 CC1101 驱动，异步接收靠 GPIO 边沿捕获，异步发射靠实时脉冲线程 |
 | NFC | Cap CC1101（ST25R3916 接 `/dev/spidev0.2`，IRQ G23） | 上游 ST25R3916 驱动 |
 | 红外 | 内置红外（发射 G12，接收 G13） | LIRC（`/dev/lirc*`），备用 GPIO |
-| iButton | G22 上的 1-Wire | GPIO，模拟用实时线程 |
+| iButton | 没有 Cap 时用 G22 上的 1-Wire（设置 → Cap 管脚） | GPIO，模拟用实时线程 |
 | BadUSB、U2F、USB 串口、USB 遥控 | USB-C（设备模式） | configfs gadget `pocketrf`（HID、ACM） |
 | 蓝牙（手机 App、蓝牙遥控、BLE 版 BadUSB） | 内置 BLE | 通过 D-Bus 调用 BlueZ（GATT 应用、广播、配对代理） |
 | GPIO、UART 桥、I2C | Grove / GPIO 排针 | gpiochip、termios、i2c-dev |
 | 125 kHz RFID | 无 | 未移植 |
 
-启动时会给 Cap 上电（G26，5 V 输出）并加载 NFC 的设备树覆盖层。退出后两者都保持不变：屏幕和 Cap 共用 SPI0 和 3.3 V 电源，断开会让屏幕反色或卡住。退出时会恢复 UART 引脚功能，并按板子的屏幕固件重新发送屏幕反色设置（和 Cap 初始化之后一样）。Cap 不支持热插拔，请关机后再更换。没有 Cap 时，Sub-GHz 和 NFC 显示正常的"未连接模块"界面。
+### Cap 设置
+
+第一次启动时，PocketRF 会问装的是哪种 Cap：官方 CC1101 Cap、第三方 Cap，还是没有 Cap。回答之前，Cap 接口上的任何管脚都不会上电或被驱动。之后可以在 **设置 → Cap 管脚** 里修改；设置保存在 `~/.pocketrf/int/cap.conf`，保存后 PocketRF 会自动重启生效。
+
+第三方 Cap 必须使用同款芯片（Sub-GHz 用 CC1101，NFC 用 ST25R3916），且为 3.3 V 逻辑。可以设置：CC1101 片选（G7，或由 PocketRF 驱动的其他管脚）、GDO0、天线开关（无、官方接法，或两根管脚加每个频段的电平）、NFC 中断（NFC 片选固定为 G22）、可选的电源使能管脚及其有效电平、5 V 输出（默认关闭）以及 iButton 管脚。可选管脚为 G7（只能做 CC1101 片选）、G14、G15、G22、G23、G26；内部 I2C（G2/G3）、SPI 和红外管脚不能选。
+
+为防止烧坏板卡，PocketRF 会：
+
+- 拒绝同一管脚被用两次的配置；
+- 驱动任何管脚之前，先分别开上拉和下拉读一次，若板卡把它固定在相反电平就不驱动；
+- 上电后检查芯片 ID，芯片不应答的那一路射频直接关闭（都不应答就给 Cap 断电），CC1101 应答之前绝不发射；
+- 如果上次检测过程中 PocketRF 中断了，下次启动时不给 Cap 上电；
+- 禁止其他应用（GPIO、WiFi 类应用）使用 Cap 占用的管脚。
+
+软件无法测量电压：给第三方板卡上电前，请自己确认接线和逻辑电平。新配置的首次检测结果会在重启后显示，也可以在 **状态** 里查看。
+
+使用官方 Cap 时，启动会打开 G26（电源）和 5 V 输出，并加载 NFC 的设备树覆盖层。退出后两者都保持不变：屏幕和 Cap 共用 SPI0 和 3.3 V 电源，断开会让屏幕反色或卡住。退出时会恢复 UART 引脚功能，并按板子的屏幕固件重新发送屏幕反色设置（和 Cap 初始化之后一样）。Cap 不支持热插拔，请关机后再更换。没有 Cap 时，Sub-GHz 和 NFC 显示正常的"未连接模块"界面。
 
 ## 安装
 
@@ -166,6 +182,7 @@ Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 | `POCKETRF_LOG_LEVEL` | 已保存的设置 | 本次运行的日志级别：`trace`、`debug`、`info`、`warn`、`error` |
 | `POCKETRF_REGION` | 未设置（不限制） | `EU`/`US`/`JP` 把 Sub-GHz 限制在该地区的频段规划内 |
 | `POCKETRF_CAP_POWER` | `1` | `0` 不控制 Cap 电源 |
+| `POCKETRF_CAP_PROFILE` | `int/cap.conf` | 本次运行改用 `official` 或 `none`（测试、恢复用） |
 | `POCKETRF_NFC_OVERLAY` | `1` | `0` 不加载 `spi0-spidev2-gpio22-overlay` 覆盖层 |
 | `POCKETRF_SPI_SUBGHZ` / `POCKETRF_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap 的 SPI 设备 |
 | `POCKETRF_SPI_MAX_HZ` | | SPI 时钟上限 |
@@ -210,7 +227,7 @@ Flipper 的字体只有 ASCII。它们画不了的 UTF-8 文字（文件名和�
 - Sub-GHz：发射时序由 Linux 实时线程产生，抖动在几十微秒级，常见 OOK/2-FSK 遥控没问题。
 - 滚动码密钥库：Unleashed 自带的厂商密钥库（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全芯片的密钥加密的，C0 上无法解密，所以 KeeLoq 等滚动码遥控不显示厂商名，也不能用解出的密钥发送。明文的用户密钥库（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常读取。
 - iButton：Dallas 钥匙模拟以 1 ms 轮询响应复位，可能不稳定；读取和 Cyfral/Metakom 效果更好。
-- iButton 使用 G22（EXT 第 5 脚），而 CC1101/NFC Cap 用 G22 做 NFC 片选，所以只有不装这个 Cap 时 iButton 才能用。
+- iButton 使用 设置 → Cap 管脚 里设定的管脚：没有 Cap 时为 G22（EXT 第 5 脚）。官方 Cap 用 G22 做 NFC 片选，所以装官方 Cap 时 iButton 关闭。
 - USB 串口无法获取主机的波特率和 DTR（ACM gadget 的限制）。
 - 蓝牙：和 Flipper 上一样，蓝牙设置在离开蓝牙设置界面时生效。配对信息由 BlueZ 保存，不在 Flipper 的密钥文件里；没有射频测试模式。
 

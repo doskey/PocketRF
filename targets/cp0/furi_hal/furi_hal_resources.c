@@ -7,10 +7,15 @@
  *   Flipper PB3 (SCK)   -> G11  EXT pin 7     Flipper TX        -> G14  EXT pin 12
  *   Flipper PA4 (CS)    -> G7   EXT pin 13    Flipper RX        -> G15  EXT pin 14
  *   Flipper PB2         -> G22  EXT pin 5     Flipper PC3       -> G26  EXT pin 1
- * Cap CC1101 uses G15 (GDO0), G14 (RF_SW0), G26 (Cap power), G22 (NFC CS), G23 (NFC IRQ).
+ * The Cap's signals are role pins (CAP below): the lines behind them come from
+ * the Cap configuration (Settings > Cap pins, cp0_cap_config.h). The official
+ * CC1101 Cap uses G15 (GDO0), G14 (RF_SW0), G26 (Cap power), G22 (NFC CS) and
+ * G23 (NFC IRQ); while a Cap uses a line, the EXT pin entries below cannot
+ * drive it.
  */
 #include <furi_hal_resources.h>
 #include <cp0_gpio.h>
+#include <cp0_cap_config.h>
 #include <furi.h>
 #include <string.h>
 #include <strings.h>
@@ -19,15 +24,16 @@
 #define BUTTON(key)  {.port = &cp0_gpio_chip_buttons, .pin = (key)}
 #define ABSENT       {.port = &cp0_gpio_chip_absent, .pin = 0}
 #define SPI_CS(dev)  {.port = &cp0_gpio_chip_spi_cs, .pin = (dev)}
+#define CAP(role)    {.port = &cp0_gpio_chip_cap, .pin = (role)}
 
 const GpioPin gpio_swdio = ABSENT;
 const GpioPin gpio_swclk = ABSENT;
 
 const GpioPin gpio_vibro = ABSENT;
-const GpioPin gpio_ibutton = SOC(22); /* DIY 1-Wire probe on EXT pin 5 */
+const GpioPin gpio_ibutton = CAP(Cp0CapRoleIbutton); /* DIY 1-Wire probe, G22 without a Cap */
 
-const GpioPin gpio_cc1101_g0 = SOC(15);
-const GpioPin gpio_rf_sw_0 = SOC(14);
+const GpioPin gpio_cc1101_g0 = CAP(Cp0CapRoleGdo0);
+const GpioPin gpio_rf_sw_0 = CAP(Cp0CapRoleAntSw0);
 
 /* SPI chip selects belong to the kernel spidev devices (furi_hal_spi_config.c) */
 const GpioPin gpio_subghz_cs = SPI_CS(0);
@@ -62,7 +68,7 @@ const GpioPin gpio_ext_pa4 = SOC(7);
 const GpioPin gpio_ext_pa6 = SOC(9);
 const GpioPin gpio_ext_pa7 = SOC(10);
 
-const GpioPin gpio_nfc_irq_rfid_pull = SOC(23);
+const GpioPin gpio_nfc_irq_rfid_pull = CAP(Cp0CapRoleNfcIrq);
 const GpioPin gpio_rfid_carrier_out = ABSENT;
 const GpioPin gpio_rfid_data_in = ABSENT;
 const GpioPin gpio_rfid_carrier = ABSENT;

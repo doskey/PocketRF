@@ -94,24 +94,57 @@ GPLv3); you use it at your own risk.
 ## Hardware
 
 - M5Stack Cardputer Zero (C0) with its stock Linux image.
-- For Sub-GHz and NFC: the **Cap CC1101** module (CC1101 + ST25R3916). Without
-  it, Sub-GHz and NFC show their "no module" screens and the rest works.
+- For Sub-GHz and NFC: the **Cap CC1101** module (CC1101 + ST25R3916), or a
+  third-party Cap with the same chips (see [Cap setup](#cap-setup)). Without
+  one, Sub-GHz and NFC show their "no module" screens and the rest works.
 
 ### Pins and backends
 
 | Feature | Hardware | Backend |
 |---|---|---|
-| Sub-GHz | Cap CC1101 (CC1101 on `/dev/spidev0.1`, GDO0 G15, RF switch G14) | upstream CC1101 driver, async RX by GPIO edge capture, async TX by a realtime pulse thread |
+| Sub-GHz | Cap CC1101 (CC1101 on `/dev/spidev0.1`, GDO0 G15, RF switch G14; other Caps: Settings → Cap Pins) | upstream CC1101 driver, async RX by GPIO edge capture, async TX by a realtime pulse thread |
 | NFC | Cap CC1101 (ST25R3916 on `/dev/spidev0.2`, IRQ G23) | upstream ST25R3916 driver |
 | Infrared | built-in IR (TX G12, RX G13) | LIRC (`/dev/lirc*`), GPIO fallback |
-| iButton | 1-Wire on G22 | GPIO, realtime thread for emulation |
+| iButton | 1-Wire on G22 without a Cap (Settings → Cap Pins) | GPIO, realtime thread for emulation |
 | BadUSB, U2F, USB serial, USB remote | USB-C (device mode) | configfs gadget `pocketrf` (HID, ACM) |
 | Bluetooth (mobile app, Bluetooth remote, BadUSB over BLE) | built-in BLE | BlueZ over D-Bus (GATT application, advertisements, agent) |
 | GPIO, UART bridge, I2C | Grove / GPIO header | gpiochip, termios, i2c-dev |
 | 125 kHz RFID | none | left out |
 
-The Cap is powered on at start (G26, 5 V out) and the NFC overlay is loaded.
-Both stay after exit: the LCD shares SPI0 and the Cap's 3.3 V rail, and dropping
+### Cap setup
+
+On the first start PocketRF asks which Cap is attached: the official CC1101
+Cap, a third-party Cap, or none. Until you answer, nothing on the Cap
+connector is powered or driven. Change it later in **Settings → Cap Pins**;
+the choice is saved in `~/.pocketrf/int/cap.conf` and takes effect when
+PocketRF restarts (it does so after saving).
+
+A third-party Cap must use the same chips (CC1101 for Sub-GHz, ST25R3916 for
+NFC) and 3.3 V logic. You choose the CC1101 chip select (G7, or another line
+that PocketRF drives), GDO0, the antenna switch (none, the official wiring, or
+two lines with a level pair per band), the NFC IRQ (the NFC chip select is
+always G22), an optional power-enable line and its level, the 5 V output (off
+unless you turn it on) and the iButton line. Usable lines are G7 (CC1101 chip
+select only), G14, G15, G22, G23 and G26; the internal I2C (G2/G3), SPI and IR
+lines cannot be chosen.
+
+To protect the board, PocketRF:
+
+- refuses a configuration that uses a line twice;
+- reads every line it is about to drive with the pull-up and then the
+  pull-down, and leaves it alone if the board holds it at the other level;
+- checks the chip IDs after power-up, switches off a radio whose chip does not
+  answer (and the Cap, if none answers), and never transmits before the
+  CC1101 has answered;
+- starts with the Cap off if it stopped during the previous check;
+- keeps other apps (GPIO, WiFi apps) off the lines the Cap uses.
+
+Software cannot measure voltages: check the wiring and the logic level of a
+third-party board before you power it. The result of the first check of a new
+configuration is shown after the restart and under **Status**.
+
+With the official Cap, G26 (power) and the 5 V output are switched on at start
+and the NFC overlay is loaded. Both stay after exit: the LCD shares SPI0 and the Cap's 3.3 V rail, and dropping
 them leaves the panel colour-inverted or frozen. On exit the UART pin functions
 are restored and the LCD's inversion mode is re-sent from the board's panel
 firmware (as after Cap setup). Caps are not hot-swappable:
@@ -248,6 +281,7 @@ termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 fr
 | `POCKETRF_LOG_LEVEL` | saved setting | `trace`, `debug`, `info`, `warn`, `error` for this run |
 | `POCKETRF_REGION` | unset (no restriction) | `EU`/`US`/`JP` limits Sub-GHz to that band plan |
 | `POCKETRF_CAP_POWER` | `1` | `0` leaves Cap power alone |
+| `POCKETRF_CAP_PROFILE` | `int/cap.conf` | `official` or `none` for this run (tests, recovery) |
 | `POCKETRF_NFC_OVERLAY` | `1` | `0` skips loading the `spi0-spidev2-gpio22-overlay` overlay |
 | `POCKETRF_SPI_SUBGHZ` / `POCKETRF_SPI_NFC` | `/dev/spidev0.1` / `/dev/spidev0.2` | Cap SPI devices |
 | `POCKETRF_SPI_MAX_HZ` | | SPI clock cap |
@@ -352,8 +386,8 @@ Known limits:
   read normally.
 - iButton: Dallas key emulation answers resets from a 1 ms poll and may be
   unreliable; reading and Cyfral/Metakom work better.
-- iButton uses G22 (EXT pin 5), which the CC1101/NFC Cap uses as the NFC
-  chip select, so iButton works only without that Cap.
+- iButton uses the line set in Settings → Cap Pins: G22 (EXT pin 5) without
+  a Cap. With the official Cap G22 is the NFC chip select, so iButton is off.
 - USB serial cannot see the host's baud rate or DTR (ACM gadget limit).
 - Bluetooth: as on the Flipper, the Bluetooth setting takes effect when you
   leave the Bluetooth settings screen. Bonds are stored by BlueZ, not in the Flipper key file; radio
