@@ -1,9 +1,11 @@
-/* 125 kHz RFID: no hardware on CardputerZero (iButton uses its comparator API)
- * Placeholder: this subsystem is not wired to CardputerZero hardware yet, so
- * every call reports "not available" (false / 0 / NULL) and apps show their
- * normal "no device" paths. Replaced module by module in later phases. */
+/* 125 kHz RFID: CardputerZero has no 125 kHz front end. The timer/comparator
+ * calls below stay inert (iButton uses the comparator API; app-pack tools that
+ * drive the coil directly find nothing). The 125 kHz RFID app goes through an
+ * external reader instead: the reader calls at the end, and the worker modes
+ * in targets/cp0/lfrfid. */
 #include <furi.h>
 #include <furi_hal_rfid.h>
+#include <cp0_lf.h>
 
 void furi_hal_rfid_init(void) {
 }
@@ -80,3 +82,32 @@ bool furi_hal_rfid_field_is_present(uint32_t* frequency) {
     return false;
 }
 
+
+bool furi_hal_rfid_reader_detect(void) {
+    return cp0_lf_detect() != Cp0LfReaderNone;
+}
+
+const char* furi_hal_rfid_reader_name(void) {
+    return cp0_lf_reader_name(cp0_lf_reader());
+}
+
+uint32_t furi_hal_rfid_reader_caps(void) {
+    uint32_t caps = cp0_lf_caps();
+    uint32_t out = 0;
+    if(caps & Cp0LfCanRead) out |= FuriHalRfidReaderCanRead;
+    if(caps & Cp0LfCanEmulate) out |= FuriHalRfidReaderCanEmulate;
+    if(caps & Cp0LfCanWriteT5577) out |= FuriHalRfidReaderCanWrite;
+    return out;
+}
+
+bool furi_hal_rfid_reader_can_read(const char* protocol_name) {
+    return cp0_lf_can_read_protocol(protocol_name);
+}
+
+bool furi_hal_rfid_reader_can_emulate(const char* protocol_name) {
+    return cp0_lf_can_emulate_protocol(protocol_name);
+}
+
+void furi_hal_rfid_reader_release(void) {
+    cp0_lf_release();
+}

@@ -12141,3 +12141,101 @@ msgstr "請設定天線\n開關腳位。"
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2 需要 Sub-GHz。"
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "無 125 kHz 讀卡機"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "請連接 Chameleon\nUltra (USB) 或\nUART 讀卡機(Cap 腳位)"
+
+msgid "Cannot emulate"
+msgstr "無法模擬"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "此讀卡機無法\n模擬這張卡"
+
+msgid "125 kHz UART reader"
+msgstr "125 kHz UART 讀卡機"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "要關閉嗎？\nPocketRF 將重新啟動。"
+
+msgid "Turn off"
+msgstr "關閉"
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "125 kHz 讀卡機: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "讀取 ASK (一般)"
+
+msgid "Exit to RFID Menu?"
+msgstr "退出到 RFID 選單?"
+
+msgid "Unsaved Tag"
+msgstr "未儲存的卡"
+
+msgid "Enter the data in hex"
+msgstr "輸入十六進位資料"
+
+msgid "Enter FC/ID"
+msgstr "輸入 FC/ID"
+
+msgid "Enter Hex Data"
+msgstr "輸入十六進位資料"
+
+msgid "Write Chips"
+msgstr "寫入晶片類型"
+
+msgid "Still Trying to Write..."
+msgstr "仍在嘗試寫入..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "請確認此卡\n可寫入且\n未加密保護"
+
+msgid "Don't move card"
+msgstr "勿移動卡片"
+
+msgid "Facility Code"
+msgstr "設施碼"
+
+msgid "Card Number"
+msgstr "卡號"
+
+msgid "Version"
+msgstr "版本"
+
+msgid "Region Code"
+msgstr "區域碼"
+
+msgid "Issue Level"
+msgstr "發卡級別"
+
+msgid "Credential"
+msgstr "憑證號"
+
+msgid "Reader TX pin"
+msgstr "讀卡機 TX 腳位"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX 接 %s，只用 3.3V。\n5V 模組 (RDM6300)\n需要分壓。"
+
+msgid "Shared pin"
+msgstr "共用腳位"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s 也被 Cap 或\niButton 使用。\n仍然使用嗎？"
+
+msgid "Use it"
+msgstr "使用"
+
+msgid "No 125 kHz coil"
+msgstr "沒有 125 kHz 線圈"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "此應用要驅動 F0\n自帶的 125 kHz 線圈，\nC0 沒有這個線圈。"

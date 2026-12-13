@@ -15072,3 +15072,474 @@ msgstr "Имя персонажа"
 
 msgid "Add target from AP list"
 msgstr "Добавить из списка AP"
+
+# ---- 125 kHz RFID app-pack apps ----
+
+msgid "Saved as"
+msgstr "Сохранено"
+
+msgid "Checking"
+msgstr "Проверка"
+
+msgid "Finding tag"
+msgstr "Поиск метки"
+
+#, c-format
+msgid "Reading key %u"
+msgstr "Чтение ключа %u"
+
+msgid "No tag found"
+msgstr "Метка не найдена"
+
+msgid "Hold it still, or it needs\na password - or it is not\nan ASK/Manchester tag"
+msgstr "Держите ровно; или нужен\nпароль, или это не\nметка ASK/Manchester"
+
+msgid "Password"
+msgstr "Пароль"
+
+#, c-format
+msgid "Sends %u, holds %u%s"
+msgstr "Шлет %u, хранит %u%s"
+
+msgid "LOCK"
+msgstr "ЗАМОК"
+
+msgid " - ON AIR"
+msgstr " - В ЭФИРЕ"
+
+#, c-format
+msgid "%u  empty%s"
+msgstr "%u  пусто%s"
+
+#, c-format
+msgid "%u  not a key%s"
+msgstr "%u  не ключ%s"
+
+#, c-format
+msgid "%u  not read"
+msgstr "%u  не прочитан"
+
+#, c-format
+msgid "quiet at %u"
+msgstr "молчит на %u"
+
+msgid "foreign block 0"
+msgstr "чужой блок 0"
+
+msgid "* not sent"
+msgstr "* не отправлено"
+
+msgid "Password of the tag"
+msgstr "Пароль метки"
+
+msgid "Try this password?"
+msgstr "Попробовать пароль?"
+
+msgid "If the tag has none,\nthis frame overwrites\nits block 0"
+msgstr "Если пароля нет,\nэтот кадр затрет\nблок 0"
+
+msgid "Try"
+msgstr "Пробовать"
+
+msgid "No password set"
+msgstr "Пароль не задан"
+
+msgid "Password confirmed"
+msgstr "Пароль подтвержден"
+
+msgid "Password untried"
+msgstr "Пароль не проверен"
+
+msgid "Forget password"
+msgstr "Забыть пароль"
+
+msgid "Enter password"
+msgstr "Ввести пароль"
+
+msgid "Lock tag"
+msgstr "Заблокировать"
+
+msgid "Unlock tag"
+msgstr "Разблокировать"
+
+msgid "No password"
+msgstr "Нет пароля"
+
+msgid "Enter one first - it is\nthe word the tag will\nask for"
+msgstr "Сначала введите его:\nэто слово, которое\nметка будет требовать"
+
+msgid "Untried password"
+msgstr "Непроверенный пароль"
+
+msgid "No tag has answered to\nit. If this one has none,\nblock 0 is overwritten"
+msgstr "Ни одна метка не ответила.\nЕсли у этой нет пароля,\nблок 0 будет затерт"
+
+msgid "Forget password?"
+msgstr "Забыть пароль?"
+
+msgid "The tag keeps its lock.\nOnly Flipper forgets,\nand cannot write it"
+msgstr "Замок на метке остается.\nЗабудет лишь прибор,\nзапись станет нельзя"
+
+msgid "Forget"
+msgstr "Забыть"
+
+msgid "Writing password"
+msgstr "Запись пароля"
+
+msgid "Checking password"
+msgstr "Проверка пароля"
+
+msgid "Turning lock on"
+msgstr "Включение замка"
+
+msgid "Checking lock"
+msgstr "Проверка замка"
+
+msgid "Turning lock off"
+msgstr "Снятие замка"
+
+msgid "Already locked"
+msgstr "Уже заблокирована"
+
+msgid "Unlock it first, or it\nwould take two words\nto write"
+msgstr "Сначала снимите замок,\nиначе запись займет\nдва слова"
+
+msgid "Not locked"
+msgstr "Не заблокирована"
+
+msgid "This tag already takes\nwrites without a\npassword"
+msgstr "Эта метка уже\nпринимает запись\nбез пароля"
+
+msgid "Locking"
+msgstr "Блокировка"
+
+msgid "No tag"
+msgstr "Нет метки"
+
+msgid "Nothing was changed.\nHold the tag still"
+msgstr "Ничего не изменено.\nДержите метку ровно"
+
+msgid "Nothing was changed.\nHold it still, or that\nis the wrong password"
+msgstr "Ничего не изменено.\nДержите ровно, или\nпароль неверный"
+
+msgid "Lock unconfirmed"
+msgstr "Замок не подтвержден"
+
+msgid "The tag may now need\nthis password. Do not\nforget it - check the tag"
+msgstr "Метке может теперь нужен\nэтот пароль. Не забудьте\nего, проверьте метку"
+
+msgid "Tag lost"
+msgstr "Метка потеряна"
+
+msgid "The lock was not turned\non, so the tag is still\nwritable. Block 7 changed"
+msgstr "Замок не включен,\nметка доступна для\nзаписи. Блок 7 изменен"
+
+msgid "Block 0 was sent but\nnothing read back.\nCheck the tag"
+msgstr "Блок 0 отправлен, но\nничего не прочитано.\nПроверьте метку"
+
+msgid "Block 7 would not read\nback, so the lock was\nleft off. It may hold it"
+msgstr "Блок 7 не читается,\nзамок не включен.\nВозможно, он записан"
+
+msgid "Block 7 holds a different\nword, so the lock was\nleft off. Try another"
+msgstr "В блоке 7 другое слово,\nзамок не включен.\nПопробуйте другое"
+
+msgid "Lock refused"
+msgstr "Замок отклонен"
+
+msgid "Unlock refused"
+msgstr "Снятие отклонено"
+
+msgid "Block 7 holds the word\nbut block 0 would not\nturn the lock on"
+msgstr "В блоке 7 есть слово,\nно блок 0 не включил\nзамок"
+
+msgid "Block 0 still asks for\na password. The tag\nrefused the change"
+msgstr "Блок 0 все еще\nтребует пароль. Метка\nотклонила изменение"
+
+msgid "Check tag"
+msgstr "Проверить метку"
+
+msgid "Write first key"
+msgstr "Записать ключ 1"
+
+msgid "Write second key"
+msgstr "Записать ключ 2"
+
+msgid "Write third key"
+msgstr "Записать ключ 3"
+
+msgid "Test tag"
+msgstr "Тест метки"
+
+msgid "Not a multiwriter tag"
+msgstr "Не метка multiwriter"
+
+msgid "Block 0 is not one of\nours. Writing replaces\nwhatever it holds"
+msgstr "Блок 0 не наш.\nЗапись заменит\nего содержимое"
+
+msgid "Hides later keys"
+msgstr "Скроет ключи"
+
+msgid "The tag broadcasts more\nkeys than this. They stay\nstored but go silent"
+msgstr "Метка шлет больше ключей.\nОни сохранятся,\nно перестанут звучать"
+
+msgid "Earlier keys missing"
+msgstr "Нет прежних ключей"
+
+msgid "Slots before this one are\nempty. The tag will send\ntheir contents as keys"
+msgstr "Прежние слоты пусты.\nМетка пошлет их\nсодержимое как ключи"
+
+msgid "Tag needs a password"
+msgstr "Нужен пароль"
+
+msgid "Enter it first, or this\nwrite will be refused"
+msgstr "Сначала введите его,\nиначе запись отклонят"
+
+msgid "Writing blocks"
+msgstr "Запись блоков"
+
+msgid "Reading back"
+msgstr "Чтение назад"
+
+msgid "Checking block 1"
+msgstr "Проверка блока 1"
+
+msgid "Checking block 2"
+msgstr "Проверка блока 2"
+
+msgid "Written!"
+msgstr "Записано!"
+
+msgid "Blocks were sent but\nnone read back.\nCheck the tag"
+msgstr "Блоки отправлены,\nно ни один не прочитан.\nПроверьте метку"
+
+msgid "Nothing was written.\nHold it still, or it\nneeds a password"
+msgstr "Ничего не записано.\nДержите ровно, или\nнужен пароль"
+
+#, c-format
+msgid "Block 0 came back as\n%08lX, not %08lX.\nKey count may be wrong"
+msgstr "Блок 0 вернулся как\n%08lX, не %08lX.\nЧисло ключей неверно?"
+
+#, c-format
+msgid "Block %u holds neither\nkey. That slot is now\nunreadable data"
+msgstr "В блоке %u нет\nни одного ключа. Слот\nтеперь не читается"
+
+msgid "Refused, tag moved"
+msgstr "Отклонено, сдвинута"
+
+msgid "Write refused"
+msgstr "Запись отклонена"
+
+msgid "Tag went quiet"
+msgstr "Метка замолчала"
+
+msgid "Blocks were sent; some\nwould not read back.\nCheck the tag"
+msgstr "Блоки отправлены;\nчасть не прочитана.\nПроверьте метку"
+
+msgid "Unsupported\nlfrfid protocol!"
+msgstr "Протокол LF RFID\nне поддерживается!"
+
+#, c-format
+msgid "Done - %u frames"
+msgstr "Готово - %u кадров"
+
+#, c-format
+msgid "No tag - %u frames"
+msgstr "Нет метки - %u кадров"
+
+#, c-format
+msgid "Listening %u/%u"
+msgstr "Прием %u/%u"
+
+msgid "Hold the tag still"
+msgstr "Держите метку ровно"
+
+msgid "Nothing read"
+msgstr "Ничего не прочитано"
+
+#, c-format
+msgid "+%u more not shown"
+msgstr "еще %u скрыто"
+
+msgid "File is not in\nFDX-B format"
+msgstr "Файл не в\nформате FDX-B"
+
+msgid "Cannot create\nRFID app folder"
+msgstr "Не удалось создать\nпапку RFID"
+
+msgid "Wipe data block?"
+msgstr "Стереть блок данных?"
+
+msgid "There is existing data in\nthe data block. Would you\nlike to remove it?"
+msgstr "В блоке данных уже\nесть данные.\nУдалить их?"
+
+msgid "4-digit Country Value!"
+msgstr "4-значный код страны!"
+
+msgid "Country values above 999 are\nnon-standard, and may not\nbe read correctly everywhere."
+msgstr "Коды стран больше 999\nнестандартны и могут\nчитаться неправильно."
+
+msgid "Enter the country code"
+msgstr "Код страны"
+
+msgid "Animal bit"
+msgstr "Бит животного"
+
+msgid "Retagging"
+msgstr "Перемаркировка"
+
+msgid "Set user info"
+msgstr "Данные пользов."
+
+msgid "Visual start digit"
+msgstr "Первая цифра"
+
+msgid "RUDI bit"
+msgstr "Бит RUDI"
+
+msgid "Data block"
+msgstr "Блок данных"
+
+msgid "Name the chip"
+msgstr "Имя чипа"
+
+msgid "Enter the national code"
+msgstr "Национальный код"
+
+msgid "Enter the temperature in F"
+msgstr "Температура в F"
+
+msgid "Enter the application data"
+msgstr "Данные приложения"
+
+msgid "Enter the user info in dec"
+msgstr "Данные польз. (дес)"
+
+msgid "Full Init: Pick Crystal"
+msgstr "Полная иниц.: кристалл"
+
+msgid "Quick Change: Pick Crystal"
+msgstr "Быстрая смена: кристалл"
+
+msgid "Kyber Crystal Tool"
+msgstr "Инструмент Kyber"
+
+msgid "Read Crystal"
+msgstr "Читать кристалл"
+
+msgid "Quick Change (color)"
+msgstr "Быстрая смена (цвет)"
+
+msgid "Full Init (new chip)"
+msgstr "Полная иниц. (новый)"
+
+msgid "Hold crystal near Flipper"
+msgstr "Поднесите кристалл"
+
+msgid "Back to cancel"
+msgstr "Назад: отмена"
+
+msgid "Not a Kyber Crystal"
+msgstr "Не кристалл Kyber"
+
+msgid "EM4100 tag not detected"
+msgstr "EM4100 не найдена"
+
+msgid "Back to retry"
+msgstr "Назад: повтор"
+
+msgid "Crystal Identified"
+msgstr "Кристалл опознан"
+
+msgid "Could not decode tag"
+msgstr "Не удалось декодировать"
+
+msgid "Unknown crystal code:"
+msgstr "Неизвестный код:"
+
+msgid "Back to scan again"
+msgstr "Назад: снова"
+
+msgid "Crystal Ready!"
+msgstr "Кристалл готов!"
+
+msgid "Write Failed"
+msgstr "Ошибка записи"
+
+msgid "Hold closer & retry"
+msgstr "Ближе и повторите"
+
+msgid "Kyber Write"
+msgstr "Запись Kyber"
+
+msgid "Programmer for Disney"
+msgstr "Программатор для"
+
+msgid "Lightsaber Kyber Crystals"
+msgstr "кристаллов Kyber Disney"
+
+msgid "[X] Hints"
+msgstr "[X] Подсказки"
+
+msgid "[  ] Hints"
+msgstr "[  ] Подсказки"
+
+msgid "Full init in progress..."
+msgstr "Полная иниц. ..."
+
+msgid "Changing color..."
+msgstr "Смена цвета..."
+
+msgid "Hold saber near Flipper"
+msgstr "Поднесите меч"
+
+msgid "Read your crystal"
+msgstr "Прочитайте кристалл,"
+
+msgid "to ensure it wrote"
+msgstr "чтобы проверить"
+
+msgid "Writes are ify"
+msgstr "Запись ненадежна"
+
+msgid "T5577 Writer"
+msgstr "Запись T5577"
+
+msgid "RF Clock"
+msgstr "Частота RF"
+
+msgid "Max User Block"
+msgstr "Макс. блок польз."
+
+msgid "Edit Block"
+msgstr "Изменить блок"
+
+msgid "Enter name"
+msgstr "Введите имя"
+
+msgid "Block Data"
+msgstr "Данные блока"
+
+#, c-format
+msgid "Enter Block %u Data"
+msgstr "Данные блока %u"
+
+msgid "Hold card next"
+msgstr "Поднесите карту"
+
+msgid "to Flipper's back"
+msgstr "к ридеру"
+
+msgid "Finished!"
+msgstr "Готово!"
+
+msgid "EM4100 Key generator"
+msgstr "Генератор EM4100"
+
+msgid "RFID Metal Detector"
+msgstr "RFID-металлоискатель"
+
+msgid "DCF77 Transmitter"
+msgstr "Передатчик DCF77"
+
+msgid "DCF77 Clock Spoof"
+msgstr "Подмена DCF77"

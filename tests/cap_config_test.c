@@ -179,6 +179,68 @@ static void test_active(void) {
     unsetenv("POCKETRF_CAP_PROFILE");
 }
 
+/* 125 kHz UART reader: any selectable line, kept with every profile, may
+ * share a line with the Cap (the app warns), never an internal line */
+static void test_lf_uart(void) {
+    char path[512];
+    snprintf(path, sizeof(path), "%s/cap_lf.conf", data_root);
+    Cp0CapConfig c, back;
+
+    cp0_cap_config_defaults(&c, Cp0CapProfileOfficial);
+    CHECK(c.lf_uart_rx == CP0_CAP_PIN_NONE && !cp0_cap_config_lf_overlaps(&c));
+    c.lf_uart_rx = 15; /* official GDO0 is G15: allowed, flagged as shared */
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone);
+    CHECK(cp0_cap_config_lf_overlaps(&c));
+    c.lf_uart_rx = 26; /* official power pin */
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone && cp0_cap_config_lf_overlaps(&c));
+    CHECK(cp0_cap_config_save_file(&c, path));
+    CHECK(cp0_cap_config_load_file(&back, path));
+    CHECK(back.profile == Cp0CapProfileOfficial && back.lf_uart_rx == 26);
+
+    /* internal lines (I2C G2/G3, SPI G9-G11) are never allowed */
+    const int8_t bad[] = {2, 3, 9, 10, 11, 12, 27};
+    for(size_t i = 0; i < sizeof(bad); i++) {
+        c.lf_uart_rx = bad[i];
+        Cp0CapCheck r = cp0_cap_config_check(&c);
+        CHECK(r.error == Cp0CapErrorPinNotAllowed && r.pin == bad[i]);
+    }
+
+    cp0_cap_config_defaults(&c, Cp0CapProfileNone);
+    c.lf_uart_rx = 23;
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone && !cp0_cap_config_lf_overlaps(&c));
+    CHECK((cp0_cap_config_lines(&c) >> 23) & 1u);
+    c.lf_uart_rx = 22; /* the default iButton line */
+    CHECK(cp0_cap_config_lf_overlaps(&c));
+    c.lf_uart_rx = 7;
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone);
+    CHECK(cp0_cap_config_save_file(&c, path));
+    CHECK(cp0_cap_config_load_file(&back, path));
+    CHECK(back.profile == Cp0CapProfileNone && back.lf_uart_rx == 7);
+
+    cp0_cap_config_defaults(&c, Cp0CapProfileCustom);
+    c.logic_3v3 = true;
+    c.lf_uart_rx = 14;
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone);
+    CHECK(cp0_cap_config_save_file(&c, path));
+    CHECK(cp0_cap_config_load_file(&back, path));
+    CHECK(back.lf_uart_rx == 14 && back.subghz_gdo0 == 15);
+
+    /* a hand-edited file with an internal line is refused: nothing powered */
+    FILE* f = fopen(path, "w");
+    fputs(
+        "Filetype: PocketRF Cap Config\nVersion: 1\nProfile: none\n"
+        "Lf_uart_rx: G3\nState: probed\n",
+        f);
+    fclose(f);
+    CHECK(!cp0_cap_config_load_file(&back, path));
+
+    /* files from before the reader setting load with it off */
+    f = fopen(path, "w");
+    fputs("Filetype: PocketRF Cap Config\nVersion: 1\nProfile: none\nState: probed\n", f);
+    fclose(f);
+    CHECK(cp0_cap_config_load_file(&back, path) && back.lf_uart_rx == CP0_CAP_PIN_NONE);
+}
+
 int main(void) {
     snprintf(data_root, sizeof(data_root), "/tmp/cap_config_test.%d", (int)getpid());
     mkdir(data_root, 0755);
@@ -186,6 +248,7 @@ int main(void) {
     test_checks();
     test_file();
     test_active();
+    test_lf_uart();
     char cmd[300];
     snprintf(cmd, sizeof(cmd), "rm -rf %s", data_root);
     if(system(cmd) != 0) {

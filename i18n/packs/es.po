@@ -15072,3 +15072,474 @@ msgstr "Nombre del personaje"
 
 msgid "Add target from AP list"
 msgstr "Añadir de lista de AP"
+
+# ---- 125 kHz RFID app-pack apps ----
+
+msgid "Saved as"
+msgstr "Guardado"
+
+msgid "Checking"
+msgstr "Comprobando"
+
+msgid "Finding tag"
+msgstr "Buscando tag"
+
+#, c-format
+msgid "Reading key %u"
+msgstr "Leyendo clave %u"
+
+msgid "No tag found"
+msgstr "Sin tag"
+
+msgid "Hold it still, or it needs\na password - or it is not\nan ASK/Manchester tag"
+msgstr "Sin moverla, o necesita\ncontraseña, o no es\nuna tag ASK/Manchester"
+
+msgid "Password"
+msgstr "Contraseña"
+
+#, c-format
+msgid "Sends %u, holds %u%s"
+msgstr "Envía %u, guarda %u%s"
+
+msgid "LOCK"
+msgstr "BLOQ"
+
+msgid " - ON AIR"
+msgstr " - EMITE"
+
+#, c-format
+msgid "%u  empty%s"
+msgstr "%u  vacío%s"
+
+#, c-format
+msgid "%u  not a key%s"
+msgstr "%u  no es clave%s"
+
+#, c-format
+msgid "%u  not read"
+msgstr "%u  sin leer"
+
+#, c-format
+msgid "quiet at %u"
+msgstr "sin respuesta en %u"
+
+msgid "foreign block 0"
+msgstr "bloque 0 ajeno"
+
+msgid "* not sent"
+msgstr "* no enviado"
+
+msgid "Password of the tag"
+msgstr "Contraseña de la tag"
+
+msgid "Try this password?"
+msgstr "¿Probar contraseña?"
+
+msgid "If the tag has none,\nthis frame overwrites\nits block 0"
+msgstr "Si la tag no tiene,\nesta trama sobrescribe\nsu bloque 0"
+
+msgid "Try"
+msgstr "Probar"
+
+msgid "No password set"
+msgstr "Sin contraseña"
+
+msgid "Password confirmed"
+msgstr "Contraseña válida"
+
+msgid "Password untried"
+msgstr "Contraseña sin probar"
+
+msgid "Forget password"
+msgstr "Olvidar contraseña"
+
+msgid "Enter password"
+msgstr "Introducir contraseña"
+
+msgid "Lock tag"
+msgstr "Bloquear tag"
+
+msgid "Unlock tag"
+msgstr "Desbloquear tag"
+
+msgid "No password"
+msgstr "Sin contraseña"
+
+msgid "Enter one first - it is\nthe word the tag will\nask for"
+msgstr "Introduce una antes:\nes la palabra que la\ntag pedirá"
+
+msgid "Untried password"
+msgstr "Contraseña sin probar"
+
+msgid "No tag has answered to\nit. If this one has none,\nblock 0 is overwritten"
+msgstr "Ninguna tag respondió.\nSi esta no tiene,\nse sobrescribe bloque 0"
+
+msgid "Forget password?"
+msgstr "¿Olvidar contraseña?"
+
+msgid "The tag keeps its lock.\nOnly Flipper forgets,\nand cannot write it"
+msgstr "La tag sigue bloqueada.\nSolo se olvida aquí,\ny no podrá escribirla"
+
+msgid "Forget"
+msgstr "Olvidar"
+
+msgid "Writing password"
+msgstr "Escribiendo clave"
+
+msgid "Checking password"
+msgstr "Comprobando clave"
+
+msgid "Turning lock on"
+msgstr "Activando bloqueo"
+
+msgid "Checking lock"
+msgstr "Comprobando bloqueo"
+
+msgid "Turning lock off"
+msgstr "Quitando bloqueo"
+
+msgid "Already locked"
+msgstr "Ya bloqueada"
+
+msgid "Unlock it first, or it\nwould take two words\nto write"
+msgstr "Desbloquéala antes, o\nharían falta dos\npalabras para escribir"
+
+msgid "Not locked"
+msgstr "No bloqueada"
+
+msgid "This tag already takes\nwrites without a\npassword"
+msgstr "Esta tag ya acepta\nescrituras sin\ncontraseña"
+
+msgid "Locking"
+msgstr "Bloqueando"
+
+msgid "No tag"
+msgstr "Sin tag"
+
+msgid "Nothing was changed.\nHold the tag still"
+msgstr "No se cambió nada.\nMantén la tag quieta"
+
+msgid "Nothing was changed.\nHold it still, or that\nis the wrong password"
+msgstr "No se cambió nada.\nNo la muevas, o la\ncontraseña es errónea"
+
+msgid "Lock unconfirmed"
+msgstr "Bloqueo sin confirmar"
+
+msgid "The tag may now need\nthis password. Do not\nforget it - check the tag"
+msgstr "La tag puede pedir ya\nesta contraseña. No la\nolvides: revisa la tag"
+
+msgid "Tag lost"
+msgstr "Tag perdida"
+
+msgid "The lock was not turned\non, so the tag is still\nwritable. Block 7 changed"
+msgstr "No se activó el bloqueo:\nla tag sigue grabable.\nEl bloque 7 cambió"
+
+msgid "Block 0 was sent but\nnothing read back.\nCheck the tag"
+msgstr "Bloque 0 enviado pero\nno se leyó nada.\nRevisa la tag"
+
+msgid "Block 7 would not read\nback, so the lock was\nleft off. It may hold it"
+msgstr "El bloque 7 no se leyó;\nno se bloqueó. Puede\nque lo tenga"
+
+msgid "Block 7 holds a different\nword, so the lock was\nleft off. Try another"
+msgstr "El bloque 7 tiene otra\npalabra; no se bloqueó.\nPrueba otra"
+
+msgid "Lock refused"
+msgstr "Bloqueo rechazado"
+
+msgid "Unlock refused"
+msgstr "Desbloqueo rechazado"
+
+msgid "Block 7 holds the word\nbut block 0 would not\nturn the lock on"
+msgstr "El bloque 7 la tiene,\npero el bloque 0 no\nactivó el bloqueo"
+
+msgid "Block 0 still asks for\na password. The tag\nrefused the change"
+msgstr "El bloque 0 sigue\npidiendo contraseña.\nLa tag lo rechazó"
+
+msgid "Check tag"
+msgstr "Revisar tag"
+
+msgid "Write first key"
+msgstr "Escribir clave 1"
+
+msgid "Write second key"
+msgstr "Escribir clave 2"
+
+msgid "Write third key"
+msgstr "Escribir clave 3"
+
+msgid "Test tag"
+msgstr "Probar tag"
+
+msgid "Not a multiwriter tag"
+msgstr "No es tag multiwriter"
+
+msgid "Block 0 is not one of\nours. Writing replaces\nwhatever it holds"
+msgstr "El bloque 0 no es\nnuestro. Escribir\nreemplaza su contenido"
+
+msgid "Hides later keys"
+msgstr "Oculta claves"
+
+msgid "The tag broadcasts more\nkeys than this. They stay\nstored but go silent"
+msgstr "La tag emite más claves.\nSe quedan guardadas\npero en silencio"
+
+msgid "Earlier keys missing"
+msgstr "Faltan claves previas"
+
+msgid "Slots before this one are\nempty. The tag will send\ntheir contents as keys"
+msgstr "Los huecos previos están\nvacíos. La tag enviará\nsu contenido como claves"
+
+msgid "Tag needs a password"
+msgstr "Requiere contraseña"
+
+msgid "Enter it first, or this\nwrite will be refused"
+msgstr "Introdúcela antes, o se\nrechazará la escritura"
+
+msgid "Writing blocks"
+msgstr "Escribiendo bloques"
+
+msgid "Reading back"
+msgstr "Releyendo"
+
+msgid "Checking block 1"
+msgstr "Comprobando bloque 1"
+
+msgid "Checking block 2"
+msgstr "Comprobando bloque 2"
+
+msgid "Written!"
+msgstr "¡Escrito!"
+
+msgid "Blocks were sent but\nnone read back.\nCheck the tag"
+msgstr "Bloques enviados pero\nninguno se leyó.\nRevisa la tag"
+
+msgid "Nothing was written.\nHold it still, or it\nneeds a password"
+msgstr "No se escribió nada.\nNo la muevas, o\nnecesita contraseña"
+
+#, c-format
+msgid "Block 0 came back as\n%08lX, not %08lX.\nKey count may be wrong"
+msgstr "El bloque 0 volvió como\n%08lX, no %08lX.\nNº de claves erróneo?"
+
+#, c-format
+msgid "Block %u holds neither\nkey. That slot is now\nunreadable data"
+msgstr "El bloque %u no tiene\nninguna clave. El hueco\nqueda ilegible"
+
+msgid "Refused, tag moved"
+msgstr "Rechazado, se movió"
+
+msgid "Write refused"
+msgstr "Escritura rechazada"
+
+msgid "Tag went quiet"
+msgstr "La tag calló"
+
+msgid "Blocks were sent; some\nwould not read back.\nCheck the tag"
+msgstr "Bloques enviados;\nalgunos no se leyeron.\nRevisa la tag"
+
+msgid "Unsupported\nlfrfid protocol!"
+msgstr "¡Protocolo LF RFID\nno compatible!"
+
+#, c-format
+msgid "Done - %u frames"
+msgstr "Hecho - %u tramas"
+
+#, c-format
+msgid "No tag - %u frames"
+msgstr "Sin tag - %u tramas"
+
+#, c-format
+msgid "Listening %u/%u"
+msgstr "Escuchando %u/%u"
+
+msgid "Hold the tag still"
+msgstr "Mantén la tag quieta"
+
+msgid "Nothing read"
+msgstr "Nada leído"
+
+#, c-format
+msgid "+%u more not shown"
+msgstr "+%u más ocultos"
+
+msgid "File is not in\nFDX-B format"
+msgstr "El archivo no está\nen formato FDX-B"
+
+msgid "Cannot create\nRFID app folder"
+msgstr "No se puede crear\nla carpeta RFID"
+
+msgid "Wipe data block?"
+msgstr "¿Borrar bloque datos?"
+
+msgid "There is existing data in\nthe data block. Would you\nlike to remove it?"
+msgstr "Hay datos en el bloque\nde datos. ¿Quieres\nborrarlos?"
+
+msgid "4-digit Country Value!"
+msgstr "¡País de 4 dígitos!"
+
+msgid "Country values above 999 are\nnon-standard, and may not\nbe read correctly everywhere."
+msgstr "Valores de país sobre 999\nno son estándar y puede\nque no se lean bien."
+
+msgid "Enter the country code"
+msgstr "Código de país"
+
+msgid "Animal bit"
+msgstr "Bit animal"
+
+msgid "Retagging"
+msgstr "Reetiquetado"
+
+msgid "Set user info"
+msgstr "Info de usuario"
+
+msgid "Visual start digit"
+msgstr "Dígito inicial"
+
+msgid "RUDI bit"
+msgstr "Bit RUDI"
+
+msgid "Data block"
+msgstr "Bloque de datos"
+
+msgid "Name the chip"
+msgstr "Nombre del chip"
+
+msgid "Enter the national code"
+msgstr "Código nacional"
+
+msgid "Enter the temperature in F"
+msgstr "Temperatura en F"
+
+msgid "Enter the application data"
+msgstr "Datos de aplicación"
+
+msgid "Enter the user info in dec"
+msgstr "Info usuario (dec)"
+
+msgid "Full Init: Pick Crystal"
+msgstr "Init completa: cristal"
+
+msgid "Quick Change: Pick Crystal"
+msgstr "Cambio rápido: cristal"
+
+msgid "Kyber Crystal Tool"
+msgstr "Herram. cristal Kyber"
+
+msgid "Read Crystal"
+msgstr "Leer cristal"
+
+msgid "Quick Change (color)"
+msgstr "Cambio rápido (color)"
+
+msgid "Full Init (new chip)"
+msgstr "Init completa (nuevo)"
+
+msgid "Hold crystal near Flipper"
+msgstr "Acerca el cristal"
+
+msgid "Back to cancel"
+msgstr "Atrás: cancelar"
+
+msgid "Not a Kyber Crystal"
+msgstr "No es cristal Kyber"
+
+msgid "EM4100 tag not detected"
+msgstr "No se detecta EM4100"
+
+msgid "Back to retry"
+msgstr "Atrás: reintentar"
+
+msgid "Crystal Identified"
+msgstr "Cristal identificado"
+
+msgid "Could not decode tag"
+msgstr "No se pudo decodificar"
+
+msgid "Unknown crystal code:"
+msgstr "Código desconocido:"
+
+msgid "Back to scan again"
+msgstr "Atrás: escanear"
+
+msgid "Crystal Ready!"
+msgstr "¡Cristal listo!"
+
+msgid "Write Failed"
+msgstr "Error al escribir"
+
+msgid "Hold closer & retry"
+msgstr "Acerca y reintenta"
+
+msgid "Kyber Write"
+msgstr "Escribir Kyber"
+
+msgid "Programmer for Disney"
+msgstr "Programador para"
+
+msgid "Lightsaber Kyber Crystals"
+msgstr "cristales Kyber Disney"
+
+msgid "[X] Hints"
+msgstr "[X] Pistas"
+
+msgid "[  ] Hints"
+msgstr "[  ] Pistas"
+
+msgid "Full init in progress..."
+msgstr "Init completa..."
+
+msgid "Changing color..."
+msgstr "Cambiando color..."
+
+msgid "Hold saber near Flipper"
+msgstr "Acerca el sable"
+
+msgid "Read your crystal"
+msgstr "Lee tu cristal"
+
+msgid "to ensure it wrote"
+msgstr "para comprobarlo"
+
+msgid "Writes are ify"
+msgstr "Escritura inestable"
+
+msgid "T5577 Writer"
+msgstr "Escritor T5577"
+
+msgid "RF Clock"
+msgstr "Reloj RF"
+
+msgid "Max User Block"
+msgstr "Bloque usuario máx."
+
+msgid "Edit Block"
+msgstr "Editar bloque"
+
+msgid "Enter name"
+msgstr "Introducir nombre"
+
+msgid "Block Data"
+msgstr "Datos del bloque"
+
+#, c-format
+msgid "Enter Block %u Data"
+msgstr "Datos del bloque %u"
+
+msgid "Hold card next"
+msgstr "Pon la tarjeta"
+
+msgid "to Flipper's back"
+msgstr "junto al lector"
+
+msgid "Finished!"
+msgstr "¡Terminado!"
+
+msgid "EM4100 Key generator"
+msgstr "Generador EM4100"
+
+msgid "RFID Metal Detector"
+msgstr "Detector de metales"
+
+msgid "DCF77 Transmitter"
+msgstr "Transmisor DCF77"
+
+msgid "DCF77 Clock Spoof"
+msgstr "Suplantar DCF77"

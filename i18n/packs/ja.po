@@ -15056,3 +15056,474 @@ msgstr "キャラ名"
 
 msgid "Add target from AP list"
 msgstr "AP一覧から対象追加"
+
+# ---- 125 kHz RFID app-pack apps ----
+
+msgid "Saved as"
+msgstr "保存先"
+
+msgid "Checking"
+msgstr "確認中"
+
+msgid "Finding tag"
+msgstr "タグを検索"
+
+#, c-format
+msgid "Reading key %u"
+msgstr "キー%uを読取"
+
+msgid "No tag found"
+msgstr "タグなし"
+
+msgid "Hold it still, or it needs\na password - or it is not\nan ASK/Manchester tag"
+msgstr "動かさないで。またはパス\nワードが必要か、ASK/\nManchesterタグではない"
+
+msgid "Password"
+msgstr "パスワード"
+
+#, c-format
+msgid "Sends %u, holds %u%s"
+msgstr "送信%u 保持%u%s"
+
+msgid "LOCK"
+msgstr "ロック"
+
+msgid " - ON AIR"
+msgstr " - 送信中"
+
+#, c-format
+msgid "%u  empty%s"
+msgstr "%u  空%s"
+
+#, c-format
+msgid "%u  not a key%s"
+msgstr "%u  キーでない%s"
+
+#, c-format
+msgid "%u  not read"
+msgstr "%u  未読取"
+
+#, c-format
+msgid "quiet at %u"
+msgstr "%uで無応答"
+
+msgid "foreign block 0"
+msgstr "他のブロック0"
+
+msgid "* not sent"
+msgstr "* 未送信"
+
+msgid "Password of the tag"
+msgstr "タグのパスワード"
+
+msgid "Try this password?"
+msgstr "このパスワードを試す?"
+
+msgid "If the tag has none,\nthis frame overwrites\nits block 0"
+msgstr "タグにパスワードが\nなければ、ブロック0が\n上書きされます"
+
+msgid "Try"
+msgstr "試す"
+
+msgid "No password set"
+msgstr "パスワード未設定"
+
+msgid "Password confirmed"
+msgstr "パスワード確認済"
+
+msgid "Password untried"
+msgstr "パスワード未試行"
+
+msgid "Forget password"
+msgstr "パスワードを忘れる"
+
+msgid "Enter password"
+msgstr "パスワード入力"
+
+msgid "Lock tag"
+msgstr "タグをロック"
+
+msgid "Unlock tag"
+msgstr "ロック解除"
+
+msgid "No password"
+msgstr "パスワードなし"
+
+msgid "Enter one first - it is\nthe word the tag will\nask for"
+msgstr "先に入力してください。\nタグが要求する\nワードです"
+
+msgid "Untried password"
+msgstr "未試行のパスワード"
+
+msgid "No tag has answered to\nit. If this one has none,\nblock 0 is overwritten"
+msgstr "まだ応答したタグなし。\nこのタグに無ければ\nブロック0が上書き"
+
+msgid "Forget password?"
+msgstr "パスワードを忘れる?"
+
+msgid "The tag keeps its lock.\nOnly Flipper forgets,\nand cannot write it"
+msgstr "タグはロックのまま。\n忘れるのは本機だけで、\n書き込めなくなります"
+
+msgid "Forget"
+msgstr "忘れる"
+
+msgid "Writing password"
+msgstr "パスワード書込"
+
+msgid "Checking password"
+msgstr "パスワード確認"
+
+msgid "Turning lock on"
+msgstr "ロック中"
+
+msgid "Checking lock"
+msgstr "ロック確認"
+
+msgid "Turning lock off"
+msgstr "ロック解除中"
+
+msgid "Already locked"
+msgstr "ロック済み"
+
+msgid "Unlock it first, or it\nwould take two words\nto write"
+msgstr "先に解除してください。\nでないと書込に\n2ワード必要です"
+
+msgid "Not locked"
+msgstr "未ロック"
+
+msgid "This tag already takes\nwrites without a\npassword"
+msgstr "このタグは既に\nパスワードなしで\n書き込めます"
+
+msgid "Locking"
+msgstr "ロック中"
+
+msgid "No tag"
+msgstr "タグなし"
+
+msgid "Nothing was changed.\nHold the tag still"
+msgstr "変更されていません。\nタグを動かさないで"
+
+msgid "Nothing was changed.\nHold it still, or that\nis the wrong password"
+msgstr "変更されていません。\n動かさないで。または\nパスワードが違います"
+
+msgid "Lock unconfirmed"
+msgstr "ロック未確認"
+
+msgid "The tag may now need\nthis password. Do not\nforget it - check the tag"
+msgstr "タグは今このパスワードを\n必要とするかも。忘れずに\nタグを確認してください"
+
+msgid "Tag lost"
+msgstr "タグ消失"
+
+msgid "The lock was not turned\non, so the tag is still\nwritable. Block 7 changed"
+msgstr "ロックはかからず、\nタグは書込可能のまま。\nブロック7は変更済み"
+
+msgid "Block 0 was sent but\nnothing read back.\nCheck the tag"
+msgstr "ブロック0は送信したが\n読み戻せません。\nタグを確認"
+
+msgid "Block 7 would not read\nback, so the lock was\nleft off. It may hold it"
+msgstr "ブロック7が読めず、\nロックはかけていません。\n書込済みかもしれません"
+
+msgid "Block 7 holds a different\nword, so the lock was\nleft off. Try another"
+msgstr "ブロック7の値が違うため\nロックしていません。\n別のを試してください"
+
+msgid "Lock refused"
+msgstr "ロック拒否"
+
+msgid "Unlock refused"
+msgstr "解除拒否"
+
+msgid "Block 7 holds the word\nbut block 0 would not\nturn the lock on"
+msgstr "ブロック7は書込済みだが\nブロック0でロックが\nかかりません"
+
+msgid "Block 0 still asks for\na password. The tag\nrefused the change"
+msgstr "ブロック0はまだ\nパスワードが必要。\nタグが変更を拒否"
+
+msgid "Check tag"
+msgstr "タグ確認"
+
+msgid "Write first key"
+msgstr "キー1を書込"
+
+msgid "Write second key"
+msgstr "キー2を書込"
+
+msgid "Write third key"
+msgstr "キー3を書込"
+
+msgid "Test tag"
+msgstr "タグをテスト"
+
+msgid "Not a multiwriter tag"
+msgstr "マルチ書込タグでない"
+
+msgid "Block 0 is not one of\nours. Writing replaces\nwhatever it holds"
+msgstr "ブロック0は本アプリの\nものではありません。\n書込で上書きされます"
+
+msgid "Hides later keys"
+msgstr "後のキーを隠す"
+
+msgid "The tag broadcasts more\nkeys than this. They stay\nstored but go silent"
+msgstr "タグはこれより多くの\nキーを送ります。保存は\nされますが送信されません"
+
+msgid "Earlier keys missing"
+msgstr "前のキーなし"
+
+msgid "Slots before this one are\nempty. The tag will send\ntheir contents as keys"
+msgstr "これより前の枠が空です。\nタグはその内容を\nキーとして送ります"
+
+msgid "Tag needs a password"
+msgstr "パスワードが必要"
+
+msgid "Enter it first, or this\nwrite will be refused"
+msgstr "先に入力しないと\n書込は拒否されます"
+
+msgid "Writing blocks"
+msgstr "ブロック書込"
+
+msgid "Reading back"
+msgstr "読み戻し中"
+
+msgid "Checking block 1"
+msgstr "ブロック1確認"
+
+msgid "Checking block 2"
+msgstr "ブロック2確認"
+
+msgid "Written!"
+msgstr "書込完了!"
+
+msgid "Blocks were sent but\nnone read back.\nCheck the tag"
+msgstr "ブロックは送信したが\nどれも読み戻せません。\nタグを確認"
+
+msgid "Nothing was written.\nHold it still, or it\nneeds a password"
+msgstr "何も書き込まれません。\n動かさないで。または\nパスワードが必要"
+
+#, c-format
+msgid "Block 0 came back as\n%08lX, not %08lX.\nKey count may be wrong"
+msgstr "ブロック0は\n%08lX(期待 %08lX)。\nキー数が違うかも"
+
+#, c-format
+msgid "Block %u holds neither\nkey. That slot is now\nunreadable data"
+msgstr "ブロック%uはどちらの\nキーでもありません。\n読めないデータです"
+
+msgid "Refused, tag moved"
+msgstr "拒否、タグが動いた"
+
+msgid "Write refused"
+msgstr "書込拒否"
+
+msgid "Tag went quiet"
+msgstr "タグ無応答"
+
+msgid "Blocks were sent; some\nwould not read back.\nCheck the tag"
+msgstr "ブロックは送信済み。\n一部読み戻せません。\nタグを確認"
+
+msgid "Unsupported\nlfrfid protocol!"
+msgstr "未対応の\nLF RFIDプロトコル!"
+
+#, c-format
+msgid "Done - %u frames"
+msgstr "完了 - %uフレーム"
+
+#, c-format
+msgid "No tag - %u frames"
+msgstr "タグなし - %uフレーム"
+
+#, c-format
+msgid "Listening %u/%u"
+msgstr "受信中 %u/%u"
+
+msgid "Hold the tag still"
+msgstr "タグを動かさないで"
+
+msgid "Nothing read"
+msgstr "何も読めず"
+
+#, c-format
+msgid "+%u more not shown"
+msgstr "他%u件は非表示"
+
+msgid "File is not in\nFDX-B format"
+msgstr "ファイルが\nFDX-B形式でない"
+
+msgid "Cannot create\nRFID app folder"
+msgstr "RFIDアプリの\nフォルダを作れません"
+
+msgid "Wipe data block?"
+msgstr "データブロック消去?"
+
+msgid "There is existing data in\nthe data block. Would you\nlike to remove it?"
+msgstr "データブロックに既存の\nデータがあります。\n削除しますか?"
+
+msgid "4-digit Country Value!"
+msgstr "4桁の国コード!"
+
+msgid "Country values above 999 are\nnon-standard, and may not\nbe read correctly everywhere."
+msgstr "999を超える国コードは\n非標準で、正しく読めない\n場合があります。"
+
+msgid "Enter the country code"
+msgstr "国コードを入力"
+
+msgid "Animal bit"
+msgstr "動物ビット"
+
+msgid "Retagging"
+msgstr "再タグ付け"
+
+msgid "Set user info"
+msgstr "ユーザー情報設定"
+
+msgid "Visual start digit"
+msgstr "表示開始桁"
+
+msgid "RUDI bit"
+msgstr "RUDIビット"
+
+msgid "Data block"
+msgstr "データブロック"
+
+msgid "Name the chip"
+msgstr "チップに名前"
+
+msgid "Enter the national code"
+msgstr "国内コードを入力"
+
+msgid "Enter the temperature in F"
+msgstr "温度(F)を入力"
+
+msgid "Enter the application data"
+msgstr "アプリデータを入力"
+
+msgid "Enter the user info in dec"
+msgstr "ユーザー情報(10進)"
+
+msgid "Full Init: Pick Crystal"
+msgstr "完全初期化:クリスタル"
+
+msgid "Quick Change: Pick Crystal"
+msgstr "クイック変更:クリスタル"
+
+msgid "Kyber Crystal Tool"
+msgstr "Kyberクリスタルツール"
+
+msgid "Read Crystal"
+msgstr "クリスタル読取"
+
+msgid "Quick Change (color)"
+msgstr "クイック変更(色)"
+
+msgid "Full Init (new chip)"
+msgstr "完全初期化(新チップ)"
+
+msgid "Hold crystal near Flipper"
+msgstr "クリスタルを近づけて"
+
+msgid "Back to cancel"
+msgstr "戻るでキャンセル"
+
+msgid "Not a Kyber Crystal"
+msgstr "Kyberクリスタルでない"
+
+msgid "EM4100 tag not detected"
+msgstr "EM4100タグなし"
+
+msgid "Back to retry"
+msgstr "戻るで再試行"
+
+msgid "Crystal Identified"
+msgstr "クリスタル識別"
+
+msgid "Could not decode tag"
+msgstr "タグを解読できず"
+
+msgid "Unknown crystal code:"
+msgstr "不明なクリスタル:"
+
+msgid "Back to scan again"
+msgstr "戻るで再スキャン"
+
+msgid "Crystal Ready!"
+msgstr "クリスタル準備完了!"
+
+msgid "Write Failed"
+msgstr "書込失敗"
+
+msgid "Hold closer & retry"
+msgstr "近づけて再試行"
+
+msgid "Kyber Write"
+msgstr "Kyber書込"
+
+msgid "Programmer for Disney"
+msgstr "Disneyライトセーバー"
+
+msgid "Lightsaber Kyber Crystals"
+msgstr "Kyberクリスタル書込"
+
+msgid "[X] Hints"
+msgstr "[X] ヒント"
+
+msgid "[  ] Hints"
+msgstr "[  ] ヒント"
+
+msgid "Full init in progress..."
+msgstr "完全初期化中..."
+
+msgid "Changing color..."
+msgstr "色を変更中..."
+
+msgid "Hold saber near Flipper"
+msgstr "セーバーを近づけて"
+
+msgid "Read your crystal"
+msgstr "クリスタルを読んで"
+
+msgid "to ensure it wrote"
+msgstr "書込を確認"
+
+msgid "Writes are ify"
+msgstr "書込は不安定"
+
+msgid "T5577 Writer"
+msgstr "T5577ライター"
+
+msgid "RF Clock"
+msgstr "RFクロック"
+
+msgid "Max User Block"
+msgstr "最大ユーザーブロック"
+
+msgid "Edit Block"
+msgstr "ブロック編集"
+
+msgid "Enter name"
+msgstr "名前を入力"
+
+msgid "Block Data"
+msgstr "ブロックデータ"
+
+#, c-format
+msgid "Enter Block %u Data"
+msgstr "ブロック%uのデータ"
+
+msgid "Hold card next"
+msgstr "カードを"
+
+msgid "to Flipper's back"
+msgstr "リーダーに近づけて"
+
+msgid "Finished!"
+msgstr "完了!"
+
+msgid "EM4100 Key generator"
+msgstr "EM4100キー生成"
+
+msgid "RFID Metal Detector"
+msgstr "RFID金属探知機"
+
+msgid "DCF77 Transmitter"
+msgstr "DCF77送信機"
+
+msgid "DCF77 Clock Spoof"
+msgstr "DCF77時刻偽装"

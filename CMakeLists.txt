@@ -63,6 +63,7 @@ set(POCKETRF_INCLUDES
     ${UP}/lib/flipper_format
     ${UP}/lib/one_wire
     ${UP}/lib/ibutton
+    ${UP}/lib/lfrfid
     ${UP}/lib/infrared/encoder_decoder
     ${UP}/lib/infrared/worker
     ${UP}/lib/infrared/signal
@@ -143,7 +144,7 @@ if(NOT POCKETRF_GIT_COMMIT)
     set(POCKETRF_GIT_COMMIT "unknown")
 endif()
 string(TIMESTAMP POCKETRF_BUILD_DATE "%d-%m-%Y")
-set(POCKETRF_VERSION "0.3.1")
+set(POCKETRF_VERSION "0.4.0")
 configure_file(${CP0}/inc/version.inc.h.in ${CMAKE_BINARY_DIR}/generated/version.inc.h)
 
 # Protobuf (RPC) version, upstream takes it from the protobuf repo's git tag;
@@ -188,7 +189,7 @@ target_include_directories(cp0_ble PRIVATE ${DBUS_INCLUDE_DIRS})
 target_link_libraries(cp0_ble PUBLIC ${DBUS_LIBRARIES})
 
 # Upstream library files that are replaced by CardputerZero code
-set(POCKETRF_LIB_EXCLUDE "/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$|/drivers/SK6805\\.c$")
+set(POCKETRF_LIB_EXCLUDE "/lfrfid/lfrfid_worker_modes\\.c$|/lfrfid/tools/t5577\\.c$|/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$|/drivers/SK6805\\.c$")
 set(GEN ${CMAKE_BINARY_DIR}/generated)
 
 # Upstream support libraries (platform independent C)
@@ -219,8 +220,12 @@ file(GLOB_RECURSE FLIPPER_PROTO_LIBS_SRC
     ${UP}/lib/bit_lib/*.c
     ${UP}/lib/ble_profile/*.c
     ${UP}/lib/drivers/*.c
-    ${UP}/lib/flipper_application/plugins/*.c)
+    ${UP}/lib/flipper_application/plugins/*.c
+    ${UP}/lib/lfrfid/*.c
+    ${UP}/lib/lfrfid/tools/*.c)
 list(APPEND FLIPPER_PROTO_LIBS_SRC ${UP}/lib/update_util/int_backup.c)
+# 125 kHz RFID: worker modes that drive an external reader (cp0_lf.h)
+list(APPEND FLIPPER_PROTO_LIBS_SRC ${CP0}/lfrfid/cp0_lfrfid_worker_modes.c ${CP0}/lfrfid/cp0_t5577.c)
 file(GLOB NANOPB_SRC ${UP}/lib/nanopb/pb_*.c)
 list(APPEND FLIPPER_PROTO_LIBS_SRC ${NANOPB_SRC})
 # Replaced by CardputerZero code under targets/cp0
@@ -249,8 +254,13 @@ target_link_libraries(flipper_libs PUBLIC furi)
 # Applications: registry + sources generated from upstream application.fam files
 set(POCKETRF_APPS "basic_services,main_apps,system_apps,settings_apps,hid_usb,hid_ble,snake,findmy,mfkey,nice_o_code,remote_analyzer,secplus_pin,seed_capturer,subghz_raw_edit" CACHE STRING
     "Comma separated Flipper app ids/packages to build in")
-set(POCKETRF_SKIP_APPS "lfrfid,updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
+set(POCKETRF_SKIP_APPS "updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
     "App ids left out (no hardware / not applicable on CardputerZero)")
+# Build trees configured before 125 kHz RFID support cached the old default
+if(POCKETRF_SKIP_APPS STREQUAL "lfrfid,updater_app,updater_start,radio_device_cc1101_ext")
+    set(POCKETRF_SKIP_APPS "updater_app,updater_start,radio_device_cc1101_ext" CACHE STRING
+        "App ids left out (no hardware / not applicable on CardputerZero)" FORCE)
+endif()
 execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_apps.py
         --upstream ${UP} --appdir ${UP}/applications --appdir ${CP0}/apps
@@ -470,6 +480,17 @@ endif()
 add_executable(cap_config_test tests/cap_config_test.c targets/cp0/furi_hal/cp0_cap_config.c)
 target_include_directories(cap_config_test PRIVATE ${CP0}/inc)
 add_test(NAME cap_config COMMAND cap_config_test)
+
+# 125 kHz reader glue: card layouts and frames (no hardware)
+add_executable(lf_map_test tests/lf_map_test.c targets/cp0/furi_hal/cp0_lf_map.c)
+target_include_directories(lf_map_test PRIVATE ${CP0}/inc)
+add_test(NAME lf_map COMMAND lf_map_test)
+# Chameleon driver against a fake Chameleon on a pty (tests/lf/fake_chameleon.py)
+add_executable(lf_chameleon_test tests/lf/lf_chameleon_test.c targets/cp0/furi_hal/cp0_lf.c
+    targets/cp0/print/wrappers.c targets/cp0/print/printf_tiny.c
+    targets/cp0/furi_hal/cp0_lf_map.c)
+target_link_libraries(lf_chameleon_test PRIVATE pocketrf_options)
+add_test(NAME lf_chameleon COMMAND ${CMAKE_SOURCE_DIR}/tests/lf/run.sh $<TARGET_FILE:lf_chameleon_test>)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)

@@ -12156,3 +12156,101 @@ msgstr "Задайте пины\nперекл. антенны."
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2 нужен Sub-GHz."
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "Нет ридера 125кГц"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "Подключите Chameleon\nUltra (USB) или UART-\nридер (Пины Cap)"
+
+msgid "Cannot emulate"
+msgstr "Нельзя эмулировать"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "Этот ридер не может\nэмулировать ключ"
+
+msgid "125 kHz UART reader"
+msgstr "UART-ридер 125 кГц"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "Выключить?\nPocketRF\nперезапустится."
+
+msgid "Turn off"
+msgstr "Выключить"
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "Ридер 125 кГц: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "Чтение ASK (обычн.)"
+
+msgid "Exit to RFID Menu?"
+msgstr "Выйти в меню RFID?"
+
+msgid "Unsaved Tag"
+msgstr "Несохраненная метка"
+
+msgid "Enter the data in hex"
+msgstr "Данные в hex"
+
+msgid "Enter FC/ID"
+msgstr "Ввести FC/ID"
+
+msgid "Enter Hex Data"
+msgstr "Ввести hex"
+
+msgid "Write Chips"
+msgstr "Чипы для записи"
+
+msgid "Still Trying to Write..."
+msgstr "Все еще пишу..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "Убедитесь, что\nкарта доступна\nдля записи и\nне защищена"
+
+msgid "Don't move card"
+msgstr "Не двигайте"
+
+msgid "Facility Code"
+msgstr "Код объекта"
+
+msgid "Card Number"
+msgstr "Номер карты"
+
+msgid "Version"
+msgstr "Версия"
+
+msgid "Region Code"
+msgstr "Код региона"
+
+msgid "Issue Level"
+msgstr "Уровень выпуска"
+
+msgid "Credential"
+msgstr "Учетные данные"
+
+msgid "Reader TX pin"
+msgstr "Пин TX ридера"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX на %s, лишь 3,3В.\nПлатам 5В (RDM6300)\nнужен делитель."
+
+msgid "Shared pin"
+msgstr "Общий пин"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s занят также\nCap или iButton.\nВсе равно взять?"
+
+msgid "Use it"
+msgstr "Взять"
+
+msgid "No 125 kHz coil"
+msgstr "Нет катушки 125к"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "Приложению нужна\nкатушка 125 кГц F0.\nУ C0 ее нет."

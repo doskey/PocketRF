@@ -89,7 +89,9 @@ GPLv3); you use it at your own risk.
   Korean, Spanish, Portuguese, German and Russian (Settings > Language), with
   CJK glyphs drawn sharp for the C0 LCD. The system apps, the plugin apps,
   app names and category folders are all translated.
-- 125 kHz RFID is left out (no hardware).
+- **125 kHz RFID** through an external reader: Chameleon Ultra over USB
+  (read, emulate, write T5577) or a UART reader such as the RDM6300 (read
+  EM4100). See [125 kHz RFID readers](#125-khz-rfid-readers).
 
 ## Hardware
 
@@ -109,7 +111,44 @@ GPLv3); you use it at your own risk.
 | BadUSB, U2F, USB serial, USB remote | USB-C (device mode) | configfs gadget `pocketrf` (HID, ACM) |
 | Bluetooth (mobile app, Bluetooth remote, BadUSB over BLE) | built-in BLE | BlueZ over D-Bus (GATT application, advertisements, agent) |
 | GPIO, UART bridge, I2C | Grove / GPIO header | gpiochip, termios, i2c-dev |
-| 125 kHz RFID | none | left out |
+| 125 kHz RFID | Chameleon Ultra/Lite on USB (Host mode), or a UART reader with TX on an EXT line (Settings → Cap Pins) | Chameleon USB serial protocol; UART EM4100 frames at 9600 baud |
+
+### 125 kHz RFID readers
+
+The C0 has no 125 kHz coil, so the 125 kHz RFID app works through an external
+reader. Without one (no Chameleon plugged in and no UART reader set up) the
+app only says what to attach, and Read, Emulate and Write are not offered.
+
+- **Chameleon Ultra** on a USB port. The C0's USB-C port
+  must be in Host mode. Read: EM4100 (and its 16/32-bit variants), HID Prox
+  (H10301), ioProx, Viking, PAC/Stanley and Jablotron. Emulate: the same
+  protocols. Write to T5577 tags: firmware 2.2 or newer (writes are checked by
+  reading the tag back). PocketRF switches the Chameleon to reader mode and
+  uses slot 8 for emulation; the slot, the active slot and the device mode are
+  restored when PocketRF lets the Chameleon go. A Chameleon Lite has no
+  reader, so with it only saved keys can be emulated.
+- **UART reader** (RDM6300, Seeed Grove 125 kHz reader, ID-12LA and other
+  readers that send `STX + 10 hex + checksum + ETX` at 9600 baud): reads
+  EM4100 only. Wire the reader's TX to any of G7, G14, G15, G22, G23 or G26
+  (G15 is the Grove RX pin) and pick that line in **Settings → Cap Pins →
+  125 kHz UART reader → Reader TX pin**. The line may also be one the Cap
+  uses: PocketRF asks before saving and then leaves the wiring to you.
+  PocketRF only listens on the line (a software UART from the line's edge
+  timestamps), so the C0 never drives it. The internal I2C (G2/G3) and SPI
+  lines cannot be chosen: taking them stops the keyboard or the screen. Many
+  of these boards run at 5 V: put a divider (for example 1 kΩ / 2 kΩ) on TX,
+  because the C0 takes 3.3 V only.
+
+Read ASK (Regular) is the only extra read mode; PSK, FDX-B (animal tags) and
+RAW reads need the coil and are not offered. Write with password is not
+offered either.
+
+The 125 kHz app-pack apps are installed too (Apps → RFID, Tools, GPIO). EM4100
+Key generator, FDX-B Maker, KyberWrite, T5577 MultiWriter and T5577 Raw Writer
+read and write through the reader above; T5577 writes need a Chameleon Ultra,
+and steps that read a T5577 back report that nothing answered. DCF77
+Transmitter, DCF77 Clock Spoof, RFID Metal Detector and MagSpoof drive the
+F0's own coil: on the C0 they only say so.
 
 ### Cap setup
 
@@ -236,8 +275,7 @@ app: `apps_data/<appid>/plugins/<name>.fal`), installed under
 Apps menu, the Archive and the apps' own file paths work as on a Flipper.
 
 - `packs/apps.list` names the apps that are built: everything except apps
-  for hardware on the Flipper's GPIO header (the C0 has none), 125 kHz RFID
-  and iButton. Most ESP32/ESP8266 WiFi-board apps are not built, but two run
+  for hardware on the Flipper's GPIO header (the C0 has none) and iButton. Most ESP32/ESP8266 WiFi-board apps are not built, but two run
   on the C0's own WiFi through an in-process virtual board: **WiFi Scanner**
   and **ESP32 WiFi Marauder** (scanning and the Marauder CLI; the monitor-mode
   commands — sniff, deauth, beacon/probe spam, PMKID — are refused, as the
@@ -296,6 +334,8 @@ termios, ALSA). The 128x64 UI is scaled 2.5x to the full width of the 320x170 fr
 | `POCKETRF_AUDIO_DEVICE` | `default` | ALSA device for the speaker |
 | `POCKETRF_I2C_EXTERNAL` | unset (none) | External I2C bus, e.g. `/dev/i2c-1`. Off by default: on the C0 that is the internal bus of the keyboard, battery gauge and clock, and apps that probe it can hang it |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO UART |
+| `POCKETRF_CHAMELEON_TTY` | auto (USB 6868:8686) | Chameleon serial device |
+| `POCKETRF_LF_UART` | unset (the line set in Cap Pins) | A TTY to read the 125 kHz UART reader from instead (USB serial adapter, tests) |
 
 ## Chinese and other non-ASCII text
 
@@ -356,7 +396,7 @@ brand names and protocol names stay in English.
 
 ## Status and limits
 
-All firmware apps except 125 kHz RFID build and run, including the
+All firmware apps build and run, including the
 Apps-menu ones shipped with the firmware (Bluetooth remote, USB remote, Snake).
 Tested on a C0 with the Cap CC1101: Sub-GHz receive and transmit (checked
 against a Flipper Zero), NFC reading, MIFARE Classic and ISO15693
@@ -388,6 +428,9 @@ Known limits:
   unreliable; reading and Cyfral/Metakom work better.
 - iButton uses the line set in Settings → Cap Pins: G22 (EXT pin 5) without
   a Cap. With the official Cap G22 is the NFC chip select, so iButton is off.
+- 125 kHz RFID needs an external reader (see
+  [125 kHz RFID readers](#125-khz-rfid-readers)); the reader drivers are tested
+  against a simulated Chameleon on a PC, reports from real hardware are welcome.
 - USB serial cannot see the host's baud rate or DTR (ACM gadget limit).
 - Bluetooth: as on the Flipper, the Bluetooth setting takes effect when you
   leave the Bluetooth settings screen. Bonds are stored by BlueZ, not in the Flipper key file; radio

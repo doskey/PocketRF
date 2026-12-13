@@ -12167,3 +12167,101 @@ msgstr "Elige los pines\ndel conmutador."
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2 necesita Sub-GHz."
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "Sin lector 125kHz"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "Conecte Chameleon\nUltra (USB) o lector\nUART (Pines Cap)"
+
+msgid "Cannot emulate"
+msgstr "No emulable"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "Este lector no puede\nemular esta llave"
+
+msgid "125 kHz UART reader"
+msgstr "Lector UART 125 kHz"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "¿Desactivar?\nPocketRF se reinicia."
+
+msgid "Turn off"
+msgstr "Desactivar"
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "Lector 125 kHz: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "Leer ASK (normal)"
+
+msgid "Exit to RFID Menu?"
+msgstr "¿Salir al menú RFID?"
+
+msgid "Unsaved Tag"
+msgstr "Tag sin guardar"
+
+msgid "Enter the data in hex"
+msgstr "Datos en hex"
+
+msgid "Enter FC/ID"
+msgstr "Introducir FC/ID"
+
+msgid "Enter Hex Data"
+msgstr "Introducir hex"
+
+msgid "Write Chips"
+msgstr "Chips de escritura"
+
+msgid "Still Trying to Write..."
+msgstr "Aún escribiendo..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "Comprueba que\nla tarjeta es\ngrabable y no\nestá protegida"
+
+msgid "Don't move card"
+msgstr "No la muevas"
+
+msgid "Facility Code"
+msgstr "Código instalac."
+
+msgid "Card Number"
+msgstr "Número tarjeta"
+
+msgid "Version"
+msgstr "Versión"
+
+msgid "Region Code"
+msgstr "Código región"
+
+msgid "Issue Level"
+msgstr "Nivel emisión"
+
+msgid "Credential"
+msgstr "Credencial"
+
+msgid "Reader TX pin"
+msgstr "Pin TX del lector"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX a %s, solo 3,3V.\nPlacas 5V (RDM6300)\nnecesitan divisor."
+
+msgid "Shared pin"
+msgstr "Pin compartido"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s también lo usa\nla Cap o iButton.\n¿Usarlo igualmente?"
+
+msgid "Use it"
+msgstr "Usarlo"
+
+msgid "No 125 kHz coil"
+msgstr "Sin bobina 125kHz"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "Esta app usa la bobina\nde 125 kHz del F0.\nEl C0 no la tiene."

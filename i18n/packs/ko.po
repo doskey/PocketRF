@@ -15054,3 +15054,474 @@ msgstr "캐릭터 이름"
 
 msgid "Add target from AP list"
 msgstr "AP 목록에서 대상 추가"
+
+# ---- 125 kHz RFID app-pack apps ----
+
+msgid "Saved as"
+msgstr "저장됨"
+
+msgid "Checking"
+msgstr "확인 중"
+
+msgid "Finding tag"
+msgstr "태그 찾는 중"
+
+#, c-format
+msgid "Reading key %u"
+msgstr "키 %u 읽는 중"
+
+msgid "No tag found"
+msgstr "태그 없음"
+
+msgid "Hold it still, or it needs\na password - or it is not\nan ASK/Manchester tag"
+msgstr "고정하세요. 또는 비밀번호\n가 필요하거나 ASK/\nManchester 태그가 아님"
+
+msgid "Password"
+msgstr "비밀번호"
+
+#, c-format
+msgid "Sends %u, holds %u%s"
+msgstr "송신 %u, 보관 %u%s"
+
+msgid "LOCK"
+msgstr "잠금"
+
+msgid " - ON AIR"
+msgstr " - 송신 중"
+
+#, c-format
+msgid "%u  empty%s"
+msgstr "%u  비어 있음%s"
+
+#, c-format
+msgid "%u  not a key%s"
+msgstr "%u  키 아님%s"
+
+#, c-format
+msgid "%u  not read"
+msgstr "%u  못 읽음"
+
+#, c-format
+msgid "quiet at %u"
+msgstr "%u에서 응답 없음"
+
+msgid "foreign block 0"
+msgstr "외부 블록 0"
+
+msgid "* not sent"
+msgstr "* 송신 안 함"
+
+msgid "Password of the tag"
+msgstr "태그 비밀번호"
+
+msgid "Try this password?"
+msgstr "이 비밀번호 시도?"
+
+msgid "If the tag has none,\nthis frame overwrites\nits block 0"
+msgstr "태그에 비밀번호가\n없으면 이 프레임이\n블록 0을 덮어씀"
+
+msgid "Try"
+msgstr "시도"
+
+msgid "No password set"
+msgstr "비밀번호 없음"
+
+msgid "Password confirmed"
+msgstr "비밀번호 확인됨"
+
+msgid "Password untried"
+msgstr "비밀번호 미확인"
+
+msgid "Forget password"
+msgstr "비밀번호 지우기"
+
+msgid "Enter password"
+msgstr "비밀번호 입력"
+
+msgid "Lock tag"
+msgstr "태그 잠그기"
+
+msgid "Unlock tag"
+msgstr "태그 잠금 해제"
+
+msgid "No password"
+msgstr "비밀번호 없음"
+
+msgid "Enter one first - it is\nthe word the tag will\nask for"
+msgstr "먼저 입력하세요. 태그가\n요구하게 될\n워드입니다"
+
+msgid "Untried password"
+msgstr "확인 안 된 비밀번호"
+
+msgid "No tag has answered to\nit. If this one has none,\nblock 0 is overwritten"
+msgstr "응답한 태그가 없음.\n이 태그에 없으면\n블록 0을 덮어씀"
+
+msgid "Forget password?"
+msgstr "비밀번호 지울까요?"
+
+msgid "The tag keeps its lock.\nOnly Flipper forgets,\nand cannot write it"
+msgstr "태그는 잠긴 상태 유지.\n이 기기만 잊으며\n쓸 수 없게 됨"
+
+msgid "Forget"
+msgstr "지우기"
+
+msgid "Writing password"
+msgstr "비밀번호 쓰는 중"
+
+msgid "Checking password"
+msgstr "비밀번호 확인 중"
+
+msgid "Turning lock on"
+msgstr "잠금 켜는 중"
+
+msgid "Checking lock"
+msgstr "잠금 확인 중"
+
+msgid "Turning lock off"
+msgstr "잠금 끄는 중"
+
+msgid "Already locked"
+msgstr "이미 잠김"
+
+msgid "Unlock it first, or it\nwould take two words\nto write"
+msgstr "먼저 잠금 해제하세요.\n아니면 쓰기에\n워드 2개가 필요함"
+
+msgid "Not locked"
+msgstr "잠기지 않음"
+
+msgid "This tag already takes\nwrites without a\npassword"
+msgstr "이 태그는 이미\n비밀번호 없이\n쓸 수 있음"
+
+msgid "Locking"
+msgstr "잠그는 중"
+
+msgid "No tag"
+msgstr "태그 없음"
+
+msgid "Nothing was changed.\nHold the tag still"
+msgstr "변경된 것 없음.\n태그를 고정하세요"
+
+msgid "Nothing was changed.\nHold it still, or that\nis the wrong password"
+msgstr "변경된 것 없음.\n고정하세요. 또는\n비밀번호가 틀림"
+
+msgid "Lock unconfirmed"
+msgstr "잠금 미확인"
+
+msgid "The tag may now need\nthis password. Do not\nforget it - check the tag"
+msgstr "이제 태그에 이 비밀번호가\n필요할 수 있음. 잊지 말고\n태그를 확인하세요"
+
+msgid "Tag lost"
+msgstr "태그 놓침"
+
+msgid "The lock was not turned\non, so the tag is still\nwritable. Block 7 changed"
+msgstr "잠금이 켜지지 않아\n태그는 아직 쓰기 가능.\n블록 7은 변경됨"
+
+msgid "Block 0 was sent but\nnothing read back.\nCheck the tag"
+msgstr "블록 0을 보냈지만\n읽어 오지 못함.\n태그를 확인하세요"
+
+msgid "Block 7 would not read\nback, so the lock was\nleft off. It may hold it"
+msgstr "블록 7을 읽지 못해\n잠금을 켜지 않음.\n값은 들어갔을 수 있음"
+
+msgid "Block 7 holds a different\nword, so the lock was\nleft off. Try another"
+msgstr "블록 7 값이 달라\n잠금을 켜지 않음.\n다른 것을 시도하세요"
+
+msgid "Lock refused"
+msgstr "잠금 거부됨"
+
+msgid "Unlock refused"
+msgstr "잠금 해제 거부됨"
+
+msgid "Block 7 holds the word\nbut block 0 would not\nturn the lock on"
+msgstr "블록 7에는 값이 있지만\n블록 0이 잠금을\n켜지 않음"
+
+msgid "Block 0 still asks for\na password. The tag\nrefused the change"
+msgstr "블록 0은 아직\n비밀번호를 요구함.\n태그가 변경을 거부"
+
+msgid "Check tag"
+msgstr "태그 확인"
+
+msgid "Write first key"
+msgstr "첫째 키 쓰기"
+
+msgid "Write second key"
+msgstr "둘째 키 쓰기"
+
+msgid "Write third key"
+msgstr "셋째 키 쓰기"
+
+msgid "Test tag"
+msgstr "태그 테스트"
+
+msgid "Not a multiwriter tag"
+msgstr "멀티라이터 태그 아님"
+
+msgid "Block 0 is not one of\nours. Writing replaces\nwhatever it holds"
+msgstr "블록 0은 이 앱 것이\n아님. 쓰면 기존\n내용이 바뀜"
+
+msgid "Hides later keys"
+msgstr "뒤 키가 숨겨짐"
+
+msgid "The tag broadcasts more\nkeys than this. They stay\nstored but go silent"
+msgstr "태그는 이보다 많은 키를\n보냄. 저장은 되지만\n송신되지 않음"
+
+msgid "Earlier keys missing"
+msgstr "앞 키 없음"
+
+msgid "Slots before this one are\nempty. The tag will send\ntheir contents as keys"
+msgstr "이 앞 슬롯이 비어 있음.\n태그가 그 내용을\n키로 보냄"
+
+msgid "Tag needs a password"
+msgstr "비밀번호 필요"
+
+msgid "Enter it first, or this\nwrite will be refused"
+msgstr "먼저 입력하세요. 아니면\n쓰기가 거부됨"
+
+msgid "Writing blocks"
+msgstr "블록 쓰는 중"
+
+msgid "Reading back"
+msgstr "다시 읽는 중"
+
+msgid "Checking block 1"
+msgstr "블록 1 확인 중"
+
+msgid "Checking block 2"
+msgstr "블록 2 확인 중"
+
+msgid "Written!"
+msgstr "쓰기 완료!"
+
+msgid "Blocks were sent but\nnone read back.\nCheck the tag"
+msgstr "블록을 보냈지만\n아무것도 읽지 못함.\n태그를 확인하세요"
+
+msgid "Nothing was written.\nHold it still, or it\nneeds a password"
+msgstr "아무것도 쓰지 못함.\n고정하세요. 또는\n비밀번호가 필요함"
+
+#, c-format
+msgid "Block 0 came back as\n%08lX, not %08lX.\nKey count may be wrong"
+msgstr "블록 0이\n%08lX(기대 %08lX).\n키 개수가 틀릴 수 있음"
+
+#, c-format
+msgid "Block %u holds neither\nkey. That slot is now\nunreadable data"
+msgstr "블록 %u은 어느 키도\n아님. 이 슬롯은\n읽을 수 없는 데이터"
+
+msgid "Refused, tag moved"
+msgstr "거부됨, 태그 움직임"
+
+msgid "Write refused"
+msgstr "쓰기 거부됨"
+
+msgid "Tag went quiet"
+msgstr "태그 응답 없음"
+
+msgid "Blocks were sent; some\nwould not read back.\nCheck the tag"
+msgstr "블록을 보냄. 일부를\n읽지 못함.\n태그를 확인하세요"
+
+msgid "Unsupported\nlfrfid protocol!"
+msgstr "지원하지 않는\nLF RFID 프로토콜!"
+
+#, c-format
+msgid "Done - %u frames"
+msgstr "완료 - %u 프레임"
+
+#, c-format
+msgid "No tag - %u frames"
+msgstr "태그 없음 - %u 프레임"
+
+#, c-format
+msgid "Listening %u/%u"
+msgstr "수신 중 %u/%u"
+
+msgid "Hold the tag still"
+msgstr "태그를 고정하세요"
+
+msgid "Nothing read"
+msgstr "읽은 것 없음"
+
+#, c-format
+msgid "+%u more not shown"
+msgstr "+%u개 더 숨김"
+
+msgid "File is not in\nFDX-B format"
+msgstr "파일이\nFDX-B 형식 아님"
+
+msgid "Cannot create\nRFID app folder"
+msgstr "RFID 앱 폴더를\n만들 수 없음"
+
+msgid "Wipe data block?"
+msgstr "데이터 블록 지울까요?"
+
+msgid "There is existing data in\nthe data block. Would you\nlike to remove it?"
+msgstr "데이터 블록에 기존\n데이터가 있습니다.\n지울까요?"
+
+msgid "4-digit Country Value!"
+msgstr "4자리 국가 값!"
+
+msgid "Country values above 999 are\nnon-standard, and may not\nbe read correctly everywhere."
+msgstr "999보다 큰 국가 값은\n비표준이라 어디서나\n제대로 읽히지 않을 수 있음."
+
+msgid "Enter the country code"
+msgstr "국가 코드 입력"
+
+msgid "Animal bit"
+msgstr "동물 비트"
+
+msgid "Retagging"
+msgstr "재태깅"
+
+msgid "Set user info"
+msgstr "사용자 정보 설정"
+
+msgid "Visual start digit"
+msgstr "표시 시작 자리"
+
+msgid "RUDI bit"
+msgstr "RUDI 비트"
+
+msgid "Data block"
+msgstr "데이터 블록"
+
+msgid "Name the chip"
+msgstr "칩 이름 지정"
+
+msgid "Enter the national code"
+msgstr "국가 번호 입력"
+
+msgid "Enter the temperature in F"
+msgstr "온도(F) 입력"
+
+msgid "Enter the application data"
+msgstr "응용 데이터 입력"
+
+msgid "Enter the user info in dec"
+msgstr "사용자 정보(10진수)"
+
+msgid "Full Init: Pick Crystal"
+msgstr "전체 초기화: 크리스털"
+
+msgid "Quick Change: Pick Crystal"
+msgstr "빠른 변경: 크리스털"
+
+msgid "Kyber Crystal Tool"
+msgstr "Kyber 크리스털 도구"
+
+msgid "Read Crystal"
+msgstr "크리스털 읽기"
+
+msgid "Quick Change (color)"
+msgstr "빠른 변경(색)"
+
+msgid "Full Init (new chip)"
+msgstr "전체 초기화(새 칩)"
+
+msgid "Hold crystal near Flipper"
+msgstr "크리스털을 리더에 대세요"
+
+msgid "Back to cancel"
+msgstr "뒤로: 취소"
+
+msgid "Not a Kyber Crystal"
+msgstr "Kyber 크리스털 아님"
+
+msgid "EM4100 tag not detected"
+msgstr "EM4100 태그 없음"
+
+msgid "Back to retry"
+msgstr "뒤로: 재시도"
+
+msgid "Crystal Identified"
+msgstr "크리스털 확인됨"
+
+msgid "Could not decode tag"
+msgstr "태그 해독 실패"
+
+msgid "Unknown crystal code:"
+msgstr "알 수 없는 크리스털:"
+
+msgid "Back to scan again"
+msgstr "뒤로: 다시 스캔"
+
+msgid "Crystal Ready!"
+msgstr "크리스털 준비 완료!"
+
+msgid "Write Failed"
+msgstr "쓰기 실패"
+
+msgid "Hold closer & retry"
+msgstr "더 가까이 대고 재시도"
+
+msgid "Kyber Write"
+msgstr "Kyber 쓰기"
+
+msgid "Programmer for Disney"
+msgstr "Disney 광선검"
+
+msgid "Lightsaber Kyber Crystals"
+msgstr "Kyber 크리스털 기록기"
+
+msgid "[X] Hints"
+msgstr "[X] 힌트"
+
+msgid "[  ] Hints"
+msgstr "[  ] 힌트"
+
+msgid "Full init in progress..."
+msgstr "전체 초기화 중..."
+
+msgid "Changing color..."
+msgstr "색 바꾸는 중..."
+
+msgid "Hold saber near Flipper"
+msgstr "광선검을 리더에 대세요"
+
+msgid "Read your crystal"
+msgstr "크리스털을 읽어"
+
+msgid "to ensure it wrote"
+msgstr "쓰였는지 확인"
+
+msgid "Writes are ify"
+msgstr "쓰기가 불안정함"
+
+msgid "T5577 Writer"
+msgstr "T5577 기록기"
+
+msgid "RF Clock"
+msgstr "RF 클럭"
+
+msgid "Max User Block"
+msgstr "최대 사용자 블록"
+
+msgid "Edit Block"
+msgstr "블록 편집"
+
+msgid "Enter name"
+msgstr "이름 입력"
+
+msgid "Block Data"
+msgstr "블록 데이터"
+
+#, c-format
+msgid "Enter Block %u Data"
+msgstr "블록 %u 데이터 입력"
+
+msgid "Hold card next"
+msgstr "카드를"
+
+msgid "to Flipper's back"
+msgstr "리더에 대세요"
+
+msgid "Finished!"
+msgstr "완료!"
+
+msgid "EM4100 Key generator"
+msgstr "EM4100 키 생성기"
+
+msgid "RFID Metal Detector"
+msgstr "RFID 금속 탐지기"
+
+msgid "DCF77 Transmitter"
+msgstr "DCF77 송신기"
+
+msgid "DCF77 Clock Spoof"
+msgstr "DCF77 시계 위장"

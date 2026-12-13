@@ -1,0 +1,231 @@
+diff --git a/applications/main/lfrfid/lfrfid.c b/applications/main/lfrfid/lfrfid.c
+--- a/applications/main/lfrfid/lfrfid.c
++++ b/applications/main/lfrfid/lfrfid.c
+@@ -124,6 +124,7 @@
+     protocol_dict_free(lfrfid->dict);
+ 
+     lfrfid_worker_free(lfrfid->lfworker);
++    furi_hal_rfid_reader_release();
+ 
+     if(lfrfid->rpc_ctx) {
+         rpc_system_app_set_callback(lfrfid->rpc_ctx, NULL, NULL);
+@@ -218,10 +219,56 @@
+     furi_string_free(folder);
+ }
+ 
++// CardputerZero has no 125 kHz coil: the app works through an external reader
++// (Chameleon on USB, or a UART reader set up in Settings > Cap Pins). Without one
++// every function here would just wait, so the app says what to attach and ends.
++static bool lfrfid_reader_attached(LfRfid* app, bool rpc) {
++    if(furi_hal_rfid_reader_detect()) return true;
++    if(rpc) return false;
++    DialogMessage* message = dialog_message_alloc();
++    dialog_message_set_header(message, "No 125 kHz reader", 64, 2, AlignCenter, AlignTop);
++    dialog_message_set_text(
++        message,
++        "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)",
++        64,
++        33,
++        AlignCenter,
++        AlignCenter);
++    dialog_message_set_buttons(message, NULL, "OK", NULL);
++    dialog_message_show(app->dialogs, message);
++    dialog_message_free(message);
++    return false;
++}
++
++static void lfrfid_say_cannot_emulate(LfRfid* app) {
++    DialogMessage* message = dialog_message_alloc();
++    dialog_message_set_header(message, "Cannot emulate", 64, 2, AlignCenter, AlignTop);
++    dialog_message_set_text(
++        message,
++        "This reader cannot\nemulate this key",
++        64,
++        32,
++        AlignCenter,
++        AlignCenter);
++    dialog_message_set_buttons(message, NULL, "OK", NULL);
++    dialog_message_show(app->dialogs, message);
++    dialog_message_free(message);
++}
++
+ int32_t lfrfid_app(void* p) {
+     LfRfid* app = lfrfid_alloc();
+     char* args = p;
+ 
++    void* rpc_probe = NULL;
++    if(!lfrfid_reader_attached(app, args && sscanf(args, "RPC %p", &rpc_probe) == 1)) {
++        if(rpc_probe) {
++            app->rpc_ctx = (RpcAppSystem*)rpc_probe;
++            rpc_system_app_send_started(app->rpc_ctx);
++        }
++        lfrfid_free(app);
++        return 0;
++    }
++
+     lfrfid_make_app_folder(app);
+ 
+     if(args && strlen(args)) {
+@@ -249,10 +296,16 @@
+                 scene_manager_next_scene(app->scene_manager, LfRfidSceneStart);
+                 scene_manager_next_scene(app->scene_manager, LfRfidSceneSelectKey);
+             } else if(lfrfid_load_key_data(app, app->file_path, true)) {
+-                view_dispatcher_attach_to_gui(
+-                    app->view_dispatcher, app->gui, ViewDispatcherTypeFullscreen);
+-                scene_manager_next_scene(app->scene_manager, LfRfidSceneEmulate);
+-                dolphin_deed(DolphinDeedRfidEmulate);
++                if(!furi_hal_rfid_reader_can_emulate(
++                       protocol_dict_get_name(app->dict, app->protocol_id))) {
++                    lfrfid_say_cannot_emulate(app);
++                    view_dispatcher_stop(app->view_dispatcher);
++                } else {
++                    view_dispatcher_attach_to_gui(
++                        app->view_dispatcher, app->gui, ViewDispatcherTypeFullscreen);
++                    scene_manager_next_scene(app->scene_manager, LfRfidSceneEmulate);
++                    dolphin_deed(DolphinDeedRfidEmulate);
++                }
+             } else {
+                 view_dispatcher_stop(app->view_dispatcher);
+             }
+diff --git a/applications/main/lfrfid/scenes/lfrfid_scene_start.c b/applications/main/lfrfid/scenes/lfrfid_scene_start.c
+--- a/applications/main/lfrfid/scenes/lfrfid_scene_start.c
++++ b/applications/main/lfrfid/scenes/lfrfid_scene_start.c
+@@ -11,8 +11,10 @@
+     LfRfid* app = context;
+     Submenu* submenu = app->submenu;
+ 
+-    submenu_add_item(
+-        submenu, "Read", LfRfidMenuIndexRead, lfrfid_scene_start_submenu_callback, app);
++    if(furi_hal_rfid_reader_caps() & FuriHalRfidReaderCanRead) {
++        submenu_add_item(
++            submenu, "Read", LfRfidMenuIndexRead, lfrfid_scene_start_submenu_callback, app);
++    }
+     submenu_add_item(
+         submenu, "Saved", LfRfidMenuIndexSaved, lfrfid_scene_start_submenu_callback, app);
+     submenu_add_item(
+@@ -21,12 +23,14 @@
+         LfRfidMenuIndexAddManually,
+         lfrfid_scene_start_submenu_callback,
+         app);
+-    submenu_add_item(
+-        submenu,
+-        "Extra Actions",
+-        LfRfidMenuIndexExtraActions,
+-        lfrfid_scene_start_submenu_callback,
+-        app);
++    if(furi_hal_rfid_reader_caps() & FuriHalRfidReaderCanRead) {
++        submenu_add_item(
++            submenu,
++            "Extra Actions",
++            LfRfidMenuIndexExtraActions,
++            lfrfid_scene_start_submenu_callback,
++            app);
++    }
+     submenu_add_item(
+         submenu, "Settings", LfRfidMenuIndexSettings, lfrfid_scene_start_submenu_callback, app);
+ 
+diff --git a/applications/main/lfrfid/scenes/lfrfid_scene_read_key_menu.c b/applications/main/lfrfid/scenes/lfrfid_scene_read_key_menu.c
+--- a/applications/main/lfrfid/scenes/lfrfid_scene_read_key_menu.c
++++ b/applications/main/lfrfid/scenes/lfrfid_scene_read_key_menu.c
+@@ -19,10 +19,19 @@
+ 
+     submenu_add_item(
+         submenu, "Save", SubmenuIndexSave, lfrfid_scene_read_key_menu_submenu_callback, app);
+-    submenu_add_item(
+-        submenu, "Emulate", SubmenuIndexEmulate, lfrfid_scene_read_key_menu_submenu_callback, app);
+-    submenu_add_item(
+-        submenu, "Write", SubmenuIndexWrite, lfrfid_scene_read_key_menu_submenu_callback, app);
++    // Only what the attached reader can do with this key (CardputerZero)
++    if(furi_hal_rfid_reader_can_emulate(protocol_dict_get_name(app->dict, app->protocol_id))) {
++        submenu_add_item(
++            submenu,
++            "Emulate",
++            SubmenuIndexEmulate,
++            lfrfid_scene_read_key_menu_submenu_callback,
++            app);
++    }
++    if(furi_hal_rfid_reader_caps() & FuriHalRfidReaderCanWrite) {
++        submenu_add_item(
++            submenu, "Write", SubmenuIndexWrite, lfrfid_scene_read_key_menu_submenu_callback, app);
++    }
+ 
+     submenu_set_selected_item(
+         submenu, scene_manager_get_scene_state(app->scene_manager, LfRfidSceneReadKeyMenu));
+diff --git a/applications/main/lfrfid/scenes/lfrfid_scene_saved_key_menu.c b/applications/main/lfrfid/scenes/lfrfid_scene_saved_key_menu.c
+--- a/applications/main/lfrfid/scenes/lfrfid_scene_saved_key_menu.c
++++ b/applications/main/lfrfid/scenes/lfrfid_scene_saved_key_menu.c
+@@ -21,16 +21,20 @@
+     LfRfid* app = context;
+     Submenu* submenu = app->submenu;
+ 
+-    submenu_add_item(
+-        submenu, "Emulate", SubmenuIndexEmulate, lfrfid_scene_saved_key_menu_submenu_callback, app);
+-    submenu_add_item(
+-        submenu, "Write", SubmenuIndexWrite, lfrfid_scene_saved_key_menu_submenu_callback, app);
+-    submenu_add_item(
+-        submenu,
+-        "Write and set password",
+-        SubmenuIndexWriteAndSetPass,
+-        lfrfid_scene_saved_key_menu_submenu_callback,
+-        app);
++    // Only what the attached reader can do with this key (CardputerZero). Setting a
++    // password reads T5577 blocks back, which none of the readers offer.
++    if(furi_hal_rfid_reader_can_emulate(protocol_dict_get_name(app->dict, app->protocol_id))) {
++        submenu_add_item(
++            submenu,
++            "Emulate",
++            SubmenuIndexEmulate,
++            lfrfid_scene_saved_key_menu_submenu_callback,
++            app);
++    }
++    if(furi_hal_rfid_reader_caps() & FuriHalRfidReaderCanWrite) {
++        submenu_add_item(
++            submenu, "Write", SubmenuIndexWrite, lfrfid_scene_saved_key_menu_submenu_callback, app);
++    }
+     submenu_add_item(
+         submenu, "Edit", SubmenuIndexEdit, lfrfid_scene_saved_key_menu_submenu_callback, app);
+     submenu_add_item(
+diff --git a/applications/main/lfrfid/scenes/lfrfid_scene_extra_actions.c b/applications/main/lfrfid/scenes/lfrfid_scene_extra_actions.c
+--- a/applications/main/lfrfid/scenes/lfrfid_scene_extra_actions.c
++++ b/applications/main/lfrfid/scenes/lfrfid_scene_extra_actions.c
+@@ -19,36 +19,12 @@
+     LfRfid* app = context;
+     Submenu* submenu = app->submenu;
+ 
+-    submenu_add_item(
+-        submenu,
+-        "Read ASK (Regular)",
+-        SubmenuIndexASK,
+-        lfrfid_scene_extra_actions_submenu_callback,
+-        app);
+-    submenu_add_item(
+-        submenu,
+-        "Read PSK (Indala)",
+-        SubmenuIndexPSK,
+-        lfrfid_scene_extra_actions_submenu_callback,
+-        app);
+-    submenu_add_item(
+-        submenu,
+-        "Read FDX-B (Animals)",
+-        SubmenuIndexASK134,
+-        lfrfid_scene_extra_actions_submenu_callback,
+-        app);
+-
+-    if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagDebug)) {
+-        submenu_add_item(
+-            submenu,
+-            "Read RAW RFID data",
+-            SubmenuIndexRAW,
+-            lfrfid_scene_extra_actions_submenu_callback,
+-            app);
++    // The readers decode ASK/FSK keys only: no PSK, 134.2 kHz or RAW (CardputerZero)
++    if(furi_hal_rfid_reader_caps() & FuriHalRfidReaderCanRead) {
+         submenu_add_item(
+             submenu,
+-            "Emulate RAW RFID data",
+-            SubmenuIndexRAWEmulate,
++            "Read ASK (Regular)",
++            SubmenuIndexASK,
+             lfrfid_scene_extra_actions_submenu_callback,
+             app);
+     }

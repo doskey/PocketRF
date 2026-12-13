@@ -36,6 +36,7 @@ typedef enum {
     MenuOfficial,
     MenuCustom,
     MenuNone,
+    MenuLfReader,
 } CapMenu;
 
 typedef enum {
@@ -44,11 +45,15 @@ typedef enum {
     DialogError, /* configuration check failed */
     Dialog5v, /* turn the 5 V output on? */
     DialogSafeMode, /* last start stopped during the Cap check */
+    DialogLfShared, /* 125 kHz reader on a line the Cap also uses: sure? */
+    DialogLfOn, /* 125 kHz UART reader: 3.3 V TX, save? */
+    DialogLfOff, /* turn the 125 kHz UART reader off? */
 } CapDialog;
 
 typedef enum {
     EventFormSave = 100,
     Event5vOn,
+    EventLfSave,
 } CapEvent;
 
 typedef enum {
@@ -67,6 +72,7 @@ typedef enum {
     ItemPowerLevel,
     Item5v,
     ItemIbutton,
+    ItemLfRx, /* only in the 125 kHz reader form */
     ItemSave,
 } CapItem;
 
@@ -84,10 +90,11 @@ typedef struct {
     VariableItemList* form;
     TextBox* text;
     FuriString* text_buf;
-    char dialog_text[96];
+    char dialog_text[128];
 
     bool setup; /* first-start setup */
     bool result; /* show the check result, then leave */
+    bool lf_form; /* the form shows the 125 kHz reader line */
     CapView view;
     CapDialog dialog_kind;
     Cp0CapConfig edit; /* what the user is building */
@@ -169,6 +176,9 @@ static void status_text(CapApp* app) {
         furi_string_cat(t, c->ext_5v ? "5V output: On\n" : "5V output: Off\n");
     }
     if(c->ibutton >= 0) furi_string_cat_printf(t, "iButton: %s\n", cp0_cap_pin_name(c->ibutton));
+    if(c->lf_uart_rx >= 0) {
+        furi_string_cat_printf(t, "125 kHz reader: %s\n", cp0_cap_pin_name(c->lf_uart_rx));
+    }
     text_box_set_text(app->text, furi_string_get_cstr(t));
 }
 
@@ -246,6 +256,29 @@ static void ask_save(CapApp* app) {
         "Save");
 }
 
+/* The reader is not part of the Cap: only its line changes, the Cap keeps
+ * its configuration and check state. app->edit holds the active
+ * configuration with the new line (see lf_form_build). */
+static void lf_reader_save(CapApp* app) {
+    if(cp0_cap_config_check(&app->edit).error != Cp0CapErrorNone ||
+       !cp0_cap_save(&app->edit)) {
+        show_dialog(app, DialogError, "Not saved", "Could not write\nthe Cap settings.", "Back", NULL);
+        return;
+    }
+    FURI_LOG_I(TAG, "125 kHz UART reader on %s, restarting", cp0_cap_pin_name(app->edit.lf_uart_rx));
+    cp0_platform_restart();
+}
+
+static void lf_ask_enable(CapApp* app) {
+    char text[96];
+    snprintf(
+        text,
+        sizeof(text),
+        "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider.",
+        cp0_cap_pin_name(app->edit.lf_uart_rx));
+    show_dialog(app, DialogLfOn, "125 kHz UART reader", text, "Back", "Save");
+}
+
 /* ---- form ---- */
 
 static void choices_for(PinChoices* out, Cp0CapRole role, bool optional) {
@@ -281,6 +314,8 @@ static int8_t* item_pin(CapApp* app, CapItem item) {
         return &app->edit.power_pin;
     case ItemIbutton:
         return &app->edit.ibutton;
+    case ItemLfRx:
+        return &app->edit.lf_uart_rx;
     default:
         return NULL;
     }
@@ -354,7 +389,11 @@ static void item_changed(VariableItem* item) {
 
 static void form_enter(void* context, uint32_t index) {
     CapApp* app = context;
-    if(index == ItemSave) view_dispatcher_send_custom_event(app->dispatcher, EventFormSave);
+    if(app->lf_form) {
+        if(index == 1) view_dispatcher_send_custom_event(app->dispatcher, EventLfSave);
+    } else if(index == ItemSave) {
+        view_dispatcher_send_custom_event(app->dispatcher, EventFormSave);
+    }
 }
 
 static VariableItem* add_values(
@@ -385,8 +424,37 @@ static VariableItem*
     return item;
 }
 
+/* 125 kHz UART reader: any selectable line, also one the Cap uses (the
+ * reader's TX drives it, PocketRF only listens; saving warns first). */
+static void lf_form_build(CapApp* app) {
+    app->lf_form = true;
+    app->edit = *cp0_cap_active();
+    if(app->edit.profile == Cp0CapProfileUnset) {
+        int8_t line = app->edit.lf_uart_rx;
+        cp0_cap_config_defaults(&app->edit, Cp0CapProfileNone);
+        app->edit.lf_uart_rx = line;
+    }
+    variable_item_list_reset(app->form);
+    PinChoices* c = &app->choices[ItemLfRx];
+    c->count = 0;
+    c->lines[c->count++] = CP0_CAP_PIN_NONE;
+    for(size_t i = 0; i < cp0_cap_selectable_lines_count && c->count < MAX_CHOICES; i++) {
+        c->lines[c->count++] = cp0_cap_selectable_lines[i];
+    }
+    uint8_t current = choice_index(c, app->edit.lf_uart_rx);
+    app->edit.lf_uart_rx = c->lines[current];
+    VariableItem* item = variable_item_list_add(app->form, "Reader TX pin", c->count, item_changed, app);
+    variable_item_set_current_value_index(item, current);
+    variable_item_set_current_value_text(item, cp0_cap_pin_name(app->edit.lf_uart_rx));
+    app->items[ItemLfRx] = item;
+    variable_item_list_add(app->form, "Save", 0, NULL, app);
+    variable_item_list_set_enter_callback(app->form, form_enter, app);
+    variable_item_list_set_selected_item(app->form, 0);
+}
+
 static void form_build(CapApp* app) {
     Cp0CapConfig* e = &app->edit;
+    app->lf_form = false;
     variable_item_list_reset(app->form);
     add_values(app, ItemSubghz, "Sub-GHz", on_off, 2, e->subghz);
     add_pin(app, ItemSubghzCs, "CC1101 CS", Cp0CapRoleSubghzCs, false);
@@ -414,6 +482,7 @@ static void start_custom(CapApp* app) {
         app->edit = *active;
     } else {
         cp0_cap_config_defaults(&app->edit, Cp0CapProfileCustom);
+        app->edit.lf_uart_rx = active->lf_uart_rx;
     }
     show_dialog(
         app,
@@ -443,11 +512,11 @@ static void dialog_callback(DialogExResult result, void* context) {
         if(yes) {
             save_and_restart(app);
         } else {
-            show(app, app->edit.profile == Cp0CapProfileCustom ? ViewForm : ViewMenu);
+            show(app, !app->lf_form && app->edit.profile == Cp0CapProfileCustom ? ViewForm : ViewMenu);
         }
         break;
     case DialogError:
-        show(app, app->edit.profile == Cp0CapProfileCustom ? ViewForm : ViewMenu);
+        show(app, app->lf_form || app->edit.profile == Cp0CapProfileCustom ? ViewForm : ViewMenu);
         break;
     case Dialog5v:
         if(yes) {
@@ -460,6 +529,21 @@ static void dialog_callback(DialogExResult result, void* context) {
     case DialogSafeMode:
         show(app, ViewMenu);
         break;
+    case DialogLfShared:
+        if(yes) {
+            lf_ask_enable(app);
+        } else {
+            show(app, ViewForm);
+        }
+        break;
+    case DialogLfOn:
+    case DialogLfOff:
+        if(yes) {
+            lf_reader_save(app);
+        } else {
+            show(app, ViewForm);
+        }
+        break;
     }
 }
 
@@ -471,15 +555,24 @@ static void menu_callback(void* context, uint32_t index) {
         show(app, ViewText);
         break;
     case MenuOfficial:
+        /* the 125 kHz reader is not part of the Cap: it keeps its line */
+        app->lf_form = false;
         cp0_cap_config_defaults(&app->edit, Cp0CapProfileOfficial);
+        app->edit.lf_uart_rx = cp0_cap_active()->lf_uart_rx;
         ask_save(app);
         break;
     case MenuNone:
+        app->lf_form = false;
         cp0_cap_config_defaults(&app->edit, Cp0CapProfileNone);
+        app->edit.lf_uart_rx = cp0_cap_active()->lf_uart_rx;
         ask_save(app);
         break;
     case MenuCustom:
         start_custom(app);
+        break;
+    case MenuLfReader:
+        lf_form_build(app);
+        show(app, ViewForm);
         break;
     }
 }
@@ -493,6 +586,30 @@ static bool custom_event(void* context, uint32_t event) {
             show_dialog(app, DialogError, "Can't save", check_message(check, buf, sizeof(buf)), "Back", NULL);
         } else {
             ask_save(app);
+        }
+        return true;
+    }
+    if(event == EventLfSave) {
+        if(app->edit.lf_uart_rx == cp0_cap_active()->lf_uart_rx) {
+            show(app, ViewMenu); /* nothing changed */
+        } else if(app->edit.lf_uart_rx == CP0_CAP_PIN_NONE) {
+            show_dialog(
+                app,
+                DialogLfOff,
+                "125 kHz UART reader",
+                "Turn it off?\nPocketRF restarts.",
+                "Back",
+                "Turn off");
+        } else if(cp0_cap_config_lf_overlaps(&app->edit)) {
+            char text[96];
+            snprintf(
+                text,
+                sizeof(text),
+                "%s is also used by\nthe Cap or iButton.\nUse it anyway?",
+                cp0_cap_pin_name(app->edit.lf_uart_rx));
+            show_dialog(app, DialogLfShared, "Shared pin", text, "Back", "Use it");
+        } else {
+            lf_ask_enable(app);
         }
         return true;
     }
@@ -523,6 +640,7 @@ static bool navigation(void* context) {
         }
         break;
     case ViewForm:
+        app->lf_form = false;
         show(app, ViewMenu);
         break;
     case ViewDialog:
@@ -539,6 +657,9 @@ static void menu_build(CapApp* app) {
     submenu_add_item(app->menu, "Official CC1101 Cap", MenuOfficial, menu_callback, app);
     submenu_add_item(app->menu, "Third-party Cap", MenuCustom, menu_callback, app);
     submenu_add_item(app->menu, "No Cap", MenuNone, menu_callback, app);
+    if(!app->setup) {
+        submenu_add_item(app->menu, "125 kHz UART reader", MenuLfReader, menu_callback, app);
+    }
     /* first start: the official Cap, what PocketRF always assumed */
     submenu_set_selected_item(app->menu, app->setup ? MenuOfficial : MenuStatus);
 }

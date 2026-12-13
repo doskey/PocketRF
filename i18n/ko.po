@@ -12158,3 +12158,101 @@ msgstr "안테나 스위치\n핀을 설정하세요."
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2는 Sub-GHz 필요."
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "125kHz 리더 없음"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "Chameleon Ultra(USB)\n또는 UART 리더를\n연결하세요 (Cap 핀)"
+
+msgid "Cannot emulate"
+msgstr "에뮬레이션 불가"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "이 리더는 이 키를\n에뮬레이션할 수 없음"
+
+msgid "125 kHz UART reader"
+msgstr "125kHz UART 리더"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "끄시겠습니까?\nPocketRF가 재시작함"
+
+msgid "Turn off"
+msgstr "끄기"
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "125kHz 리더: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "ASK 읽기(일반)"
+
+msgid "Exit to RFID Menu?"
+msgstr "RFID 메뉴로 나갈까요?"
+
+msgid "Unsaved Tag"
+msgstr "저장 안 된 태그"
+
+msgid "Enter the data in hex"
+msgstr "16진수로 입력"
+
+msgid "Enter FC/ID"
+msgstr "FC/ID 입력"
+
+msgid "Enter Hex Data"
+msgstr "16진 데이터 입력"
+
+msgid "Write Chips"
+msgstr "쓰기 칩"
+
+msgid "Still Trying to Write..."
+msgstr "계속 쓰는 중..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "이 카드가\n쓰기 가능하고\n보호 안 됐는지\n확인하세요"
+
+msgid "Don't move card"
+msgstr "움직이지 마"
+
+msgid "Facility Code"
+msgstr "시설 코드"
+
+msgid "Card Number"
+msgstr "카드 번호"
+
+msgid "Version"
+msgstr "버전"
+
+msgid "Region Code"
+msgstr "지역 코드"
+
+msgid "Issue Level"
+msgstr "발급 레벨"
+
+msgid "Credential"
+msgstr "자격 증명"
+
+msgid "Reader TX pin"
+msgstr "리더 TX 핀"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX를 %s에, 3.3V만\n5V 보드(RDM6300)는\n분압 회로 필요"
+
+msgid "Shared pin"
+msgstr "공유 핀"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s은 Cap 또는\niButton도 사용 중.\n그래도 사용할까요?"
+
+msgid "Use it"
+msgstr "사용"
+
+msgid "No 125 kHz coil"
+msgstr "125kHz 코일 없음"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "이 앱은 F0 내장\n125kHz 코일을 씁니다.\nC0에는 없습니다."

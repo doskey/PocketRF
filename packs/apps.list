@@ -1,6 +1,10 @@
 # App-pack apps built as PocketRF plugins (scripts/gen_packs.py).
 # <directory in packs/all-the-plugins> <appid>
-# Left out: apps that need Z0 GPIO-header hardware, 125 kHz RFID and iButton.
+# Left out: apps that need Z0 GPIO-header hardware and iButton.
+# 125 kHz RFID apps (Doskey, 2026-12-13): all built. Those on the lfrfid worker
+# or the T5577 tools use the external reader (cp0_lf.h); the four that drive
+# the F0's coil directly (dcf77, dcf77_clock_spoof, rfid_metal_detector,
+# magspoof) start into a "no 125 kHz coil" notice (app_compat/cp0_coil_apps.c).
 # Also left out (crash or do not run on C0, Doskey 2026-12-09): catacombs, doom2,
 # flipcraft, furious_birds, reaction, schip.
 # WiFi-board (ESP32/ESP8266) apps: these talk to an ESP companion board over the
@@ -202,6 +206,17 @@ non_catalog_apps/flipperzero_vb_migrate vb_migrate
 non_catalog_apps/vk_thermo vk_thermo
 non_catalog_apps/weebo weebo
 non_catalog_apps/xiaomi_filter_reset xiaomi_filter_reset
+
+# 125 kHz RFID
+apps_source_code/fz-em4100-generator key_generator
+non_catalog_apps/fdxb-maker fdxb_maker
+non_catalog_apps/kyberwrite kyberwrite
+apps_source_code/t5577_multiwriter t5577_multiwriter
+non_catalog_apps/t5577_raw_writer t5577_writer
+non_catalog_apps/flipper-rfid-metal-detector rfid_metal_detector
+non_catalog_apps/magspoof_flipper magspoof
+apps_source_code/flipper-dcf77 dcf77
+non_catalog_apps/dcf77_clock_spoof dcf77_clock_spoof
 
 # Sub-GHz
 non_catalog_apps/allstar_firefly allstar_firefly

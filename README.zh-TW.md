@@ -63,7 +63,7 @@ PocketRF 是獨立專案，與 Flipper Devices Inc. 和 M5Stack 均無關，也�
 - 韌體自帶的應用（貪吃蛇、JavaScript 等），C0 揚聲器提示音，用 C0 鍵盤導航和輸入文字。
 - **應用包**：約 280 個社群應用（遊戲、工具、紅外遙控、Sub-GHz 和 NFC 工具），在 Apps 選單裡，以外掛方式載入。
 - **語言**：英文、簡體中文、繁體中文、日文、韓文、西班牙文、葡萄牙文、德文和俄文（設定 → 語言），中日韓字形按 C0 螢幕單獨繪製，清晰銳利。系統應用、外掛應用、應用名稱和分類資料夾都已翻譯。
-- 125 kHz RFID 沒有移植（C0 沒有這個硬體）。
+- **125 kHz RFID**，透過外接讀卡機：USB 接 Chameleon Ultra（讀取、模擬、寫 T5577），或 RDM6300 等 UART 讀卡機（讀 EM4100）。見 [125 kHz RFID 讀卡機](#125-khz-rfid-讀卡機)。
 
 ## 硬體要求
 
@@ -81,7 +81,18 @@ PocketRF 是獨立專案，與 Flipper Devices Inc. 和 M5Stack 均無關，也�
 | BadUSB、U2F、USB 序列埠、USB 遙控 | USB-C（裝置模式） | configfs gadget `pocketrf`（HID、ACM） |
 | 藍牙（手機 App、藍牙遙控、BLE 版 BadUSB） | 內建 BLE | 通過 D-Bus 呼叫 BlueZ（GATT 應用、廣播、配對代理） |
 | GPIO、UART 橋、I2C | Grove / GPIO 排針 | gpiochip、termios、i2c-dev |
-| 125 kHz RFID | 無 | 未移植 |
+| 125 kHz RFID | USB 接 Chameleon Ultra/Lite（Host 模式），或 TX 接 EXT 腳位的 UART 讀卡機（設定 → Cap 腳位） | Chameleon USB 序列埠協定；UART 9600 鮑率 EM4100 幀 |
+
+### 125 kHz RFID 讀卡機
+
+C0 沒有 125 kHz 線圈，所以 125 kHz RFID 應用要透過外接讀卡機工作。沒有讀卡機時（沒插 Chameleon，也沒設定 UART 讀卡機），應用只提示需要連接什麼，不提供讀取、模擬和寫入。
+
+- **Chameleon Ultra**，接在 USB 埠上。C0 的 USB-C 埠要切到 Host 模式。讀取：EM4100（含 16/32 位元變體）、HID Prox（H10301）、ioProx、Viking、PAC/Stanley 和 Jablotron。模擬：同樣這些協定。寫入 T5577 卡：需要 2.2 或更新的韌體（寫完會讀回校驗）。PocketRF 會把 Chameleon 切到讀卡模式，模擬時佔用第 8 個卡槽；PocketRF 釋放 Chameleon 時，會恢復這個卡槽、目前卡槽和裝置模式。Chameleon Lite 沒有讀卡功能，接 Lite 時只能模擬已儲存的卡。
+- **UART 讀卡機**（RDM6300、Seeed Grove 125 kHz 讀卡機、ID-12LA 等以 9600 鮑率傳送 `STX + 10 位十六進位 + 校驗 + ETX` 的讀卡機）：只能讀 EM4100。把讀卡機的 TX 接到 G7、G14、G15、G22、G23、G26 中任意一個（G15 是 Grove 的 RX 腳），再在 **設定 → Cap 腳位 → 125 kHz UART 讀卡機 → 讀卡機 TX 腳位** 裡選這個腳位。也可以選 Cap 正在用的腳位：儲存前會提示確認，接線由你自己負責。PocketRF 在這個腳位上只接收（根據腳位電平變化的時間戳實現軟體序列埠），C0 從不驅動它。內部 I2C（G2/G3）和 SPI 腳位不能選：佔用它們會讓鍵盤或螢幕停止工作。這類模組很多是 5 V 的：TX 要加分壓（例如 1 kΩ / 2 kΩ），因為 C0 只能接 3.3 V。
+
+額外讀取模式只保留 Read ASK（一般）；PSK、FDX-B（動物標籤）和 RAW 讀取需要線圈，不提供。帶密碼寫入也不提供。
+
+125 kHz 的應用包應用也都裝上了（應用 → RFID、工具、GPIO）。EM4100 密鑰產生器、FDX-B Maker、KyberWrite、T5577 MultiWriter 和 T5577 Raw Writer 透過上面的讀卡機讀寫；寫 T5577 需要 Chameleon Ultra，需要讀回 T5577 的步驟會提示沒有回應。DCF77 發射器、DCF77 時鐘偽造、RFID 金屬探測器和 MagSpoof 要驅動 F0 自帶的線圈，在 C0 上開啟時只會提示沒有線圈。
 
 ### Cap 設定
 
@@ -157,7 +168,7 @@ Sym 層的符號由鍵盤驅動以借用的鍵碼發出（Sym+E 是 `KEY_SCROLLL
 
 Unleashed 的應用包（[all-the-plugins](https://github.com/xMasterX/all-the-plugins)，子模組 `packs/all-the-plugins`）不連結進 PocketRF 本體。每個應用單獨編譯成一個共享庫：`apps/<分類>/<appid>.fap`（應用自己的外掛為 `apps_data/<appid>/plugins/<名字>.fal`），安裝在 `/usr/lib/pocketrf/fap`，啟動時連結到 SD 卡目錄，所以 Apps 選單、檔案管理和應用自己的檔案路徑都和 Flipper 上一樣。
 
-- `packs/apps.list` 列出要編譯的應用：去掉了需要接在 Flipper GPIO 排針上的外設的應用（C0 沒有這個排針）、125 kHz RFID 和 iButton。大多數 ESP32/ESP8266 WiFi 板應用未編譯，但有兩個通過程序內的「虛擬板」改用 C0 自帶 WiFi 執行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（掃描和 Marauder 命令列；需要監聽模式的命令——嗅探、deauth、信標/探測包偽造、PMKID 抓取——會被拒絕，因為 BCM43439 晶片做不到）。另有 6 個能編譯但在 C0 上無法執行的應用也去掉了：Catacombs Of The Damned（詛咒地下墓穴）、Maze of doom（厄運迷宮）、Flipcraft、Furious Birds（憤怒的鳥）、Reaction test（反應測試）和 Super-chip。
+- `packs/apps.list` 列出要編譯的應用：去掉了需要接在 Flipper GPIO 排針上的外設的應用（C0 沒有這個排針）和 iButton。大多數 ESP32/ESP8266 WiFi 板應用未編譯，但有兩個通過程序內的「虛擬板」改用 C0 自帶 WiFi 執行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（掃描和 Marauder 命令列；需要監聽模式的命令——嗅探、deauth、信標/探測包偽造、PMKID 抓取——會被拒絕，因為 BCM43439 晶片做不到）。另有 6 個能編譯但在 C0 上無法執行的應用也去掉了：Catacombs Of The Damned（詛咒地下墓穴）、Maze of doom（厄運迷宮）、Flipcraft、Furious Birds（憤怒的鳥）、Reaction test（反應測試）和 Super-chip。
 - 只有能編譯成 aarch64 Linux 程式碼、且用到的每個符號 PocketRF 都提供的應用才會打包（`scripts/stage_packs.py`）；直接操作 STM32 暫存器或定時器的應用會被去掉。打包和去掉的清單在 `/usr/share/doc/pocketrf/app-packs.txt`。
 - 每個檔案帶有 Flipper 應用清單（名稱、圖示、API 版本）和 PocketRF ABI 標記。為其他韌體 API 主版本、更新的次版本或其他 ABI 編譯的外掛會被拒絕載入並提示錯誤，而不是崩潰。Flipper Zero 的 `.fap` 檔案（ARM Thumb 程式碼）不能在 C0 上執行，會提示這一點。
 - 編譯：CMake 目標 `pocketrf_packs`（`ninja -k 0 pocketrf_packs`），再執行 `scripts/stage_packs.py`；`packaging/build_deb.sh` 會自動做這兩步（`PACKS=0` 跳過）。
@@ -197,6 +208,8 @@ Unleashed 的應用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 | `POCKETRF_AUDIO_DEVICE` | `default` | 揚聲器使用的 ALSA 裝置 |
 | `POCKETRF_I2C_EXTERNAL` | 未設定（無） | 外部 I2C 匯流排，如 `/dev/i2c-1`。預設關閉：在 C0 上它是鍵盤、電量計和時鐘共用的內部匯流排，掃描它的應用可能把匯流排弄卡 |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO 序列埠 |
+| `POCKETRF_CHAMELEON_TTY` | 自動（USB 6868:8686） | Chameleon 序列埠裝置 |
+| `POCKETRF_LF_UART` | 未設定（用 Cap 腳位裡設定的腳位） | 改從這個序列埠裝置讀 125 kHz UART 讀卡機（USB 序列埠轉接器、測試） |
 
 ## 中文和其他非 ASCII 文字
 
@@ -221,13 +234,14 @@ Flipper 的字型只有 ASCII。它們畫不了的 UTF-8 文字（檔名和中�
 
 ## 現狀和限制
 
-除 125 kHz RFID 外，所有韌體應用都能編譯執行，包括韌體自帶、在 Apps 選單裡的應用（藍牙遙控、USB 遙控、貪吃蛇）。已在裝了 Cap CC1101 的 C0 上實測：Sub-GHz 收發（與 Z0 互測）、NFC 讀卡、MIFARE Classic 和 ISO15693 模擬、揚聲器、鍵盤和中文介面。其他功能（紅外、iButton、USB、藍牙、GPIO）按 C0 引腳編寫，在 PC 上測過（藍牙用模擬的 BlueZ），歡迎反饋實機結果。主要限制：
+所有韌體應用都能編譯執行，包括韌體自帶、在 Apps 選單裡的應用（藍牙遙控、USB 遙控、貪吃蛇）。已在裝了 Cap CC1101 的 C0 上實測：Sub-GHz 收發（與 Z0 互測）、NFC 讀卡、MIFARE Classic 和 ISO15693 模擬、揚聲器、鍵盤和中文介面。其他功能（紅外、iButton、USB、藍牙、GPIO）按 C0 引腳編寫，在 PC 上測過（藍牙用模擬的 BlueZ），歡迎反饋實機結果。主要限制：
 
 - NFC：所有支援的協議都能讀卡。模擬時由晶片自己應答防衝突，所以卡片 UID 總能模擬。MIFARE Classic 模擬能通過 Flipper 讀卡（1K 卡 16/16 個扇區）。它的加密應答帶自定義校驗位，晶片在卡模式下無法組幀，所以和 Flipper 一樣改用晶片的透明模式傳送：晶片不選中時，以 fc/8 從 SPI0 輸出 ISO14443A 波形。晶片只在 SCLK 為高電平時調變，所以傳送波形期間通過 `/dev/gpiomem` 把 SCLK 保持為高；沒有它的訪問許可權時，大約九分之一的應答會在讀卡器端失敗。ISO15693（及 SLIX）模擬也能用：Flipper 能讀出 UID、系統資訊和所有資料塊。
 - Sub-GHz：發射時序由 Linux 即時執行緒產生，抖動在幾十微秒級，常見 OOK/2-FSK 遙控沒問題。
 - 滾動碼金鑰庫：Unleashed 自帶的廠商金鑰庫（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全晶片的金鑰加密的，C0 上無法解密，所以 KeeLoq 等滾動碼遙控不顯示廠商名，也不能用解出的金鑰傳送。明文的使用者金鑰庫（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常讀取。
 - iButton：Dallas 鑰匙模擬以 1 ms 輪詢響應復位，可能不穩定；讀取和 Cyfral/Metakom 效果更好。
 - iButton 使用 設定 → Cap 腳位 裡設定的腳位：沒有 Cap 時為 G22（EXT 第 5 腳）。官方 Cap 用 G22 做 NFC 片選，所以裝官方 Cap 時 iButton 關閉。
+- 125 kHz RFID 需要外接讀卡機（見 [125 kHz RFID 讀卡機](#125-khz-rfid-讀卡機)）；讀卡機驅動在 PC 上用模擬的 Chameleon 測過，歡迎反饋實機結果。
 - USB 序列埠無法獲取主機的波特率和 DTR（ACM gadget 的限制）。
 - 藍牙：和 Flipper 上一樣，藍牙設定在離開藍牙設定介面時生效。配對資訊由 BlueZ 儲存，不在 Flipper 的金鑰檔案裡；沒有射頻測試模式。
 

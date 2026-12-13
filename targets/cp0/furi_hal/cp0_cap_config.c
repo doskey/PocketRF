@@ -59,6 +59,7 @@ void cp0_cap_config_defaults(Cp0CapConfig* c, Cp0CapProfile profile) {
     c->ant_sw1 = CP0_CAP_PIN_NONE;
     c->nfc_irq = CP0_CAP_PIN_NONE;
     c->ibutton = CP0_CAP_PIN_NONE;
+    c->lf_uart_rx = CP0_CAP_PIN_NONE;
     c->state = Cp0CapStateUnverified;
 
     switch(profile) {
@@ -163,8 +164,17 @@ static int8_t config_role(const Cp0CapConfig* c, Cp0CapRole role) {
     }
 }
 
+static uint64_t cap_lines(const Cp0CapConfig* c);
+
 Cp0CapCheck cp0_cap_config_check(const Cp0CapConfig* c) {
     Cp0CapCheck r = {.error = Cp0CapErrorNone, .pin = CP0_CAP_PIN_NONE};
+    /* the 125 kHz reader may take any selectable line, also one of the Cap's:
+     * PocketRF only listens on it (the settings app warns about a shared line) */
+    if(c->lf_uart_rx != CP0_CAP_PIN_NONE && !line_selectable(c->lf_uart_rx)) {
+        r.error = Cp0CapErrorPinNotAllowed;
+        r.pin = c->lf_uart_rx;
+        return r;
+    }
     if(c->profile != Cp0CapProfileCustom) return r; /* presets are fixed */
     if(!c->logic_3v3) {
         r.error = Cp0CapErrorLogicLevel;
@@ -215,7 +225,8 @@ Cp0CapCheck cp0_cap_config_check(const Cp0CapConfig* c) {
     return r;
 }
 
-uint64_t cp0_cap_config_lines(const Cp0CapConfig* c) {
+/* Lines of the Cap itself (whatever the profile says, Unset = none). */
+static uint64_t cap_lines(const Cp0CapConfig* c) {
     uint64_t used = 0;
     if(c->profile == Cp0CapProfileUnset) return 0;
     if(c->nfc) used |= 1ull << CP0_CAP_NFC_CS_LINE;
@@ -224,6 +235,18 @@ uint64_t cp0_cap_config_lines(const Cp0CapConfig* c) {
         /* iButton is a user probe, not part of the Cap: other apps may share it */
         if(line >= 0 && role != Cp0CapRoleIbutton) used |= 1ull << line;
     }
+    return used;
+}
+
+bool cp0_cap_config_lf_overlaps(const Cp0CapConfig* c) {
+    if(c->lf_uart_rx < 0) return false;
+    return ((cap_lines(c) >> c->lf_uart_rx) & 1u) || c->ibutton == c->lf_uart_rx;
+}
+
+uint64_t cp0_cap_config_lines(const Cp0CapConfig* c) {
+    uint64_t used = cap_lines(c);
+    /* the 125 kHz reader's TX drives its line: no other app may drive it */
+    if(c->profile != Cp0CapProfileUnset && c->lf_uart_rx >= 0) used |= 1ull << c->lf_uart_rx;
     return used;
 }
 
@@ -319,6 +342,7 @@ static bool parse_line(Cp0CapConfig* c, const char* key, const char* value, unsi
     if(strcmp(key, "Nfc") == 0) return parse_bool(value, &c->nfc);
     if(strcmp(key, "Nfc_irq") == 0) return cp0_cap_pin_parse(value, &c->nfc_irq);
     if(strcmp(key, "Ibutton_pin") == 0) return cp0_cap_pin_parse(value, &c->ibutton);
+    if(strcmp(key, "Lf_uart_rx") == 0) return cp0_cap_pin_parse(value, &c->lf_uart_rx);
     if(strcmp(key, "State") == 0) {
         int i = name_index(state_names, 3, value);
         if(i < 0) return false;
@@ -355,11 +379,13 @@ bool cp0_cap_config_load_file(Cp0CapConfig* config, const char* path) {
     fclose(f);
     if(!ok || seen != 7u) return false;
     if(c.profile != Cp0CapProfileCustom) {
-        /* presets are not editable: only the State and the iButton line count */
+        /* presets are not editable: only the State, the iButton line and the
+         * 125 kHz reader (not part of the Cap) count */
         Cp0CapConfig preset;
         cp0_cap_config_defaults(&preset, c.profile);
         preset.state = c.state;
         preset.ibutton = c.ibutton;
+        preset.lf_uart_rx = c.lf_uart_rx;
         c = preset;
     }
     if(cp0_cap_config_check(&c).error != Cp0CapErrorNone) return false;
@@ -392,6 +418,8 @@ bool cp0_cap_config_save_file(const Cp0CapConfig* c, const char* path) {
     fprintf(f, "Nfc: %s\n", c->nfc ? "true" : "false");
     fprintf(f, "Nfc_irq: %s\n", cp0_cap_pin_name(c->nfc_irq));
     fprintf(f, "Ibutton_pin: %s\n", cp0_cap_pin_name(c->ibutton));
+    fprintf(f, "# 125 kHz UART reader: the line its TX (3.3 V) is wired to, or None\n");
+    fprintf(f, "Lf_uart_rx: %s\n", cp0_cap_pin_name(c->lf_uart_rx));
     fprintf(f, "State: %s\n", state_names[c->state]);
     bool ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
     ok = (fclose(f) == 0) && ok;
@@ -458,6 +486,15 @@ bool cp0_cap_nfc_enabled(void) {
     const Cp0CapConfig* c = cp0_cap_active();
     return (c->profile == Cp0CapProfileOfficial || c->profile == Cp0CapProfileCustom) && c->nfc &&
            !nfc_off;
+}
+
+bool cp0_cap_lf_uart_enabled(void) {
+    const Cp0CapConfig* c = cp0_cap_active();
+    return c->profile != Cp0CapProfileUnset && c->lf_uart_rx >= 0;
+}
+
+int cp0_cap_lf_uart_line(void) {
+    return cp0_cap_lf_uart_enabled() ? cp0_cap_active()->lf_uart_rx : -1;
 }
 
 void cp0_cap_disable_subghz(void) {
