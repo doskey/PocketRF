@@ -1,4 +1,5 @@
 #include "cp0_cjk.h"
+#include "cp0_latin.h"
 #include <furi.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -24,6 +25,11 @@ static struct {
     const uint8_t* recs12; /* 12 px glyphs for large text, may be absent */
     uint32_t count12;
     bool large;
+    /* regional glyph shapes (ja, ko, zh_tw): looked up before the base font */
+    const uint8_t* var;
+    uint32_t var_count;
+    const uint8_t* var12;
+    uint32_t var12_count;
     Cp0CjkOverlay overlay;
 } cjk;
 
@@ -58,18 +64,23 @@ static bool cjk_load12(const char* path) {
     return cjk.recs12 != NULL;
 }
 
-static const uint8_t* cjk_find12(uint16_t cp) {
-    uint32_t lo = 0, hi = cjk.count12;
+static const uint8_t* cjk_search(const uint8_t* recs, uint32_t count, uint32_t size, uint16_t cp) {
+    uint32_t lo = 0, hi = count;
     while(lo < hi) {
         uint32_t mid = (lo + hi) / 2;
-        uint32_t v = rd32(cjk.recs12 + mid * CJK12_REC);
-        if(v == cp) return cjk.recs12 + mid * CJK12_REC;
+        uint32_t v = rd32(recs + mid * size);
+        if(v == cp) return recs + mid * size;
         if(v < cp)
             lo = mid + 1;
         else
             hi = mid;
     }
     return NULL;
+}
+
+static const uint8_t* cjk_find12(uint16_t cp) {
+    const uint8_t* r = cjk.var12 ? cjk_search(cjk.var12, cjk.var12_count, CJK12_REC, cp) : NULL;
+    return r ? r : cjk_search(cjk.recs12, cjk.count12, CJK12_REC, cp);
 }
 
 void cp0_cjk_set_large(bool large) {
@@ -101,17 +112,56 @@ static bool cjk_load(const char* path) {
 }
 
 static const uint8_t* cjk_find(uint16_t cp) {
-    uint32_t lo = 0, hi = cjk.count;
-    while(lo < hi) {
-        uint32_t mid = (lo + hi) / 2;
-        uint32_t v = rd32(cjk.recs + mid * CJK_REC);
-        if(v == cp) return cjk.recs + mid * CJK_REC;
-        if(v < cp)
-            lo = mid + 1;
-        else
-            hi = mid;
+    const uint8_t* r = cjk.var ? cjk_search(cjk.var, cjk.var_count, CJK_REC, cp) : NULL;
+    return r ? r : cjk_search(cjk.recs, cjk.count, CJK_REC, cp);
+}
+
+/* Variant files are mapped once and kept. */
+static struct {
+    char name[8];
+    const uint8_t* recs;
+    uint32_t count;
+    const uint8_t* recs12;
+    uint32_t count12;
+} cjk_variants[4];
+
+static void cjk_map_variant(const char* name, const char* file, const char* magic, uint32_t rec,
+                            const uint8_t** recs, uint32_t* count) {
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s-%s.bin", POCKETRF_FONTS_DIR, file, name);
+    *recs = cjk_map(path, magic, rec, count);
+#ifdef POCKETRF_SOURCE_FONTS_DIR
+    if(!*recs) {
+        snprintf(path, sizeof(path), "%s/%s-%s.bin", POCKETRF_SOURCE_FONTS_DIR, file, name);
+        *recs = cjk_map(path, magic, rec, count);
     }
-    return NULL;
+#endif
+}
+
+void cp0_cjk_set_variant(const char* name) {
+    if(!name || !name[0]) {
+        cjk.var = cjk.var12 = NULL;
+        return;
+    }
+    size_t i;
+    for(i = 0; i < sizeof(cjk_variants) / sizeof(cjk_variants[0]); i++) {
+        if(cjk_variants[i].name[0] == '\0') {
+            snprintf(cjk_variants[i].name, sizeof(cjk_variants[i].name), "%s", name);
+            cjk_map_variant(name, "pocketrf-cjk", "PRFCJK\0\1", CJK_REC, &cjk_variants[i].recs,
+                            &cjk_variants[i].count);
+            cjk_map_variant(name, "pocketrf-cjk12", "PRFCJK\0\2", CJK12_REC,
+                            &cjk_variants[i].recs12, &cjk_variants[i].count12);
+            break;
+        }
+        if(strcmp(cjk_variants[i].name, name) == 0) break;
+    }
+    if(i == sizeof(cjk_variants) / sizeof(cjk_variants[0])) return;
+    /* clear first so a reader never pairs one variant's count with another's records */
+    cjk.var = cjk.var12 = NULL;
+    cjk.var_count = cjk_variants[i].count;
+    cjk.var12_count = cjk_variants[i].count12;
+    cjk.var = cjk_variants[i].recs;
+    cjk.var12 = cjk_variants[i].recs12;
 }
 
 static inline bool frame_get(u8g2_t* u8g2, int x, int y) {
@@ -125,6 +175,8 @@ static inline bool cjk_large(u8g2_t* u8g2) {
 }
 
 static int8_t cjk_width(u8g2_t* u8g2, uint16_t cp) {
+    int lw = cp0_latin_glyph(u8g2, 0, 0, cp, false);
+    if(lw > 0) return (int8_t)lw;
     const uint8_t* rec = cjk_find(cp);
     if(!rec) return 0;
     if(cjk_large(u8g2) && rec[4] == 8 && cjk_find12(cp)) return CP0_CJK_LARGE_CELL;
@@ -188,6 +240,8 @@ static u8g2_uint_t cjk_draw_ov(
 }
 
 static u8g2_uint_t cjk_draw(u8g2_t* u8g2, u8g2_uint_t ux, u8g2_uint_t uy, uint16_t cp) {
+    int lw = cp0_latin_glyph(u8g2, (int16_t)ux, (int16_t)uy, cp, true);
+    if(lw > 0) return lw;
     return cjk_draw_ov(u8g2, ux, uy, cp, &cjk.overlay);
 }
 

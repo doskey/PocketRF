@@ -4,6 +4,14 @@
     scripts/make_cjk_font.py <fusion-pixel-8px-monospaced-zh_hans.bdf> \
         <fusion-pixel-10px-monospaced-zh_hans.bdf> fonts/pocketrf-cjk.bin
 
+A regional variant (Japanese, Korean, Traditional Chinese glyph shapes) is
+built from that variant's BDF files with --base: only characters whose
+glyphs differ from the base file are written, and PocketRF looks them up
+first while that language is selected:
+
+    scripts/make_cjk_font.py <...-8px-monospaced-ja.bdf> <...-10px-monospaced-ja.bdf> \
+        fonts/pocketrf-cjk-ja.bin --base fonts/pocketrf-cjk.bin
+
 Fusion Pixel Font (https://github.com/TakWolf/fusion-pixel-font) is under the
 SIL Open Font License 1.1 with the Reserved Font Name "Fusion Pixel"; this
 converted subset is a Modified Version, so it goes by "PocketRF CJK".
@@ -43,8 +51,11 @@ RANGES = [
     (0x3000, 0x303F),  # CJK symbols and punctuation
     (0x3040, 0x30FF),  # kana
     (0x3100, 0x312F),  # bopomofo
+    (0x3130, 0x318F),  # Hangul compatibility jamo
     (0x3200, 0x33FF),  # enclosed CJK, compatibility
     (0x4E00, 0x9FFF),  # CJK unified ideographs
+    (0xAC00, 0xD7A3),  # Hangul syllables
+    (0xF900, 0xFAFF),  # CJK compatibility ideographs
     (0xFE30, 0xFE4F),  # CJK compatibility forms
     (0xFF00, 0xFFEF),  # half/full width forms
 ]
@@ -95,7 +106,22 @@ def read_bdf(path):
 
 
 def main():
-    small_path, big_path, out = sys.argv[1:4]
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("small")
+    ap.add_argument("big")
+    ap.add_argument("out")
+    ap.add_argument("--base", help="write only glyphs that differ from this font file")
+    args = ap.parse_args()
+    small_path, big_path, out = args.small, args.big, args.out
+    base = {}
+    if args.base:
+        data = open(args.base, "rb").read()
+        assert data[:8] == b"PRFCJK\0\1"
+        for i in range(struct.unpack_from("<I", data, 8)[0]):
+            rec = data[16 + i * 36 : 16 + (i + 1) * 36]
+            base[struct.unpack_from("<I", rec)[0]] = rec
     small, sa, sd = read_bdf(small_path)
     big, ba, bd = read_bdf(big_path)
     assert (sa, sd) == (7, 1), (sa, sd)
@@ -112,6 +138,8 @@ def main():
         rec += bytes((r >> 8) & 0xFF for r in rows8)
         rec += struct.pack("<10H", *rows10)
         assert len(rec) == 36
+        if args.base and base.get(cp) == rec:
+            continue
         recs.append(rec)
     with open(out, "wb") as f:
         f.write(b"PRFCJK\0\1" + struct.pack("<II", len(recs), 0))

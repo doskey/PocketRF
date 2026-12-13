@@ -8,7 +8,8 @@ Entries without a translation, or marked fuzzy, are left out. msgctxt is an
 app id: the entry only applies to that app's screens. Entries flagged
 c-format match drawn text with the values filled in (see cp0_i18n.h).
 With --font, every non-ASCII character of a translation must be in the CJK
-font, so the UI never draws a missing glyph.
+font or be a Russian letter А-я (no Ё/ё) (drawn from Flipper-style u8g2 fonts, see
+platform/cp0_latin.h), so the UI never draws a missing glyph.
 """
 import argparse
 import re
@@ -143,7 +144,7 @@ def main():
         seen.add(key)
         if glyphs is not None:
             for ch in c_unescape(tr).decode("utf-8"):
-                if ord(ch) >= 0x80 and ord(ch) not in glyphs:
+                if ord(ch) >= 0x80 and ord(ch) not in glyphs and not 0x0410 <= ord(ch) <= 0x044F:
                     errors.append(f"{where}: {ch!r} (U+{ord(ch):04X}) is not in the CJK font")
         if "c-format" in e["flags"] and "no-c-format" not in e["flags"]:
             se, st = specs(en), specs(tr)

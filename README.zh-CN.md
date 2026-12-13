@@ -26,7 +26,7 @@
   <img alt="platform: Cardputer Zero (arm64)" src="https://img.shields.io/badge/platform-Cardputer%20Zero%20%28arm64%29-orange">
   <a href="https://github.com/doskey/PocketRF/releases"><img alt="release" src="https://img.shields.io/github/v/release/doskey/PocketRF"></a>
   <a href="https://github.com/doskey/PocketRF/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/doskey/PocketRF"></a>
-  <img alt="language: English | 简体中文" src="https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey">
+  <img alt="UI: 9 languages" src="https://img.shields.io/badge/UI-9%20languages-lightgrey">
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 
 ## 简介
 
-PocketRF 把 Flipper Zero 固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面可选英文或简体中文。从 0.2.0 起基于 [Unleashed 固件](https://github.com/DarkFlippers/unleashed-firmware)（`unlshd-097`，git 子模块；之前的版本基于官方固件），加上少量补丁和一层 Linux 硬件适配，并以插件形式附带 [all-the-plugins](https://github.com/xMasterX/all-the-plugins) 的社区应用（见[应用包](#应用包)）。
+PocketRF 把 Flipper Zero 固件里的应用移植到 M5Stack Cardputer Zero（C0，树莓派 CM0，aarch64 Linux）上：Sub-GHz、NFC、红外、iButton、Bad USB、U2F、GPIO、蓝牙遥控、JavaScript 等，界面支持 9 种语言（英文、简体中文、繁体中文、日文、韩文、西班牙文、葡萄牙文、德文、俄文）。从 0.2.0 起基于 [Unleashed 固件](https://github.com/DarkFlippers/unleashed-firmware)（`unlshd-097`，git 子模块；之前的版本基于官方固件），加上少量补丁和一层 Linux 硬件适配，并以插件形式附带 [all-the-plugins](https://github.com/xMasterX/all-the-plugins) 的社区应用（见[应用包](#应用包)）。
 
 PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也未获其认可或赞助。"Flipper" 和 "Flipper Zero" 是 Flipper Devices Inc. 的商标，这里只用来说明应用的来源。
 
@@ -54,7 +54,7 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 - **蓝牙**：Flipper 手机 App、蓝牙遥控、BLE 版 BadUSB。
 - 固件自带的应用（贪吃蛇、JavaScript 等），C0 扬声器提示音，用 C0 键盘导航和输入文字。
 - **应用包**：约 280 个社区应用（游戏、工具、红外遥控、Sub-GHz 和 NFC 工具），在 Apps 菜单里，以插件方式加载。
-- **语言**：英文和简体中文（设置 → 语言），中文字形按 C0 屏幕单独绘制，清晰锐利。系统应用、插件应用、应用名称和分类文件夹都有中文。
+- **语言**：英文、简体中文、繁体中文、日文、韩文、西班牙文、葡萄牙文、德文和俄文（设置 → 语言），中日韩字形按 C0 屏幕单独绘制，清晰锐利。系统应用、插件应用、应用名称和分类文件夹都已翻译。
 - 125 kHz RFID 没有移植（C0 没有这个硬件）。
 
 ## 硬件要求
@@ -177,20 +177,22 @@ Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 
 Flipper 的字体只有 ASCII。它们画不了的 UTF-8 文字（文件名和中文界面）用 `fonts/pocketrf-cjk.bin` 显示，这个字形文件由 Fusion Pixel Font 转换而来（OFL-1.1，见 `fonts/README.md`）。一个中日韩字符占 8x8 个 Flipper 像素，和 Flipper 字体的行高相同，所以布局不变。在 128x64 画面里它是 8 px 字形；在屏幕上则用 10 px 字形放大两倍（20 个屏幕像素），按屏幕本身的分辨率绘制，而不是用较模糊的 2.5 倍缩放。`POCKETRF_SCALE=2` 时直接使用放大两倍的 8 px 字形。粗体（FontPrimary）文字会加粗一个屏幕像素。
 
+日文、韩文和繁体中文使用各自的字形（`fonts/pocketrf-cjk-<ja|ko|zh_tw>.bin`，只包含和基础字体不同的字形），共用的汉字会按该语言读者习惯的写法显示。带重音的拉丁字母（西、葡、德文）和西里尔字母用 Flipper 风格的字体绘制（`platform/cp0_latin.c`）：有现成 u8g2 字体的直接使用，没有的就在 Flipper 字母上叠加重音符号，与周围的英文风格一致。
+
 ## 语言
 
-"设置 → 语言"可以把整个界面在英文（默认）和简体中文之间切换；选择保存在 `~/.pocketrf/language`（`POCKETRF_LANG=en|zh-Hans` 可以在单次运行时覆盖）。应用本身保留英文字符串：文字在绘制时翻译（补丁 0013 挂接了画布和 GUI 控件），所以文件名、按键和程序逻辑都不受影响，文件名和输入的文字永远不会被翻译。
+"设置 → 语言"可以把整个界面切换为英文（默认）、简体中文、繁體中文、日本語、한국어、Español、Português、Deutsch 或 Русский；选择保存在 `~/.pocketrf/language`（`POCKETRF_LANG=en|zh-Hans|zh-Hant|ja|ko|es|pt|de|ru` 可以在单次运行时覆盖）。应用本身保留英文字符串：文字在绘制时翻译（补丁 0013 挂接了画布和 GUI 控件），所以文件名、按键和程序逻辑都不受影响，文件名和输入的文字永远不会被翻译。
 
-翻译在 `i18n/zh_Hans.po` 里（gettext 格式，由 `scripts/i18n_gen.py` 编译进程序，它还会检查每个字符在中文字形文件里是否存在）：
+翻译在 `i18n/<语言>.po` 里（`zh_Hans`、`zh_Hant`、`ja`、`ko`、`es`、`pt`、`de`、`ru`；gettext 格式，由 `scripts/i18n_gen.py` 编译进程序，它还会检查每个字符都能显示）。`i18n/zh_Hans.po` 是基准目录，其他语言按它的条目翻译：
 
 - `msgctxt "<应用 id>"` 让一个条目只用于该应用的界面。
 - 标记为 `c-format` 的条目匹配已填入数值的绘制文字（`Keys found: %d/%d`）；译文里可以用 `%1$s` 调整顺序。
 - 没有单独条目的多行文字会逐行翻译，每个条目的每一行也都算作一个条目。
-- 一个中文字符宽 8 个 Flipper 像素：请按 128x64 的布局检查宽度。`POCKETRF_I18N_MISSES=<文件>` 会记录没有翻译的绘制文字，以及超出屏幕边缘的文字。
+- 一个中日韩字符宽 8 个 Flipper 像素，拉丁文字沿用 Flipper 字体：请按 128x64 的布局检查宽度，按钮文字尽量和英文一样短。`POCKETRF_I18N_MISSES=<文件>` 会记录没有翻译的绘制文字，以及超出屏幕边缘的文字。
 
 应用源码改动后，运行 `scripts/i18n_extract.py build/generated/apps.cmake build/pocketrf.pot --extra build/generated/applications.c --extra targets/cp0/apps --extra platform --po i18n/zh_Hans.po` 把新字符串加入翻译目录（附带文件和行号作为上下文），已有译文保持不变。NFC"支持的卡片"插件里的卡片解析器（外国交通卡）保留英文。
 
-应用包里的应用、它们在 Apps 菜单里的名称和分类文件夹在 `i18n/packs/zh_Hans.po` 里翻译，不使用 `msgctxt`（所有插件共用一个目录）；`i18n/zh_Hans.po` 已经翻译的条目优先。游戏名、品牌名和协议名保留英文。
+应用包里的应用、它们在 Apps 菜单里的名称和分类文件夹在 `i18n/packs/<语言>.po` 里翻译，不使用 `msgctxt`（所有插件共用一个目录）；`i18n/<语言>.po` 已经翻译的条目优先。游戏名、品牌名和协议名保留英文。
 
 ## 现状和限制
 

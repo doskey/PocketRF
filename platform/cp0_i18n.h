@@ -18,6 +18,13 @@ extern "C" {
 typedef enum {
     Cp0LangEnglish,
     Cp0LangChineseSimplified,
+    Cp0LangChineseTraditional,
+    Cp0LangJapanese,
+    Cp0LangKorean,
+    Cp0LangSpanish,
+    Cp0LangPortuguese,
+    Cp0LangGerman,
+    Cp0LangRussian,
     Cp0LangCount,
 } Cp0Lang;
 
