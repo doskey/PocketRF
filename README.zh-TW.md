@@ -81,16 +81,18 @@ PocketRF 是獨立專案，與 Flipper Devices Inc. 和 M5Stack 均無關，也�
 | BadUSB、U2F、USB 序列埠、USB 遙控 | USB-C（裝置模式） | configfs gadget `pocketrf`（HID、ACM） |
 | 藍牙（手機 App、藍牙遙控、BLE 版 BadUSB） | 內建 BLE | 通過 D-Bus 呼叫 BlueZ（GATT 應用、廣播、配對代理） |
 | GPIO、UART 橋、I2C | Grove / GPIO 排針 | gpiochip、termios、i2c-dev |
-| 125 kHz RFID | USB 接 Chameleon Ultra/Lite（Host 模式），或 TX 接 G15 的 UART 讀卡機（設定 → Cap 腳位） | Chameleon USB 序列埠協定；UART 9600 鮑率 EM4100 幀 |
+| 125 kHz RFID | USB 接 Chameleon Ultra/Lite（Host 模式），或 TX 接 EXT 腳位的 UART 讀卡機（設定 → Cap 腳位） | Chameleon USB 序列埠協定；UART 9600 鮑率 EM4100 幀 |
 
 ### 125 kHz RFID 讀卡機
 
 C0 沒有 125 kHz 線圈，所以 125 kHz RFID 應用要透過外接讀卡機工作。沒有讀卡機時（沒插 Chameleon，也沒設定 UART 讀卡機），應用只提示需要連接什麼，不提供讀取、模擬和寫入。
 
 - **Chameleon Ultra**，接在 USB 埠上。C0 的 USB-C 埠要切到 Host 模式。讀取：EM4100（含 16/32 位元變體）、HID Prox（H10301）、ioProx、Viking、PAC/Stanley 和 Jablotron。模擬：同樣這些協定。寫入 T5577 卡：需要 2.2 或更新的韌體（寫完會讀回校驗）。PocketRF 會把 Chameleon 切到讀卡模式，模擬時佔用第 8 個卡槽；PocketRF 釋放 Chameleon 時，會恢復這個卡槽、目前卡槽和裝置模式。Chameleon Lite 沒有讀卡功能，接 Lite 時只能模擬已儲存的卡。
-- **UART 讀卡機**（RDM6300、Seeed Grove 125 kHz 讀卡機、ID-12LA 等以 9600 鮑率傳送 `STX + 10 位十六進位 + 校驗 + ETX` 的讀卡機）：只能讀 EM4100。在 **設定 → Cap 腳位 → 125 kHz UART 讀卡機** 裡開啟，並把讀卡機的 TX 接到 G15（Grove 的 RX 腳）。G15 必須空閒：官方 Cap 用它做 GDO0，所以需要選「沒有 Cap」，或第三方 Cap 的 GDO0 接在別的腳位上。PocketRF 在 G15 上只接收。這類模組很多是 5 V 的：TX 要加分壓（例如 1 kΩ / 2 kΩ），因為 C0 只能接 3.3 V。
+- **UART 讀卡機**（RDM6300、Seeed Grove 125 kHz 讀卡機、ID-12LA 等以 9600 鮑率傳送 `STX + 10 位十六進位 + 校驗 + ETX` 的讀卡機）：只能讀 EM4100。把讀卡機的 TX 接到 G7、G14、G15、G22、G23、G26 中任意一個（G15 是 Grove 的 RX 腳），再在 **設定 → Cap 腳位 → 125 kHz UART 讀卡機 → 讀卡機 TX 腳位** 裡選這個腳位。也可以選 Cap 正在用的腳位：儲存前會提示確認，接線由你自己負責。PocketRF 在這個腳位上只接收（根據腳位電平變化的時間戳實現軟體序列埠），C0 從不驅動它。內部 I2C（G2/G3）和 SPI 腳位不能選：佔用它們會讓鍵盤或螢幕停止工作。這類模組很多是 5 V 的：TX 要加分壓（例如 1 kΩ / 2 kΩ），因為 C0 只能接 3.3 V。
 
 額外讀取模式只保留 Read ASK（一般）；PSK、FDX-B（動物標籤）和 RAW 讀取需要線圈，不提供。帶密碼寫入也不提供。
+
+125 kHz 的應用包應用也都裝上了（應用 → RFID、工具、GPIO）。EM4100 密鑰產生器、FDX-B Maker、KyberWrite、T5577 MultiWriter 和 T5577 Raw Writer 透過上面的讀卡機讀寫；寫 T5577 需要 Chameleon Ultra，需要讀回 T5577 的步驟會提示沒有回應。DCF77 發射器、DCF77 時鐘偽造、RFID 金屬探測器和 MagSpoof 要驅動 F0 自帶的線圈，在 C0 上開啟時只會提示沒有線圈。
 
 ### Cap 設定
 
@@ -166,7 +168,7 @@ Sym 層的符號由鍵盤驅動以借用的鍵碼發出（Sym+E 是 `KEY_SCROLLL
 
 Unleashed 的應用包（[all-the-plugins](https://github.com/xMasterX/all-the-plugins)，子模組 `packs/all-the-plugins`）不連結進 PocketRF 本體。每個應用單獨編譯成一個共享庫：`apps/<分類>/<appid>.fap`（應用自己的外掛為 `apps_data/<appid>/plugins/<名字>.fal`），安裝在 `/usr/lib/pocketrf/fap`，啟動時連結到 SD 卡目錄，所以 Apps 選單、檔案管理和應用自己的檔案路徑都和 Flipper 上一樣。
 
-- `packs/apps.list` 列出要編譯的應用：去掉了需要接在 Flipper GPIO 排針上的外設的應用（C0 沒有這個排針）、125 kHz RFID 應用包應用（需要線圈）和 iButton。大多數 ESP32/ESP8266 WiFi 板應用未編譯，但有兩個通過程序內的「虛擬板」改用 C0 自帶 WiFi 執行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（掃描和 Marauder 命令列；需要監聽模式的命令——嗅探、deauth、信標/探測包偽造、PMKID 抓取——會被拒絕，因為 BCM43439 晶片做不到）。另有 6 個能編譯但在 C0 上無法執行的應用也去掉了：Catacombs Of The Damned（詛咒地下墓穴）、Maze of doom（厄運迷宮）、Flipcraft、Furious Birds（憤怒的鳥）、Reaction test（反應測試）和 Super-chip。
+- `packs/apps.list` 列出要編譯的應用：去掉了需要接在 Flipper GPIO 排針上的外設的應用（C0 沒有這個排針）和 iButton。大多數 ESP32/ESP8266 WiFi 板應用未編譯，但有兩個通過程序內的「虛擬板」改用 C0 自帶 WiFi 執行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（掃描和 Marauder 命令列；需要監聽模式的命令——嗅探、deauth、信標/探測包偽造、PMKID 抓取——會被拒絕，因為 BCM43439 晶片做不到）。另有 6 個能編譯但在 C0 上無法執行的應用也去掉了：Catacombs Of The Damned（詛咒地下墓穴）、Maze of doom（厄運迷宮）、Flipcraft、Furious Birds（憤怒的鳥）、Reaction test（反應測試）和 Super-chip。
 - 只有能編譯成 aarch64 Linux 程式碼、且用到的每個符號 PocketRF 都提供的應用才會打包（`scripts/stage_packs.py`）；直接操作 STM32 暫存器或定時器的應用會被去掉。打包和去掉的清單在 `/usr/share/doc/pocketrf/app-packs.txt`。
 - 每個檔案帶有 Flipper 應用清單（名稱、圖示、API 版本）和 PocketRF ABI 標記。為其他韌體 API 主版本、更新的次版本或其他 ABI 編譯的外掛會被拒絕載入並提示錯誤，而不是崩潰。Flipper Zero 的 `.fap` 檔案（ARM Thumb 程式碼）不能在 C0 上執行，會提示這一點。
 - 編譯：CMake 目標 `pocketrf_packs`（`ninja -k 0 pocketrf_packs`），再執行 `scripts/stage_packs.py`；`packaging/build_deb.sh` 會自動做這兩步（`PACKS=0` 跳過）。
@@ -207,7 +209,7 @@ Unleashed 的應用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 | `POCKETRF_I2C_EXTERNAL` | 未設定（無） | 外部 I2C 匯流排，如 `/dev/i2c-1`。預設關閉：在 C0 上它是鍵盤、電量計和時鐘共用的內部匯流排，掃描它的應用可能把匯流排弄卡 |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO 序列埠 |
 | `POCKETRF_CHAMELEON_TTY` | 自動（USB 6868:8686） | Chameleon 序列埠裝置 |
-| `POCKETRF_LF_UART` | `/dev/serial0` | 125 kHz UART 讀卡機的序列埠裝置 |
+| `POCKETRF_LF_UART` | 未設定（用 Cap 腳位裡設定的腳位） | 改從這個序列埠裝置讀 125 kHz UART 讀卡機（USB 序列埠轉接器、測試） |
 
 ## 中文和其他非 ASCII 文字
 

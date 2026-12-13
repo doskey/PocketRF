@@ -1,8 +1,8 @@
 /* 125 kHz RFID through an external reader: see cp0_lf.h.
  *
- * Both readers are TTYs opened non-blocking: furi tasks share one kernel
- * thread, so a task must never block in read(); it polls and yields with
- * furi_delay_ms instead. */
+ * The Chameleon is a TTY, the UART reader a GPIO line's edge events; both are
+ * opened non-blocking: furi tasks share one kernel thread, so a task must
+ * never block in read(); it polls and yields with furi_delay_ms instead. */
 #include <cp0_lf.h>
 #include <cp0_lf_chameleon.h>
 #include <cp0_cap_config.h>
@@ -10,6 +10,8 @@
 
 #include <asm/termbits.h>
 #include <dirent.h>
+#include <linux/gpio.h>
+#include <time.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -23,7 +25,6 @@
 #define CHAMELEON_REPLY_TIMEOUT_MS 3000
 #define CHAMELEON_MIN_MAJOR        2
 #define CHAMELEON_MIN_MINOR        2
-#define UART_DEFAULT_PATH          "/dev/serial0"
 #define UART_BAUD                  9600
 
 static struct {
@@ -375,37 +376,89 @@ static Cp0LfResult chameleon_read(
     }
 }
 
-static bool uart_line_ready(void) {
-    /* RX on G15 (ALT5); only listen, never drive. A Cap that uses G15 makes
-     * the configuration check refuse the UART reader, so the line is free. */
-    if(access("/usr/bin/pinctrl", X_OK) != 0) return true;
-    FILE* p = popen("timeout 2 /usr/bin/pinctrl get 15 2>/dev/null", "r");
-    if(!p) return true;
-    char line[128] = {0};
-    bool got = false;
-    for(int i = 0; i < 100 && !got; i++) {
-        errno = 0;
-        got = fgets(line, sizeof(line), p) != NULL;
-        if(got || errno != EINTR) break;
-        clearerr(p);
+/* ---- UART reader ----
+ *
+ * The reader's TX may be on any EXT line (Settings > Cap Pins), so its bytes
+ * are rebuilt from the line's edges: a gpiochip input request with both edge
+ * events (kernel timestamps) and the pull-up, which keeps an unplugged line
+ * quiet. PocketRF only listens: the line is never driven. POCKETRF_LF_UART
+ * names a TTY to read instead (tests, a USB serial adapter). */
+
+static Cp0LfSoftUart soft;
+
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+static int uart_gpio_open(int line) {
+    const char* path = getenv("POCKETRF_GPIOCHIP");
+    int chip = open(path ? path : "/dev/gpiochip0", O_RDWR | O_CLOEXEC);
+    if(chip < 0) {
+        FURI_LOG_W(TAG, "gpiochip: %s", strerror(errno));
+        return -1;
     }
-    pclose(p);
-    if(got && strstr(line, "a5")) return true;
-    FURI_LOG_I(TAG, "G15 -> RXD (alt5): %s", line);
-    return system("timeout 2 /usr/bin/pinctrl set 15 a5 >/dev/null 2>&1") == 0;
+    struct gpio_v2_line_request req;
+    memset(&req, 0, sizeof(req));
+    req.offsets[0] = (unsigned)line;
+    req.num_lines = 1;
+    strncpy(req.consumer, "pocketrf-lf-reader", sizeof(req.consumer) - 1);
+    req.config.flags = GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_EDGE_RISING |
+                       GPIO_V2_LINE_FLAG_EDGE_FALLING | GPIO_V2_LINE_FLAG_BIAS_PULL_UP;
+    req.event_buffer_size = 1024; /* a 14-byte frame is up to ~140 edges */
+    int ret = ioctl(chip, GPIO_V2_GET_LINE_IOCTL, &req);
+    int err = errno;
+    close(chip);
+    if(ret != 0) {
+        FURI_LOG_W(TAG, "G%d: %s", line, strerror(err));
+        return -1;
+    }
+    fcntl(req.fd, F_SETFL, fcntl(req.fd, F_GETFL) | O_NONBLOCK);
+    struct gpio_v2_line_values values = {.mask = 1};
+    uint8_t level = 1;
+    if(ioctl(req.fd, GPIO_V2_LINE_GET_VALUES_IOCTL, &values) == 0) level = values.bits & 1;
+    cp0_lf_softuart_init(&soft, UART_BAUD, level);
+    FURI_LOG_I(TAG, "UART reader on G%d", line);
+    return req.fd;
+}
+
+/* New bytes into lf.rx: from the TTY, or decoded from the line's edges. */
+static void uart_receive(bool gpio) {
+    size_t room = sizeof(lf.rx) - lf.rx_len;
+    if(room == 0) return;
+    if(!gpio) {
+        ssize_t r = read(lf.fd, lf.rx + lf.rx_len, room);
+        if(r > 0) lf.rx_len += (size_t)r;
+        return;
+    }
+    struct gpio_v2_line_event ev[64];
+    while(true) {
+        ssize_t r = read(lf.fd, ev, sizeof(ev));
+        if(r <= 0) break;
+        for(size_t i = 0; i < (size_t)r / sizeof(ev[0]); i++) {
+            uint8_t level = ev[i].id == GPIO_V2_LINE_EVENT_RISING_EDGE ? 1 : 0;
+            room = sizeof(lf.rx) - lf.rx_len;
+            lf.rx_len += cp0_lf_softuart_edge(&soft, ev[i].timestamp_ns, level, lf.rx + lf.rx_len, room);
+        }
+        if((size_t)r < sizeof(ev)) break;
+    }
+    /* an edge less than 2 ms old may still be on its way from the kernel */
+    room = sizeof(lf.rx) - lf.rx_len;
+    lf.rx_len += cp0_lf_softuart_flush(&soft, now_ns() - 2000000ull, lf.rx + lf.rx_len, room);
 }
 
 static Cp0LfResult uart_read(Cp0LfTag* out, uint32_t timeout_ms, Cp0LfStopCheck stop, void* context) {
+    const char* path = getenv("POCKETRF_LF_UART");
+    bool gpio = !path;
     if(lf.fd < 0) {
-        if(!uart_line_ready()) FURI_LOG_W(TAG, "could not route G15 to the UART");
-        const char* path = getenv("POCKETRF_LF_UART");
-        lf.fd = tty_open(path ? path : UART_DEFAULT_PATH, UART_BAUD);
+        lf.rx_len = 0;
+        lf.fd = gpio ? uart_gpio_open(cp0_cap_lf_uart_line()) : tty_open(path, UART_BAUD);
         if(lf.fd < 0) return Cp0LfError;
     }
     uint32_t start = furi_get_tick();
     while(true) {
-        ssize_t r = read(lf.fd, lf.rx + lf.rx_len, 64);
-        if(r > 0) lf.rx_len += (size_t)r;
+        uart_receive(gpio);
         /* frames: 0x02 ... 0x03 (14 or 16 bytes) */
         size_t s = 0;
         while(s < lf.rx_len && lf.rx[s] != 0x02) s++;
@@ -424,7 +477,7 @@ static Cp0LfResult uart_read(Cp0LfTag* out, uint32_t timeout_ms, Cp0LfStopCheck 
         if(lf.rx_len > 32) lf.rx_len = 0; /* noise without frame ends */
         if(stop && stop(context)) return Cp0LfStopped;
         if(furi_get_tick() - start > timeout_ms) return Cp0LfNoTag;
-        furi_delay_ms(10);
+        furi_delay_ms(gpio ? 2 : 10);
     }
 }
 
@@ -603,7 +656,12 @@ void cp0_lf_emulate_stop(void) {
 }
 
 bool cp0_lf_t5577_write_block(uint8_t block, uint32_t data) {
-    if(!(cp0_lf_caps() & Cp0LfCanWriteT5577) || block > 7) return false;
+    return cp0_lf_t5577_write(0, block, data, false, 0);
+}
+
+bool cp0_lf_t5577_write(uint8_t page, uint8_t block, uint32_t data, bool with_pass, uint32_t password) {
+    if(!(cp0_lf_caps() & Cp0LfCanWriteT5577) || block > 7 || page > 1) return false;
+    if(page == 1 && block > 3) return false;
     if(!chameleon_reader_mode()) return false;
     const uint8_t payload[11] = {
         block,
@@ -611,12 +669,12 @@ bool cp0_lf_t5577_write_block(uint8_t block, uint32_t data) {
         (uint8_t)(data >> 16),
         (uint8_t)(data >> 8),
         (uint8_t)data,
-        0, /* no password */
-        0,
-        0,
-        0,
-        0,
-        0, /* page 0 */
+        with_pass ? 1 : 0,
+        (uint8_t)(password >> 24),
+        (uint8_t)(password >> 16),
+        (uint8_t)(password >> 8),
+        (uint8_t)password,
+        page,
     };
     uint16_t status = 0;
     if(!chameleon_cmd(CHAMELEON_CMD_LF_T55XX_WRITE, payload, sizeof(payload), &status, NULL, NULL)) {

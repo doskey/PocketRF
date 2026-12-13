@@ -12650,3 +12650,474 @@ msgstr "角色名称"
 
 msgid "Add target from AP list"
 msgstr "从 AP 列表添加目标"
+
+# ---- 125 kHz RFID app-pack apps ----
+
+msgid "Saved as"
+msgstr "已保存为"
+
+msgid "Checking"
+msgstr "检查中"
+
+msgid "Finding tag"
+msgstr "寻找卡片"
+
+#, c-format
+msgid "Reading key %u"
+msgstr "读取密钥 %u"
+
+msgid "No tag found"
+msgstr "未找到卡片"
+
+msgid "Hold it still, or it needs\na password - or it is not\nan ASK/Manchester tag"
+msgstr "请拿稳，或卡片需要密码，\n或不是 ASK/Manchester\n卡片"
+
+msgid "Password"
+msgstr "密码"
+
+#, c-format
+msgid "Sends %u, holds %u%s"
+msgstr "发送 %u，存储 %u%s"
+
+msgid "LOCK"
+msgstr "锁定"
+
+msgid " - ON AIR"
+msgstr " - 发送中"
+
+#, c-format
+msgid "%u  empty%s"
+msgstr "%u  空%s"
+
+#, c-format
+msgid "%u  not a key%s"
+msgstr "%u  非密钥%s"
+
+#, c-format
+msgid "%u  not read"
+msgstr "%u  未读取"
+
+#, c-format
+msgid "quiet at %u"
+msgstr "%u 处无响应"
+
+msgid "foreign block 0"
+msgstr "外来的块 0"
+
+msgid "* not sent"
+msgstr "* 未发送"
+
+msgid "Password of the tag"
+msgstr "卡片密码"
+
+msgid "Try this password?"
+msgstr "试用这个密码？"
+
+msgid "If the tag has none,\nthis frame overwrites\nits block 0"
+msgstr "如果卡片没有密码，\n这一帧会覆盖\n它的块 0"
+
+msgid "Try"
+msgstr "试用"
+
+msgid "No password set"
+msgstr "未设置密码"
+
+msgid "Password confirmed"
+msgstr "密码已确认"
+
+msgid "Password untried"
+msgstr "密码未试用"
+
+msgid "Forget password"
+msgstr "忘记密码"
+
+msgid "Enter password"
+msgstr "输入密码"
+
+msgid "Lock tag"
+msgstr "锁定卡片"
+
+msgid "Unlock tag"
+msgstr "解锁卡片"
+
+msgid "No password"
+msgstr "没有密码"
+
+msgid "Enter one first - it is\nthe word the tag will\nask for"
+msgstr "请先输入密码：\n它是卡片以后\n要求的那个字"
+
+msgid "Untried password"
+msgstr "未试用的密码"
+
+msgid "No tag has answered to\nit. If this one has none,\nblock 0 is overwritten"
+msgstr "还没有卡片响应过它。\n如果这张卡没有密码，\n块 0 会被覆盖"
+
+msgid "Forget password?"
+msgstr "忘记密码？"
+
+msgid "The tag keeps its lock.\nOnly Flipper forgets,\nand cannot write it"
+msgstr "卡片仍保持锁定。\n只是本机忘记密码，\n之后无法写入"
+
+msgid "Forget"
+msgstr "忘记"
+
+msgid "Writing password"
+msgstr "写入密码"
+
+msgid "Checking password"
+msgstr "检查密码"
+
+msgid "Turning lock on"
+msgstr "开启锁定"
+
+msgid "Checking lock"
+msgstr "检查锁定"
+
+msgid "Turning lock off"
+msgstr "关闭锁定"
+
+msgid "Already locked"
+msgstr "已经锁定"
+
+msgid "Unlock it first, or it\nwould take two words\nto write"
+msgstr "请先解锁，否则\n写入要用两个字"
+
+msgid "Not locked"
+msgstr "未锁定"
+
+msgid "This tag already takes\nwrites without a\npassword"
+msgstr "这张卡已经可以\n不用密码写入"
+
+msgid "Locking"
+msgstr "锁定中"
+
+msgid "No tag"
+msgstr "无卡片"
+
+msgid "Nothing was changed.\nHold the tag still"
+msgstr "没有任何改动。\n请拿稳卡片"
+
+msgid "Nothing was changed.\nHold it still, or that\nis the wrong password"
+msgstr "没有任何改动。\n请拿稳，或者\n密码不对"
+
+msgid "Lock unconfirmed"
+msgstr "锁定未确认"
+
+msgid "The tag may now need\nthis password. Do not\nforget it - check the tag"
+msgstr "卡片现在可能需要\n这个密码。别忘了它，\n请检查卡片"
+
+msgid "Tag lost"
+msgstr "卡片丢失"
+
+msgid "The lock was not turned\non, so the tag is still\nwritable. Block 7 changed"
+msgstr "锁定没有开启，\n卡片仍可写入。\n块 7 已改变"
+
+msgid "Block 0 was sent but\nnothing read back.\nCheck the tag"
+msgstr "块 0 已发送，\n但没有读回。\n请检查卡片"
+
+msgid "Block 7 would not read\nback, so the lock was\nleft off. It may hold it"
+msgstr "块 7 读不回来，\n所以没开锁定。\n它可能已写入"
+
+msgid "Block 7 holds a different\nword, so the lock was\nleft off. Try another"
+msgstr "块 7 的值不同，\n所以没开锁定。\n请换一个试试"
+
+msgid "Lock refused"
+msgstr "锁定被拒绝"
+
+msgid "Unlock refused"
+msgstr "解锁被拒绝"
+
+msgid "Block 7 holds the word\nbut block 0 would not\nturn the lock on"
+msgstr "块 7 已写入，但\n块 0 没能\n开启锁定"
+
+msgid "Block 0 still asks for\na password. The tag\nrefused the change"
+msgstr "块 0 仍需要密码。\n卡片拒绝了更改"
+
+msgid "Check tag"
+msgstr "检查卡片"
+
+msgid "Write first key"
+msgstr "写入第 1 个密钥"
+
+msgid "Write second key"
+msgstr "写入第 2 个密钥"
+
+msgid "Write third key"
+msgstr "写入第 3 个密钥"
+
+msgid "Test tag"
+msgstr "测试卡片"
+
+msgid "Not a multiwriter tag"
+msgstr "不是多密钥卡"
+
+msgid "Block 0 is not one of\nours. Writing replaces\nwhatever it holds"
+msgstr "块 0 不是本应用写的。\n写入会替换\n其中的内容"
+
+msgid "Hides later keys"
+msgstr "会隐藏后面的密钥"
+
+msgid "The tag broadcasts more\nkeys than this. They stay\nstored but go silent"
+msgstr "卡片发送的密钥比这个多。\n它们仍保存着，\n但不再发送"
+
+msgid "Earlier keys missing"
+msgstr "缺少前面的密钥"
+
+msgid "Slots before this one are\nempty. The tag will send\ntheir contents as keys"
+msgstr "前面的位置是空的。\n卡片会把它们的内容\n当作密钥发送"
+
+msgid "Tag needs a password"
+msgstr "卡片需要密码"
+
+msgid "Enter it first, or this\nwrite will be refused"
+msgstr "请先输入密码，\n否则写入会被拒绝"
+
+msgid "Writing blocks"
+msgstr "写入块"
+
+msgid "Reading back"
+msgstr "读回中"
+
+msgid "Checking block 1"
+msgstr "检查块 1"
+
+msgid "Checking block 2"
+msgstr "检查块 2"
+
+msgid "Written!"
+msgstr "已写入！"
+
+msgid "Blocks were sent but\nnone read back.\nCheck the tag"
+msgstr "块已发送，\n但都没有读回。\n请检查卡片"
+
+msgid "Nothing was written.\nHold it still, or it\nneeds a password"
+msgstr "什么都没写入。\n请拿稳，或者\n卡片需要密码"
+
+#, c-format
+msgid "Block 0 came back as\n%08lX, not %08lX.\nKey count may be wrong"
+msgstr "块 0 读回为\n%08lX，不是 %08lX。\n密钥数可能不对"
+
+#, c-format
+msgid "Block %u holds neither\nkey. That slot is now\nunreadable data"
+msgstr "块 %u 不是任一密钥。\n这个位置现在是\n无法读取的数据"
+
+msgid "Refused, tag moved"
+msgstr "被拒绝，卡片移动了"
+
+msgid "Write refused"
+msgstr "写入被拒绝"
+
+msgid "Tag went quiet"
+msgstr "卡片没有响应"
+
+msgid "Blocks were sent; some\nwould not read back.\nCheck the tag"
+msgstr "块已发送；\n有些读不回来。\n请检查卡片"
+
+msgid "Unsupported\nlfrfid protocol!"
+msgstr "不支持的\nLF RFID 协议！"
+
+#, c-format
+msgid "Done - %u frames"
+msgstr "完成 - %u 帧"
+
+#, c-format
+msgid "No tag - %u frames"
+msgstr "无卡片 - %u 帧"
+
+#, c-format
+msgid "Listening %u/%u"
+msgstr "监听中 %u/%u"
+
+msgid "Hold the tag still"
+msgstr "请拿稳卡片"
+
+msgid "Nothing read"
+msgstr "什么都没读到"
+
+#, c-format
+msgid "+%u more not shown"
+msgstr "另有 %u 个未显示"
+
+msgid "File is not in\nFDX-B format"
+msgstr "文件不是\nFDX-B 格式"
+
+msgid "Cannot create\nRFID app folder"
+msgstr "无法创建\nRFID 应用文件夹"
+
+msgid "Wipe data block?"
+msgstr "清除数据块？"
+
+msgid "There is existing data in\nthe data block. Would you\nlike to remove it?"
+msgstr "数据块里已有数据。\n要删除吗？"
+
+msgid "4-digit Country Value!"
+msgstr "4 位国家代码！"
+
+msgid "Country values above 999 are\nnon-standard, and may not\nbe read correctly everywhere."
+msgstr "大于 999 的国家代码\n不是标准值，有些读卡器\n可能无法正确读取。"
+
+msgid "Enter the country code"
+msgstr "输入国家代码"
+
+msgid "Animal bit"
+msgstr "动物标志位"
+
+msgid "Retagging"
+msgstr "重新植入"
+
+msgid "Set user info"
+msgstr "设置用户信息"
+
+msgid "Visual start digit"
+msgstr "显示起始位"
+
+msgid "RUDI bit"
+msgstr "RUDI 位"
+
+msgid "Data block"
+msgstr "数据块"
+
+msgid "Name the chip"
+msgstr "给芯片命名"
+
+msgid "Enter the national code"
+msgstr "输入国家编号"
+
+msgid "Enter the temperature in F"
+msgstr "输入温度 (°F)"
+
+msgid "Enter the application data"
+msgstr "输入应用数据"
+
+msgid "Enter the user info in dec"
+msgstr "输入用户信息 (十进制)"
+
+msgid "Full Init: Pick Crystal"
+msgstr "完整初始化：选晶体"
+
+msgid "Quick Change: Pick Crystal"
+msgstr "快速更换：选晶体"
+
+msgid "Kyber Crystal Tool"
+msgstr "Kyber 晶体工具"
+
+msgid "Read Crystal"
+msgstr "读取晶体"
+
+msgid "Quick Change (color)"
+msgstr "快速更换 (颜色)"
+
+msgid "Full Init (new chip)"
+msgstr "完整初始化 (新芯片)"
+
+msgid "Hold crystal near Flipper"
+msgstr "请把晶体靠近读卡器"
+
+msgid "Back to cancel"
+msgstr "返回键取消"
+
+msgid "Not a Kyber Crystal"
+msgstr "不是 Kyber 晶体"
+
+msgid "EM4100 tag not detected"
+msgstr "未检测到 EM4100 卡"
+
+msgid "Back to retry"
+msgstr "返回键重试"
+
+msgid "Crystal Identified"
+msgstr "已识别晶体"
+
+msgid "Could not decode tag"
+msgstr "无法解码卡片"
+
+msgid "Unknown crystal code:"
+msgstr "未知晶体代码："
+
+msgid "Back to scan again"
+msgstr "返回键重新扫描"
+
+msgid "Crystal Ready!"
+msgstr "晶体就绪！"
+
+msgid "Write Failed"
+msgstr "写入失败"
+
+msgid "Hold closer & retry"
+msgstr "靠近一点再试"
+
+msgid "Kyber Write"
+msgstr "Kyber 写入"
+
+msgid "Programmer for Disney"
+msgstr "Disney 光剑"
+
+msgid "Lightsaber Kyber Crystals"
+msgstr "Kyber 晶体写入器"
+
+msgid "[X] Hints"
+msgstr "[X] 提示"
+
+msgid "[  ] Hints"
+msgstr "[  ] 提示"
+
+msgid "Full init in progress..."
+msgstr "正在完整初始化..."
+
+msgid "Changing color..."
+msgstr "正在更换颜色..."
+
+msgid "Hold saber near Flipper"
+msgstr "请把光剑靠近读卡器"
+
+msgid "Read your crystal"
+msgstr "请读取晶体"
+
+msgid "to ensure it wrote"
+msgstr "确认已写入"
+
+msgid "Writes are ify"
+msgstr "写入不一定可靠"
+
+msgid "T5577 Writer"
+msgstr "T5577 写卡器"
+
+msgid "RF Clock"
+msgstr "射频时钟"
+
+msgid "Max User Block"
+msgstr "最大用户块"
+
+msgid "Edit Block"
+msgstr "编辑块"
+
+msgid "Enter name"
+msgstr "输入名称"
+
+msgid "Block Data"
+msgstr "块数据"
+
+#, c-format
+msgid "Enter Block %u Data"
+msgstr "输入块 %u 数据"
+
+msgid "Hold card next"
+msgstr "请把卡片"
+
+msgid "to Flipper's back"
+msgstr "靠近读卡器"
+
+msgid "Finished!"
+msgstr "完成！"
+
+msgid "EM4100 Key generator"
+msgstr "EM4100 密钥生成器"
+
+msgid "RFID Metal Detector"
+msgstr "RFID 金属探测器"
+
+msgid "DCF77 Transmitter"
+msgstr "DCF77 发射器"
+
+msgid "DCF77 Clock Spoof"
+msgstr "DCF77 时钟伪造"

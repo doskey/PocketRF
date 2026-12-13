@@ -142,11 +142,72 @@ static void test_uart(void) {
     CHECK(!cp0_lf_from_uart_frame((const uint8_t*)"\x02" "1A2B\x03", 6, &t));
 }
 
+/* Edges of 8N1 bytes at 9600 baud, with timestamp jitter, back to bytes. */
+static size_t edges_of(const uint8_t* bytes, size_t n, uint64_t t, uint64_t gap_ns, uint64_t* et, uint8_t* el, unsigned* seed) {
+    const uint64_t bit = 1000000000ull / 9600;
+    size_t m = 0;
+    uint8_t level = 1;
+    for(size_t i = 0; i < n; i++) {
+        uint8_t bits[10];
+        bits[0] = 0;
+        for(int b = 0; b < 8; b++) bits[1 + b] = (bytes[i] >> b) & 1;
+        bits[9] = 1;
+        for(int b = 0; b < 10; b++) {
+            if(bits[b] != level) {
+                level = bits[b];
+                *seed = *seed * 1103515245u + 12345u;
+                int64_t jitter = (int64_t)((*seed >> 8) % 40001) - 20000; /* +-20 us */
+                et[m] = t + (uint64_t)b * bit + (uint64_t)jitter;
+                el[m++] = level;
+            }
+        }
+        t += 10 * bit + gap_ns;
+    }
+    return m;
+}
+
+static void test_softuart(void) {
+    const uint8_t frame[] = {0x02, '1', '2', '0', '0', '3', 'F', '7', 'A', '1', 'B', '2', '6', 0x03};
+    static uint64_t et[400];
+    static uint8_t el[400];
+    unsigned seed = 1;
+    for(int round = 0; round < 50; round++) {
+        size_t m = edges_of(frame, sizeof(frame), 5000000, round % 3 ? 0 : 300000, et, el, &seed);
+        Cp0LfSoftUart s;
+        cp0_lf_softuart_init(&s, 9600, 1);
+        uint8_t out[32];
+        size_t n = 0;
+        for(size_t i = 0; i < m; i++) n += cp0_lf_softuart_edge(&s, et[i], el[i], out + n, sizeof(out) - n);
+        n += cp0_lf_softuart_flush(&s, et[m - 1] + 5000000, out + n, sizeof(out) - n);
+        CHECK(n == sizeof(frame) && memcmp(out, frame, n) == 0);
+    }
+    /* a missed edge loses that byte only */
+    size_t m = edges_of(frame, 3, 1000000, 0, et, el, &seed);
+    Cp0LfSoftUart s;
+    cp0_lf_softuart_init(&s, 9600, 1);
+    uint8_t out[8];
+    size_t n = 0;
+    for(size_t i = 0; i < m; i++) {
+        if(i == 2) continue; /* drop an edge inside byte 0 */
+        n += cp0_lf_softuart_edge(&s, et[i], el[i], out + n, sizeof(out) - n);
+    }
+    n += cp0_lf_softuart_flush(&s, et[m - 1] + 5000000, out + n, sizeof(out) - n);
+    CHECK(n >= 1 && out[n - 1] == '2');
+    CHECK(n <= 2);
+    /* a short glitch is not a byte */
+    cp0_lf_softuart_init(&s, 9600, 1);
+    n = cp0_lf_softuart_edge(&s, 1000, 0, out, sizeof(out));
+    n += cp0_lf_softuart_edge(&s, 5000, 1, out, sizeof(out));
+    n += cp0_lf_softuart_flush(&s, 10000000, out, sizeof(out));
+    CHECK(n == 0);
+}
+
 int main(void) {
     test_scans();
     test_emulate_payloads();
     test_frames();
     test_uart();
+    test_softuart();
     if(failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

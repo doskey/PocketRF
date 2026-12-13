@@ -12183,18 +12183,6 @@ msgstr "オフにしますか?\nPocketRFが再起動"
 msgid "Turn off"
 msgstr "オフ"
 
-msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
-msgstr "TXはG15へ、3.3Vのみ\n5V基板(RDM6300)は\n分圧が必要"
-
-msgid "Can't enable"
-msgstr "有効にできません"
-
-msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
-msgstr "CapがG15を使用中。\n「Capなし」を選ぶか\nGDO0を移してください"
-
-msgid "G15 is used by the\n125 kHz reader."
-msgstr "G15は125kHz\nリーダーが使用中"
-
 #, c-format
 msgid "125 kHz reader: %s"
 msgstr "125kHzリーダー: %s"
@@ -12246,3 +12234,26 @@ msgstr "発行レベル"
 
 msgid "Credential"
 msgstr "クレデンシャル"
+
+msgid "Reader TX pin"
+msgstr "リーダーTXピン"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TXは%sへ、3.3Vのみ\n5V基板(RDM6300)は\n分圧が必要"
+
+msgid "Shared pin"
+msgstr "共用ピン"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%sはCapかiButtonも\n使っています。\nそれでも使う?"
+
+msgid "Use it"
+msgstr "使う"
+
+msgid "No 125 kHz coil"
+msgstr "125kHzコイルなし"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "このアプリはF0内蔵の\n125kHzコイルを使います。\nC0にはありません。"

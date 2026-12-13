@@ -12192,18 +12192,6 @@ msgstr "Desligar?\nO PocketRF reinicia."
 msgid "Turn off"
 msgstr "Desligar"
 
-msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
-msgstr "TX no G15, só 3,3V.\nPlacas 5V (RDM6300)\nprecisam de divisor."
-
-msgid "Can't enable"
-msgstr "Falha ao ativar"
-
-msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
-msgstr "A Cap usa o G15.\nEscolha Sem Cap ou\nmova o GDO0 dela."
-
-msgid "G15 is used by the\n125 kHz reader."
-msgstr "G15 é usado pelo\nleitor de 125 kHz."
-
 #, c-format
 msgid "125 kHz reader: %s"
 msgstr "Leitor 125 kHz: %s"
@@ -12255,3 +12243,26 @@ msgstr "Nível emissão"
 
 msgid "Credential"
 msgstr "Credencial"
+
+msgid "Reader TX pin"
+msgstr "Pino TX do leitor"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX no %s, só 3,3V.\nPlacas 5V (RDM6300)\nprecisam de divisor."
+
+msgid "Shared pin"
+msgstr "Pino compartilhado"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s também é usado\npela Cap ou iButton.\nUsar mesmo assim?"
+
+msgid "Use it"
+msgstr "Usar"
+
+msgid "No 125 kHz coil"
+msgstr "Sem bobina 125kHz"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "Este app usa a bobina\nde 125 kHz do F0.\nO C0 não a tem."

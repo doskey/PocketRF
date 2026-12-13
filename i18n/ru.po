@@ -12180,18 +12180,6 @@ msgstr "Выключить?\nPocketRF\nперезапустится."
 msgid "Turn off"
 msgstr "Выключить"
 
-msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
-msgstr "TX на G15, лишь 3,3В.\nПлатам 5В (RDM6300)\nнужен делитель."
-
-msgid "Can't enable"
-msgstr "Нельзя включить"
-
-msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
-msgstr "Cap использует G15.\nВыберите Без Cap\nили перенесите GDO0."
-
-msgid "G15 is used by the\n125 kHz reader."
-msgstr "G15 занят\nридером 125 кГц."
-
 #, c-format
 msgid "125 kHz reader: %s"
 msgstr "Ридер 125 кГц: %s"
@@ -12243,3 +12231,26 @@ msgstr "Уровень выпуска"
 
 msgid "Credential"
 msgstr "Учетные данные"
+
+msgid "Reader TX pin"
+msgstr "Пин TX ридера"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX на %s, лишь 3,3В.\nПлатам 5В (RDM6300)\nнужен делитель."
+
+msgid "Shared pin"
+msgstr "Общий пин"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s занят также\nCap или iButton.\nВсе равно взять?"
+
+msgid "Use it"
+msgstr "Взять"
+
+msgid "No 125 kHz coil"
+msgstr "Нет катушки 125к"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "Приложению нужна\nкатушка 125 кГц F0.\nУ C0 ее нет."

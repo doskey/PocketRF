@@ -82,6 +82,8 @@ void cp0_lf_emulate_stop(void);
 
 /** Write one T5577 block (page 0). */
 bool cp0_lf_t5577_write_block(uint8_t block, uint32_t data);
+/** Write one T5577 block (page 0: 0..7, page 1: 0..3), with the tag's password if set. */
+bool cp0_lf_t5577_write(uint8_t page, uint8_t block, uint32_t data, bool with_pass, uint32_t password);
 
 /** Close the reader connection (app exit). */
 void cp0_lf_release(void);
@@ -103,6 +105,28 @@ size_t cp0_lf_to_chameleon_emu(
 
 /** One frame of a UART EM4100 reader (0x02 ... 0x03) -> EM4100 tag. */
 bool cp0_lf_from_uart_frame(const uint8_t* frame, size_t size, Cp0LfTag* out);
+
+/** Software UART receiver (8N1) fed with the edges of a GPIO line.
+ *
+ * A UART reader may be wired to any EXT line, not only the SoC's UART RX, so
+ * its bytes are rebuilt from kernel edge timestamps (gpiochip line events):
+ * each bit is sampled in its middle from the level the edges leave. A missed
+ * edge (two edges of the same kind) drops the byte; the reader's frame
+ * checksum catches the rest. */
+typedef struct {
+    uint64_t bit_ns;
+    uint64_t t0; /* falling edge of the start bit */
+    uint8_t level; /* line level after the last edge */
+    uint8_t k; /* next sample: 0 start, 1..8 data (LSB first), 9 stop */
+    uint8_t value;
+    bool in_byte;
+} Cp0LfSoftUart;
+
+void cp0_lf_softuart_init(Cp0LfSoftUart* s, uint32_t baud, uint8_t level);
+/** An edge: the line went to `level` at `t_ns`. Returns bytes written to out. */
+size_t cp0_lf_softuart_edge(Cp0LfSoftUart* s, uint64_t t_ns, uint8_t level, uint8_t* out, size_t cap);
+/** No edge until `now_ns`: complete a byte whose last bits are ones. */
+size_t cp0_lf_softuart_flush(Cp0LfSoftUart* s, uint64_t now_ns, uint8_t* out, size_t cap);
 
 /** Chameleon frame helpers. */
 size_t cp0_lf_chameleon_frame(

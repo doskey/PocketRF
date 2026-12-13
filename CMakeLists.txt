@@ -189,7 +189,7 @@ target_include_directories(cp0_ble PRIVATE ${DBUS_INCLUDE_DIRS})
 target_link_libraries(cp0_ble PUBLIC ${DBUS_LIBRARIES})
 
 # Upstream library files that are replaced by CardputerZero code
-set(POCKETRF_LIB_EXCLUDE "/lfrfid/lfrfid_worker_modes\\.c$|/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$|/drivers/SK6805\\.c$")
+set(POCKETRF_LIB_EXCLUDE "/lfrfid/lfrfid_worker_modes\\.c$|/lfrfid/tools/t5577\\.c$|/ieee754_parse_wrap/|/digital_signal/digital_sequence\\.c$|/pulse_reader/pulse_reader\\.c$|/signal_reader/signal_reader\\.c$|/drivers/SK6805\\.c$")
 set(GEN ${CMAKE_BINARY_DIR}/generated)
 
 # Upstream support libraries (platform independent C)
@@ -221,10 +221,11 @@ file(GLOB_RECURSE FLIPPER_PROTO_LIBS_SRC
     ${UP}/lib/ble_profile/*.c
     ${UP}/lib/drivers/*.c
     ${UP}/lib/flipper_application/plugins/*.c
-    ${UP}/lib/lfrfid/*.c)
+    ${UP}/lib/lfrfid/*.c
+    ${UP}/lib/lfrfid/tools/*.c)
 list(APPEND FLIPPER_PROTO_LIBS_SRC ${UP}/lib/update_util/int_backup.c)
 # 125 kHz RFID: worker modes that drive an external reader (cp0_lf.h)
-list(APPEND FLIPPER_PROTO_LIBS_SRC ${CP0}/lfrfid/cp0_lfrfid_worker_modes.c)
+list(APPEND FLIPPER_PROTO_LIBS_SRC ${CP0}/lfrfid/cp0_lfrfid_worker_modes.c ${CP0}/lfrfid/cp0_t5577.c)
 file(GLOB NANOPB_SRC ${UP}/lib/nanopb/pb_*.c)
 list(APPEND FLIPPER_PROTO_LIBS_SRC ${NANOPB_SRC})
 # Replaced by CardputerZero code under targets/cp0

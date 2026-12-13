@@ -12165,18 +12165,6 @@ msgstr "要關閉嗎？\nPocketRF 將重新啟動。"
 msgid "Turn off"
 msgstr "關閉"
 
-msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
-msgstr "TX 接 G15，只用 3.3V。\n5V 模組 (RDM6300)\n需要分壓。"
-
-msgid "Can't enable"
-msgstr "無法開啟"
-
-msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
-msgstr "Cap 正在使用 G15。\n請選擇「沒有 Cap」\n或改接它的 GDO0。"
-
-msgid "G15 is used by the\n125 kHz reader."
-msgstr "G15 已被 125 kHz\n讀卡機占用。"
-
 #, c-format
 msgid "125 kHz reader: %s"
 msgstr "125 kHz 讀卡機: %s"
@@ -12228,3 +12216,26 @@ msgstr "發卡級別"
 
 msgid "Credential"
 msgstr "憑證號"
+
+msgid "Reader TX pin"
+msgstr "讀卡機 TX 腳位"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX 接 %s，只用 3.3V。\n5V 模組 (RDM6300)\n需要分壓。"
+
+msgid "Shared pin"
+msgstr "共用腳位"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s 也被 Cap 或\niButton 使用。\n仍然使用嗎？"
+
+msgid "Use it"
+msgstr "使用"
+
+msgid "No 125 kHz coil"
+msgstr "沒有 125 kHz 線圈"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "此應用要驅動 F0\n自帶的 125 kHz 線圈，\nC0 沒有這個線圈。"

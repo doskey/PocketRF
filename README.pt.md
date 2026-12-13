@@ -65,9 +65,10 @@ O PocketRF serve para aprender e para testar equipamentos que são seus ou que v
 - **Idiomas**: inglês, chinês simplificado, chinês tradicional, japonês, coreano, espanhol, português, alemão e russo (Ajustes > Idioma). Letras acentuadas e cirílico usam o estilo das fontes do Flipper. Os apps do sistema, os apps de plugins, os nomes dos apps e as pastas de categoria estão traduzidos.
 - **RFID de 125 kHz** com um leitor externo: Chameleon Ultra via USB (USB-C
   em modo Host; ler, emular e gravar T5577 com firmware 2.2 ou mais recente) ou
-  um leitor UART como o RDM6300 (só ler EM4100; TX no G15, ativado em
-  Configurações → Pinos Cap; módulos de 5 V precisam de divisor). Sem leitor, o
-  app só indica o que conectar.
+  um leitor UART como o RDM6300 (só ler EM4100; TX em qualquer pino EXT,
+  escolhido em Configurações → Pinos Cap; módulos de 5 V precisam de divisor).
+  Sem leitor, o app só indica o que conectar. Os apps de 125 kHz dos pacotes
+  de apps também estão incluídos.
 
 ## Hardware
 

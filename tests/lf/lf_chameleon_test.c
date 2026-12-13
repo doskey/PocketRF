@@ -35,6 +35,9 @@ size_t furi_thread_stdout_write(const char* data, size_t size) {
 bool cp0_cap_lf_uart_enabled(void) {
     return false;
 }
+int cp0_cap_lf_uart_line(void) {
+    return -1;
+}
 
 static int failures;
 #define CHECK(cond)                                                              \

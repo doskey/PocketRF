@@ -3,7 +3,12 @@
 #include <cp0_native_fap.h>
 #include <cp0_platform.h>
 
+bool cp0_coil_app(const char* path);
+int32_t cp0_coil_app_notice(void* p);
+
 #include <dlfcn.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -152,6 +157,10 @@ FlipperApplicationPreloadStatus cp0_native_fap_load(
     fap->handle = handle;
     fap->app_entry = (FuriThreadCallback)dlsym(handle, "pocketrf_fap_entry");
     fap->plugin_entry = (FlipperApplicationPluginEntryPoint)dlsym(handle, "pocketrf_fal_entry");
+    if(fap->app_entry && cp0_coil_app(host)) {
+        FURI_LOG_I(TAG, "%s needs the 125 kHz coil: notice instead", path);
+        fap->app_entry = cp0_coil_app_notice;
+    }
     if(!fap->app_entry && !fap->plugin_entry) {
         FURI_LOG_E(TAG, "%s: no entry point", path);
         fap->handle = NULL;

@@ -246,3 +246,49 @@ int cp0_lf_chameleon_parse(const uint8_t* buf, size_t len, Cp0LfChameleonReply* 
     reply->data = buf + FRAME_HEAD;
     return (int)(FRAME_HEAD + size + 1);
 }
+
+/* ---- software UART from edge timestamps ---- */
+
+void cp0_lf_softuart_init(Cp0LfSoftUart* s, uint32_t baud, uint8_t level) {
+    memset(s, 0, sizeof(*s));
+    s->bit_ns = 1000000000ull / (baud ? baud : 9600);
+    s->level = level ? 1 : 0;
+}
+
+/* Take every sample point before t with the level the line holds now. */
+static size_t softuart_sample_until(Cp0LfSoftUart* s, uint64_t t, uint8_t* out, size_t cap) {
+    size_t n = 0;
+    while(s->in_byte) {
+        uint64_t at = s->t0 + s->k * s->bit_ns + s->bit_ns / 2;
+        if(at >= t) break;
+        if(s->k == 0) {
+            if(s->level) s->in_byte = false; /* glitch, not a start bit */
+        } else if(s->k <= 8) {
+            if(s->level) s->value |= (uint8_t)(1u << (s->k - 1));
+        } else {
+            if(s->level && n < cap) out[n++] = s->value; /* else framing error */
+            s->in_byte = false;
+            break;
+        }
+        s->k++;
+    }
+    return n;
+}
+
+size_t cp0_lf_softuart_edge(Cp0LfSoftUart* s, uint64_t t_ns, uint8_t level, uint8_t* out, size_t cap) {
+    level = level ? 1 : 0;
+    size_t n = softuart_sample_until(s, t_ns, out, cap);
+    if(level == s->level) s->in_byte = false; /* an edge was missed: the byte is unknown */
+    s->level = level;
+    if(!s->in_byte && level == 0) {
+        s->in_byte = true;
+        s->t0 = t_ns;
+        s->k = 0;
+        s->value = 0;
+    }
+    return n;
+}
+
+size_t cp0_lf_softuart_flush(Cp0LfSoftUart* s, uint64_t now_ns, uint8_t* out, size_t cap) {
+    return softuart_sample_until(s, now_ns, out, cap);
+}

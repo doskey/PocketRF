@@ -12182,18 +12182,6 @@ msgstr "끄시겠습니까?\nPocketRF가 재시작함"
 msgid "Turn off"
 msgstr "끄기"
 
-msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
-msgstr "TX를 G15에, 3.3V만\n5V 보드(RDM6300)는\n분압 회로 필요"
-
-msgid "Can't enable"
-msgstr "켤 수 없음"
-
-msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
-msgstr "Cap이 G15를 사용 중.\n'Cap 없음'을 고르거나\nGDO0을 옮기세요."
-
-msgid "G15 is used by the\n125 kHz reader."
-msgstr "G15는 125kHz\n리더가 사용 중"
-
 #, c-format
 msgid "125 kHz reader: %s"
 msgstr "125kHz 리더: %s"
@@ -12245,3 +12233,26 @@ msgstr "발급 레벨"
 
 msgid "Credential"
 msgstr "자격 증명"
+
+msgid "Reader TX pin"
+msgstr "리더 TX 핀"
+
+#, c-format
+msgid "TX to %s, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX를 %s에, 3.3V만\n5V 보드(RDM6300)는\n분압 회로 필요"
+
+msgid "Shared pin"
+msgstr "공유 핀"
+
+#, c-format
+msgid "%s is also used by\nthe Cap or iButton.\nUse it anyway?"
+msgstr "%s은 Cap 또는\niButton도 사용 중.\n그래도 사용할까요?"
+
+msgid "Use it"
+msgstr "사용"
+
+msgid "No 125 kHz coil"
+msgstr "125kHz 코일 없음"
+
+msgid "This app drives the\nF0's own 125 kHz\ncoil. The C0 has none."
+msgstr "이 앱은 F0 내장\n125kHz 코일을 씁니다.\nC0에는 없습니다."

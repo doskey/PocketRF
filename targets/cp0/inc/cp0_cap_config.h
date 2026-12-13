@@ -21,7 +21,7 @@ extern "C" {
 #define CP0_CAP_NFC_CS_LINE 22
 /** Kernel chip select of /dev/spidev0.1. */
 #define CP0_CAP_SUBGHZ_KERNEL_CS_LINE 7
-/** UART RXD (/dev/serial0): a 125 kHz UART reader's TX goes here (EXT pin 14, Grove white). */
+/** Suggested line for a 125 kHz UART reader's TX: UART RXD (EXT pin 14, Grove white). */
 #define CP0_CAP_LF_UART_RX_LINE 15
 
 typedef enum {
@@ -66,10 +66,11 @@ typedef struct Cp0CapConfig {
     bool nfc;
     int8_t nfc_irq;
     int8_t ibutton; /* 1-Wire line or NONE */
-    /* 125 kHz UART reader (RDM6300 style) on G15. Not part of the Cap: kept
-     * with every profile. Only enabled after the user confirmed its TX is
-     * 3.3 V; PocketRF only listens on the line. */
-    bool lf_uart;
+    /* 125 kHz UART reader (RDM6300 style): the line its TX is wired to, or
+     * CP0_CAP_PIN_NONE. Not part of the Cap: kept with every profile, and it
+     * may share a line with the Cap (the user's choice; the settings app
+     * warns). PocketRF only listens on the line, it never drives it. */
+    int8_t lf_uart_rx;
     Cp0CapState state;
 } Cp0CapConfig;
 
@@ -95,7 +96,6 @@ typedef enum {
     Cp0CapErrorNfcIrq, /* NFC on without IRQ */
     Cp0CapErrorAntennaPins, /* custom antenna switch without lines */
     Cp0CapErrorGdo2NeedsSubghz,
-    Cp0CapErrorLfUartPin, /* the 125 kHz UART reader needs G15, which the Cap uses */
 } Cp0CapError;
 
 typedef struct {
@@ -122,6 +122,9 @@ bool cp0_cap_line_allowed(Cp0CapRole role, int8_t line);
 /** Full check of a configuration about to be saved or used. */
 Cp0CapCheck cp0_cap_config_check(const Cp0CapConfig* config);
 
+/** True when the 125 kHz reader's line is also used by the Cap or iButton. */
+bool cp0_cap_config_lf_overlaps(const Cp0CapConfig* config);
+
 /** Lines the configuration uses (bit n = line n). */
 uint64_t cp0_cap_config_lines(const Cp0CapConfig* config);
 
@@ -144,6 +147,8 @@ bool cp0_cap_nfc_enabled(void);
 /** Turn a radio off for the rest of the run (its probe failed). */
 /** 125 kHz UART reader configured for this run. */
 bool cp0_cap_lf_uart_enabled(void);
+/** Its line in this run, or -1. */
+int cp0_cap_lf_uart_line(void);
 void cp0_cap_disable_subghz(void);
 void cp0_cap_disable_nfc(void);
 
