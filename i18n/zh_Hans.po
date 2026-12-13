@@ -10158,3 +10158,90 @@ msgstr "请设置天线\n开关管脚。"
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2 需要 Sub-GHz。"
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "无 125 kHz 读卡器"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "请连接 Chameleon\nUltra (USB) 或\nUART 读卡器(Cap 管脚)"
+
+msgid "Cannot emulate"
+msgstr "无法模拟"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "此读卡器无法\n模拟这张卡"
+
+msgid "125 kHz UART reader"
+msgstr "125 kHz UART 读卡器"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "要关闭吗？\nPocketRF 将重启。"
+
+msgid "Turn off"
+msgstr "关闭"
+
+msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX 接 G15，只用 3.3V。\n5V 模块 (RDM6300)\n需要分压。"
+
+msgid "Can't enable"
+msgstr "无法开启"
+
+msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
+msgstr "Cap 正在使用 G15。\n请选择“没有 Cap”\n或改接它的 GDO0。"
+
+msgid "G15 is used by the\n125 kHz reader."
+msgstr "G15 已被 125 kHz\n读卡器占用。"
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "125 kHz 读卡器: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "读取 ASK (常规)"
+
+msgid "Exit to RFID Menu?"
+msgstr "退出到 RFID 菜单?"
+
+msgid "Unsaved Tag"
+msgstr "未保存的卡"
+
+msgid "Enter the data in hex"
+msgstr "输入十六进制数据"
+
+msgid "Enter FC/ID"
+msgstr "输入 FC/ID"
+
+msgid "Enter Hex Data"
+msgstr "输入十六进制数据"
+
+msgid "Write Chips"
+msgstr "写入芯片类型"
+
+msgid "Still Trying to Write..."
+msgstr "仍在尝试写入..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "请确认此卡\n可写入且\n未加密保护"
+
+msgid "Don't move card"
+msgstr "勿移动卡片"
+
+msgid "Facility Code"
+msgstr "设施码"
+
+msgid "Card Number"
+msgstr "卡号"
+
+msgid "Version"
+msgstr "版本"
+
+msgid "Region Code"
+msgstr "区域码"
+
+msgid "Issue Level"
+msgstr "发卡级别"
+
+msgid "Credential"
+msgstr "凭证号"

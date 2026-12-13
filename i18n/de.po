@@ -12163,3 +12163,90 @@ msgstr "Pins des Antennen-\nschalters wählen."
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2 braucht Sub-GHz."
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "Kein 125kHz-Leser"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "Chameleon Ultra (USB)\noder UART-Leser\n(Cap-Pins) verbinden"
+
+msgid "Cannot emulate"
+msgstr "Nicht emulierbar"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "Dieser Leser kann\ndiesen Schlüssel\nnicht emulieren"
+
+msgid "125 kHz UART reader"
+msgstr "125kHz-UART-Leser"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "Ausschalten?\nPocketRF startet neu."
+
+msgid "Turn off"
+msgstr "Ausschalten"
+
+msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX an G15, nur 3,3V.\n5V-Boards (RDM6300)\nbrauchen Teiler."
+
+msgid "Can't enable"
+msgstr "Nicht möglich"
+
+msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
+msgstr "Die Cap nutzt G15.\nWähle Keine Cap oder\nverlege ihren GDO0."
+
+msgid "G15 is used by the\n125 kHz reader."
+msgstr "G15 nutzt der\n125kHz-Leser."
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "125kHz-Leser: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "ASK lesen (normal)"
+
+msgid "Exit to RFID Menu?"
+msgstr "Zum RFID-Menü?"
+
+msgid "Unsaved Tag"
+msgstr "Ungespeichert"
+
+msgid "Enter the data in hex"
+msgstr "Daten in Hex"
+
+msgid "Enter FC/ID"
+msgstr "FC/ID eingeben"
+
+msgid "Enter Hex Data"
+msgstr "Hex eingeben"
+
+msgid "Write Chips"
+msgstr "Schreib-Chips"
+
+msgid "Still Trying to Write..."
+msgstr "Schreibe noch..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "Prüfe, ob die\nKarte beschreib-\nbar und nicht\ngeschützt ist"
+
+msgid "Don't move card"
+msgstr "Nicht bewegen"
+
+msgid "Facility Code"
+msgstr "Anlagencode"
+
+msgid "Card Number"
+msgstr "Kartennummer"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "Region Code"
+msgstr "Regionscode"
+
+msgid "Issue Level"
+msgstr "Ausgabestufe"
+
+msgid "Credential"
+msgstr "Kennung"

@@ -63,7 +63,11 @@ PocketRF dient zum Lernen und zum Testen von Geräten, die dir gehören oder die
 - Mitgelieferte Firmware-Apps (Snake, JavaScript …), Töne über den C0-Lautsprecher, die C0-Tastatur zum Navigieren und Tippen.
 - **App-Pakete**: rund 280 Community-Apps (Spiele, Werkzeuge, Infrarot-Fernbedienungen, Sub-GHz- und NFC-Tools) im Apps-Menü, als Plugins geladen.
 - **Sprachen**: Englisch, vereinfachtes Chinesisch, traditionelles Chinesisch, Japanisch, Koreanisch, Spanisch, Portugiesisch, Deutsch und Russisch (Einstellungen > Sprache). Umlaute, ß und Kyrillisch erscheinen im Stil der Flipper-Schriften. System-Apps, Plugin-Apps, App-Namen und Kategorieordner sind übersetzt.
-- 125-kHz-RFID ist nicht enthalten (keine Hardware).
+- **125-kHz-RFID** über einen externen Leser: Chameleon Ultra per USB
+  (USB-C im Host-Modus; lesen, emulieren, T5577 schreiben ab Firmware 2.2) oder
+  ein UART-Leser wie RDM6300 (nur EM4100 lesen; TX an G15, unter
+  Einstellungen → Cap-Pins einschalten; 5-V-Module brauchen einen
+  Spannungsteiler). Ohne Leser zeigt die App nur, was anzuschließen ist.
 
 ## Hardware
 

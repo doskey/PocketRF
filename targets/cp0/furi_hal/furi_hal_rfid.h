@@ -101,6 +101,27 @@ void furi_hal_rfid_field_detect_stop(void);
  */
 bool furi_hal_rfid_field_is_present(uint32_t* frequency);
 
+/* ---- PocketRF: CardputerZero has no 125 kHz front end; the 125 kHz RFID app
+ * goes through an external reader instead (targets/cp0/inc/cp0_lf.h). ---- */
+
+typedef enum {
+    FuriHalRfidReaderCanRead = 1u << 0,
+    FuriHalRfidReaderCanEmulate = 1u << 1,
+    FuriHalRfidReaderCanWrite = 1u << 2, /* T5577 */
+} FuriHalRfidReaderCaps;
+
+/** Look for a reader (Chameleon on USB, UART reader in Settings > Cap Pins). */
+bool furi_hal_rfid_reader_detect(void);
+/** "Chameleon Ultra", "Chameleon Lite", "UART reader" or "None". */
+const char* furi_hal_rfid_reader_name(void);
+/** FuriHalRfidReaderCaps of the reader found by the last detect. */
+uint32_t furi_hal_rfid_reader_caps(void);
+/** Whether the reader can read / emulate the protocol (protocol_dict name). */
+bool furi_hal_rfid_reader_can_read(const char* protocol_name);
+bool furi_hal_rfid_reader_can_emulate(const char* protocol_name);
+/** Close the reader (the app exits). */
+void furi_hal_rfid_reader_release(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -63,7 +63,7 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 - 固件自带的应用（贪吃蛇、JavaScript 等），C0 扬声器提示音，用 C0 键盘导航和输入文字。
 - **应用包**：约 280 个社区应用（游戏、工具、红外遥控、Sub-GHz 和 NFC 工具），在 Apps 菜单里，以插件方式加载。
 - **语言**：英文、简体中文、繁体中文、日文、韩文、西班牙文、葡萄牙文、德文和俄文（设置 → 语言），中日韩字形按 C0 屏幕单独绘制，清晰锐利。系统应用、插件应用、应用名称和分类文件夹都已翻译。
-- 125 kHz RFID 没有移植（C0 没有这个硬件）。
+- **125 kHz RFID**，通过外接读卡器：USB 接 Chameleon Ultra（读取、模拟、写 T5577），或 RDM6300 等 UART 读卡器（读 EM4100）。见 [125 kHz RFID 读卡器](#125-khz-rfid-读卡器)。
 
 ## 硬件要求
 
@@ -81,7 +81,16 @@ PocketRF 是独立项目，与 Flipper Devices Inc. 和 M5Stack 均无关，也�
 | BadUSB、U2F、USB 串口、USB 遥控 | USB-C（设备模式） | configfs gadget `pocketrf`（HID、ACM） |
 | 蓝牙（手机 App、蓝牙遥控、BLE 版 BadUSB） | 内置 BLE | 通过 D-Bus 调用 BlueZ（GATT 应用、广播、配对代理） |
 | GPIO、UART 桥、I2C | Grove / GPIO 排针 | gpiochip、termios、i2c-dev |
-| 125 kHz RFID | 无 | 未移植 |
+| 125 kHz RFID | USB 接 Chameleon Ultra/Lite（Host 模式），或 TX 接 G15 的 UART 读卡器（设置 → Cap 管脚） | Chameleon USB 串口协议；UART 9600 波特率 EM4100 帧 |
+
+### 125 kHz RFID 读卡器
+
+C0 没有 125 kHz 线圈，所以 125 kHz RFID 应用要通过外接读卡器工作。没有读卡器时（没插 Chameleon，也没设置 UART 读卡器），应用只提示需要连接什么，不提供读取、模拟和写入。
+
+- **Chameleon Ultra**，接在 USB 口上。C0 的 USB-C 口要切到 Host 模式。读取：EM4100（含 16/32 位变体）、HID Prox（H10301）、ioProx、Viking、PAC/Stanley 和 Jablotron。模拟：同样这些协议。写入 T5577 卡：需要 2.2 或更新的固件（写完会读回校验）。PocketRF 会把 Chameleon 切到读卡模式，模拟时占用第 8 个卡槽；PocketRF 释放 Chameleon 时，会恢复这个卡槽、当前卡槽和设备模式。Chameleon Lite 没有读卡功能，接 Lite 时只能模拟已保存的卡。
+- **UART 读卡器**（RDM6300、Seeed Grove 125 kHz 读卡器、ID-12LA 等以 9600 波特率发送 `STX + 10 位十六进制 + 校验 + ETX` 的读卡器）：只能读 EM4100。在 **设置 → Cap 管脚 → 125 kHz UART 读卡器** 里开启，并把读卡器的 TX 接到 G15（Grove 的 RX 脚）。G15 必须空闲：官方 Cap 用它做 GDO0，所以需要选「没有 Cap」，或第三方 Cap 的 GDO0 接在别的管脚上。PocketRF 在 G15 上只接收。这类模块很多是 5 V 的：TX 要加分压（例如 1 kΩ / 2 kΩ），因为 C0 只能接 3.3 V。
+
+额外读取模式只保留 Read ASK（常规）；PSK、FDX-B（动物标签）和 RAW 读取需要线圈，不提供。带密码写入也不提供。
 
 ### Cap 设置
 
@@ -157,7 +166,7 @@ Sym 层的符号由键盘驱动以借用的键码发出（Sym+E 是 `KEY_SCROLLL
 
 Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-plugins)，子模块 `packs/all-the-plugins`）不链接进 PocketRF 本体。每个应用单独编译成一个共享库：`apps/<分类>/<appid>.fap`（应用自己的插件为 `apps_data/<appid>/plugins/<名字>.fal`），安装在 `/usr/lib/pocketrf/fap`，启动时链接到 SD 卡目录，所以 Apps 菜单、文件管理和应用自己的文件路径都和 Flipper 上一样。
 
-- `packs/apps.list` 列出要编译的应用：去掉了需要接在 Flipper GPIO 排针上的外设的应用（C0 没有这个排针）、125 kHz RFID 和 iButton。大多数 ESP32/ESP8266 WiFi 板应用未编译，但有两个通过进程内的「虚拟板」改用 C0 自带 WiFi 运行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（扫描和 Marauder 命令行；需要监听模式的命令——嗅探、deauth、信标/探测包伪造、PMKID 抓取——会被拒绝，因为 BCM43439 芯片做不到）。另有 6 个能编译但在 C0 上无法运行的应用也去掉了：Catacombs Of The Damned（诅咒地下墓穴）、Maze of doom（厄运迷宫）、Flipcraft、Furious Birds（愤怒的鸟）、Reaction test（反应测试）和 Super-chip。
+- `packs/apps.list` 列出要编译的应用：去掉了需要接在 Flipper GPIO 排针上的外设的应用（C0 没有这个排针）、125 kHz RFID 应用包应用（需要线圈）和 iButton。大多数 ESP32/ESP8266 WiFi 板应用未编译，但有两个通过进程内的「虚拟板」改用 C0 自带 WiFi 运行：**WiFi Scanner** 和 **ESP32 WiFi Marauder**（扫描和 Marauder 命令行；需要监听模式的命令——嗅探、deauth、信标/探测包伪造、PMKID 抓取——会被拒绝，因为 BCM43439 芯片做不到）。另有 6 个能编译但在 C0 上无法运行的应用也去掉了：Catacombs Of The Damned（诅咒地下墓穴）、Maze of doom（厄运迷宫）、Flipcraft、Furious Birds（愤怒的鸟）、Reaction test（反应测试）和 Super-chip。
 - 只有能编译成 aarch64 Linux 代码、且用到的每个符号 PocketRF 都提供的应用才会打包（`scripts/stage_packs.py`）；直接操作 STM32 寄存器或定时器的应用会被去掉。打包和去掉的清单在 `/usr/share/doc/pocketrf/app-packs.txt`。
 - 每个文件带有 Flipper 应用清单（名称、图标、API 版本）和 PocketRF ABI 标记。为其他固件 API 主版本、更新的次版本或其他 ABI 编译的插件会被拒绝加载并提示错误，而不是崩溃。Flipper Zero 的 `.fap` 文件（ARM Thumb 代码）不能在 C0 上运行，会提示这一点。
 - 编译：CMake 目标 `pocketrf_packs`（`ninja -k 0 pocketrf_packs`），再运行 `scripts/stage_packs.py`；`packaging/build_deb.sh` 会自动做这两步（`PACKS=0` 跳过）。
@@ -197,6 +206,8 @@ Unleashed 的应用包（[all-the-plugins](https://github.com/xMasterX/all-the-p
 | `POCKETRF_AUDIO_DEVICE` | `default` | 扬声器使用的 ALSA 设备 |
 | `POCKETRF_I2C_EXTERNAL` | 未设置（无） | 外部 I2C 总线，如 `/dev/i2c-1`。默认关闭：在 C0 上它是键盘、电量计和时钟共用的内部总线，扫描它的应用可能把总线弄卡 |
 | `POCKETRF_UART_USART` | `/dev/serial0` | GPIO 串口 |
+| `POCKETRF_CHAMELEON_TTY` | 自动（USB 6868:8686） | Chameleon 串口设备 |
+| `POCKETRF_LF_UART` | `/dev/serial0` | 125 kHz UART 读卡器的串口设备 |
 
 ## 中文和其他非 ASCII 文字
 
@@ -221,13 +232,14 @@ Flipper 的字体只有 ASCII。它们画不了的 UTF-8 文字（文件名和�
 
 ## 现状和限制
 
-除 125 kHz RFID 外，所有固件应用都能编译运行，包括固件自带、在 Apps 菜单里的应用（蓝牙遥控、USB 遥控、贪吃蛇）。已在装了 Cap CC1101 的 C0 上实测：Sub-GHz 收发（与 Z0 互测）、NFC 读卡、MIFARE Classic 和 ISO15693 模拟、扬声器、键盘和中文界面。其他功能（红外、iButton、USB、蓝牙、GPIO）按 C0 引脚编写，在 PC 上测过（蓝牙用模拟的 BlueZ），欢迎反馈实机结果。主要限制：
+所有固件应用都能编译运行，包括固件自带、在 Apps 菜单里的应用（蓝牙遥控、USB 遥控、贪吃蛇）。已在装了 Cap CC1101 的 C0 上实测：Sub-GHz 收发（与 Z0 互测）、NFC 读卡、MIFARE Classic 和 ISO15693 模拟、扬声器、键盘和中文界面。其他功能（红外、iButton、USB、蓝牙、GPIO）按 C0 引脚编写，在 PC 上测过（蓝牙用模拟的 BlueZ），欢迎反馈实机结果。主要限制：
 
 - NFC：所有支持的协议都能读卡。模拟时由芯片自己应答防冲突，所以卡片 UID 总能模拟。MIFARE Classic 模拟能通过 Flipper 读卡（1K 卡 16/16 个扇区）。它的加密应答带自定义校验位，芯片在卡模式下无法组帧，所以和 Flipper 一样改用芯片的透明模式发送：芯片不选中时，以 fc/8 从 SPI0 输出 ISO14443A 波形。芯片只在 SCLK 为高电平时调制，所以发送波形期间通过 `/dev/gpiomem` 把 SCLK 保持为高；没有它的访问权限时，大约九分之一的应答会在读卡器端失败。ISO15693（及 SLIX）模拟也能用：Flipper 能读出 UID、系统信息和所有数据块。
 - Sub-GHz：发射时序由 Linux 实时线程产生，抖动在几十微秒级，常见 OOK/2-FSK 遥控没问题。
 - 滚动码密钥库：Unleashed 自带的厂商密钥库（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全芯片的密钥加密的，C0 上无法解密，所以 KeeLoq 等滚动码遥控不显示厂商名，也不能用解出的密钥发送。明文的用户密钥库（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常读取。
 - iButton：Dallas 钥匙模拟以 1 ms 轮询响应复位，可能不稳定；读取和 Cyfral/Metakom 效果更好。
 - iButton 使用 设置 → Cap 管脚 里设定的管脚：没有 Cap 时为 G22（EXT 第 5 脚）。官方 Cap 用 G22 做 NFC 片选，所以装官方 Cap 时 iButton 关闭。
+- 125 kHz RFID 需要外接读卡器（见 [125 kHz RFID 读卡器](#125-khz-rfid-读卡器)）；读卡器驱动在 PC 上用模拟的 Chameleon 测过，欢迎反馈实机结果。
 - USB 串口无法获取主机的波特率和 DTR（ACM gadget 的限制）。
 - 蓝牙：和 Flipper 上一样，蓝牙设置在离开蓝牙设置界面时生效。配对信息由 BlueZ 保存，不在 Flipper 的密钥文件里；没有射频测试模式。
 

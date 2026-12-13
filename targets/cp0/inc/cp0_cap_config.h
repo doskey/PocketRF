@@ -21,6 +21,8 @@ extern "C" {
 #define CP0_CAP_NFC_CS_LINE 22
 /** Kernel chip select of /dev/spidev0.1. */
 #define CP0_CAP_SUBGHZ_KERNEL_CS_LINE 7
+/** UART RXD (/dev/serial0): a 125 kHz UART reader's TX goes here (EXT pin 14, Grove white). */
+#define CP0_CAP_LF_UART_RX_LINE 15
 
 typedef enum {
     Cp0CapProfileUnset, /* no (valid) cap.conf: ask the user, power nothing */
@@ -64,6 +66,10 @@ typedef struct Cp0CapConfig {
     bool nfc;
     int8_t nfc_irq;
     int8_t ibutton; /* 1-Wire line or NONE */
+    /* 125 kHz UART reader (RDM6300 style) on G15. Not part of the Cap: kept
+     * with every profile. Only enabled after the user confirmed its TX is
+     * 3.3 V; PocketRF only listens on the line. */
+    bool lf_uart;
     Cp0CapState state;
 } Cp0CapConfig;
 
@@ -89,6 +95,7 @@ typedef enum {
     Cp0CapErrorNfcIrq, /* NFC on without IRQ */
     Cp0CapErrorAntennaPins, /* custom antenna switch without lines */
     Cp0CapErrorGdo2NeedsSubghz,
+    Cp0CapErrorLfUartPin, /* the 125 kHz UART reader needs G15, which the Cap uses */
 } Cp0CapError;
 
 typedef struct {
@@ -135,6 +142,8 @@ bool cp0_cap_line_claimed(unsigned line);
 bool cp0_cap_subghz_enabled(void);
 bool cp0_cap_nfc_enabled(void);
 /** Turn a radio off for the rest of the run (its probe failed). */
+/** 125 kHz UART reader configured for this run. */
+bool cp0_cap_lf_uart_enabled(void);
 void cp0_cap_disable_subghz(void);
 void cp0_cap_disable_nfc(void);
 

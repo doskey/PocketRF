@@ -12159,3 +12159,90 @@ msgstr "アンテナSWの\nピンを設定して。"
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2にはSub-GHzが必要。"
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "125kHzリーダーなし"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "Chameleon Ultra(USB)\nかUARTリーダー\n(Capピン)を接続"
+
+msgid "Cannot emulate"
+msgstr "エミュレート不可"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "このリーダーでは\nエミュレート不可"
+
+msgid "125 kHz UART reader"
+msgstr "125kHz UARTリーダー"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "オフにしますか?\nPocketRFが再起動"
+
+msgid "Turn off"
+msgstr "オフ"
+
+msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TXはG15へ、3.3Vのみ\n5V基板(RDM6300)は\n分圧が必要"
+
+msgid "Can't enable"
+msgstr "有効にできません"
+
+msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
+msgstr "CapがG15を使用中。\n「Capなし」を選ぶか\nGDO0を移してください"
+
+msgid "G15 is used by the\n125 kHz reader."
+msgstr "G15は125kHz\nリーダーが使用中"
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "125kHzリーダー: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "ASK読み取り(通常)"
+
+msgid "Exit to RFID Menu?"
+msgstr "RFIDメニューに戻る?"
+
+msgid "Unsaved Tag"
+msgstr "未保存のタグ"
+
+msgid "Enter the data in hex"
+msgstr "16進数で入力"
+
+msgid "Enter FC/ID"
+msgstr "FC/IDを入力"
+
+msgid "Enter Hex Data"
+msgstr "16進データを入力"
+
+msgid "Write Chips"
+msgstr "書き込みチップ"
+
+msgid "Still Trying to Write..."
+msgstr "書き込み再試行中..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "このカードが\n書き込み可能で\n保護なしか確認"
+
+msgid "Don't move card"
+msgstr "動かさない"
+
+msgid "Facility Code"
+msgstr "施設コード"
+
+msgid "Card Number"
+msgstr "カード番号"
+
+msgid "Version"
+msgstr "バージョン"
+
+msgid "Region Code"
+msgstr "地域コード"
+
+msgid "Issue Level"
+msgstr "発行レベル"
+
+msgid "Credential"
+msgstr "クレデンシャル"

@@ -12156,3 +12156,90 @@ msgstr "Задайте пины\nперекл. антенны."
 
 msgid "GDO2 needs Sub-GHz."
 msgstr "GDO2 нужен Sub-GHz."
+
+# ---- 125 kHz RFID (lfrfid app + external reader) ----
+
+msgid "No 125 kHz reader"
+msgstr "Нет ридера 125кГц"
+
+msgid "Connect a Chameleon\nUltra (USB) or a UART\nreader (Cap Pins)"
+msgstr "Подключите Chameleon\nUltra (USB) или UART-\nридер (Пины Cap)"
+
+msgid "Cannot emulate"
+msgstr "Нельзя эмулировать"
+
+msgid "This reader cannot\nemulate this key"
+msgstr "Этот ридер не может\nэмулировать ключ"
+
+msgid "125 kHz UART reader"
+msgstr "UART-ридер 125 кГц"
+
+msgid "Turn it off?\nPocketRF restarts."
+msgstr "Выключить?\nPocketRF\nперезапустится."
+
+msgid "Turn off"
+msgstr "Выключить"
+
+msgid "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider."
+msgstr "TX на G15, лишь 3,3В.\nПлатам 5В (RDM6300)\nнужен делитель."
+
+msgid "Can't enable"
+msgstr "Нельзя включить"
+
+msgid "The Cap uses G15.\nChoose No Cap or\nmove its GDO0."
+msgstr "Cap использует G15.\nВыберите Без Cap\nили перенесите GDO0."
+
+msgid "G15 is used by the\n125 kHz reader."
+msgstr "G15 занят\nридером 125 кГц."
+
+#, c-format
+msgid "125 kHz reader: %s"
+msgstr "Ридер 125 кГц: %s"
+
+msgid "Read ASK (Regular)"
+msgstr "Чтение ASK (обычн.)"
+
+msgid "Exit to RFID Menu?"
+msgstr "Выйти в меню RFID?"
+
+msgid "Unsaved Tag"
+msgstr "Несохраненная метка"
+
+msgid "Enter the data in hex"
+msgstr "Данные в hex"
+
+msgid "Enter FC/ID"
+msgstr "Ввести FC/ID"
+
+msgid "Enter Hex Data"
+msgstr "Ввести hex"
+
+msgid "Write Chips"
+msgstr "Чипы для записи"
+
+msgid "Still Trying to Write..."
+msgstr "Все еще пишу..."
+
+msgid "Make sure this\ncard is writable\nand not protected"
+msgstr "Убедитесь, что\nкарта доступна\nдля записи и\nне защищена"
+
+msgid "Don't move card"
+msgstr "Не двигайте"
+
+msgid "Facility Code"
+msgstr "Код объекта"
+
+msgid "Card Number"
+msgstr "Номер карты"
+
+msgid "Version"
+msgstr "Версия"
+
+msgid "Region Code"
+msgstr "Код региона"
+
+msgid "Issue Level"
+msgstr "Уровень выпуска"
+
+msgid "Credential"
+msgstr "Учетные данные"

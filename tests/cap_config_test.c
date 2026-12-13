@@ -179,6 +179,54 @@ static void test_active(void) {
     unsetenv("POCKETRF_CAP_PROFILE");
 }
 
+/* 125 kHz UART reader on G15: kept with every profile, refused where the Cap uses G15 */
+static void test_lf_uart(void) {
+    char path[512];
+    snprintf(path, sizeof(path), "%s/cap_lf.conf", data_root);
+    Cp0CapConfig c, back;
+
+    cp0_cap_config_defaults(&c, Cp0CapProfileOfficial);
+    CHECK(!c.lf_uart);
+    c.lf_uart = true; /* official GDO0 is G15 */
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorLfUartPin);
+
+    cp0_cap_config_defaults(&c, Cp0CapProfileNone);
+    c.lf_uart = true;
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone);
+    CHECK((cp0_cap_config_lines(&c) >> CP0_CAP_LF_UART_RX_LINE) & 1u);
+    CHECK(cp0_cap_config_save_file(&c, path));
+    CHECK(cp0_cap_config_load_file(&back, path));
+    CHECK(back.profile == Cp0CapProfileNone && back.lf_uart);
+
+    c.ibutton = 15;
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorLfUartPin);
+
+    cp0_cap_config_defaults(&c, Cp0CapProfileCustom);
+    c.logic_3v3 = true;
+    c.lf_uart = true; /* default GDO0 G15 */
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorLfUartPin);
+    c.subghz_gdo0 = 14;
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone);
+    CHECK(cp0_cap_config_save_file(&c, path));
+    CHECK(cp0_cap_config_load_file(&back, path));
+    CHECK(back.lf_uart && back.subghz_gdo0 == 14);
+
+    /* a file with the reader on and the official Cap is refused: nothing powered */
+    FILE* f = fopen(path, "w");
+    fputs(
+        "Filetype: PocketRF Cap Config\nVersion: 1\nProfile: official_cc1101\n"
+        "Lf_uart_reader: true\nState: probed\n",
+        f);
+    fclose(f);
+    CHECK(!cp0_cap_config_load_file(&back, path));
+
+    /* files from before the reader setting load with it off */
+    f = fopen(path, "w");
+    fputs("Filetype: PocketRF Cap Config\nVersion: 1\nProfile: none\nState: probed\n", f);
+    fclose(f);
+    CHECK(cp0_cap_config_load_file(&back, path) && !back.lf_uart);
+}
+
 int main(void) {
     snprintf(data_root, sizeof(data_root), "/tmp/cap_config_test.%d", (int)getpid());
     mkdir(data_root, 0755);
@@ -186,6 +234,7 @@ int main(void) {
     test_checks();
     test_file();
     test_active();
+    test_lf_uart();
     char cmd[300];
     snprintf(cmd, sizeof(cmd), "rm -rf %s", data_root);
     if(system(cmd) != 0) {

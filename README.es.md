@@ -63,7 +63,11 @@ PocketRF sirve para aprender y para probar equipos que te pertenecen o que tiene
 - Apps incluidas en el firmware (Snake, JavaScript…), sonido por el altavoz del C0, teclado del C0 para navegar y escribir.
 - **Paquetes de apps**: unas 280 apps de la comunidad (juegos, utilidades, mandos de infrarrojos, herramientas Sub-GHz y NFC) en el menú Apps, cargadas como plugins.
 - **Idiomas**: inglés, chino simplificado, chino tradicional, japonés, coreano, español, portugués, alemán y ruso (Ajustes > Idioma). Las letras con tilde y el cirílico usan el estilo de las fuentes de Flipper. Están traducidas las apps del sistema, las apps de plugins, los nombres de las apps y las carpetas de categorías.
-- RFID de 125 kHz no está incluido (no hay hardware).
+- **RFID de 125 kHz** con un lector externo: Chameleon Ultra por USB (USB-C
+  en modo Host; leer, emular y escribir T5577 con firmware 2.2 o superior) o un
+  lector UART como el RDM6300 (solo leer EM4100; TX a G15, se activa en
+  Ajustes → Pines Cap; los módulos de 5 V necesitan un divisor). Sin lector, la
+  app solo indica qué conectar.
 
 ## Hardware
 

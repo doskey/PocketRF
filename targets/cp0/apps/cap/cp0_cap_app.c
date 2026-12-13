@@ -36,6 +36,7 @@ typedef enum {
     MenuOfficial,
     MenuCustom,
     MenuNone,
+    MenuLfReader,
 } CapMenu;
 
 typedef enum {
@@ -44,6 +45,8 @@ typedef enum {
     DialogError, /* configuration check failed */
     Dialog5v, /* turn the 5 V output on? */
     DialogSafeMode, /* last start stopped during the Cap check */
+    DialogLfOn, /* 125 kHz UART reader: 3.3 V TX, enable? */
+    DialogLfOff, /* turn the 125 kHz UART reader off? */
 } CapDialog;
 
 typedef enum {
@@ -169,6 +172,10 @@ static void status_text(CapApp* app) {
         furi_string_cat(t, c->ext_5v ? "5V output: On\n" : "5V output: Off\n");
     }
     if(c->ibutton >= 0) furi_string_cat_printf(t, "iButton: %s\n", cp0_cap_pin_name(c->ibutton));
+    if(c->lf_uart) {
+        furi_string_cat_printf(
+            t, "125 kHz reader: %s\n", cp0_cap_pin_name(CP0_CAP_LF_UART_RX_LINE));
+    }
     text_box_set_text(app->text, furi_string_get_cstr(t));
 }
 
@@ -192,6 +199,8 @@ static const char* check_message(Cp0CapCheck check, char* buf, size_t size) {
         return "Set the antenna\nswitch pins.";
     case Cp0CapErrorGdo2NeedsSubghz:
         return "GDO2 needs Sub-GHz.";
+    case Cp0CapErrorLfUartPin:
+        return "G15 is used by the\n125 kHz reader.";
     default:
         return "";
     }
@@ -244,6 +253,27 @@ static void ask_save(CapApp* app) {
         "PocketRF restarts\nand checks the Cap.",
         "Back",
         "Save");
+}
+
+/* The reader is not part of the Cap: only that flag changes, the Cap keeps
+ * its configuration and check state. */
+static void lf_reader_save(CapApp* app, bool on) {
+    app->edit = *cp0_cap_active();
+    app->edit.lf_uart = on;
+    if(app->edit.profile == Cp0CapProfileUnset) cp0_cap_config_defaults(&app->edit, Cp0CapProfileNone);
+    app->edit.lf_uart = on;
+    Cp0CapCheck check = cp0_cap_config_check(&app->edit);
+    if(check.error == Cp0CapErrorLfUartPin) {
+        app->edit.profile = Cp0CapProfileNone; /* for the dialog's way back */
+        show_dialog(app, DialogError, "Can't enable", "The Cap uses G15.\nChoose No Cap or\nmove its GDO0.", "Back", NULL);
+        return;
+    }
+    if(!cp0_cap_save(&app->edit)) {
+        show_dialog(app, DialogError, "Not saved", "Could not write\nthe Cap settings.", "Back", NULL);
+        return;
+    }
+    FURI_LOG_I(TAG, "125 kHz UART reader %s, restarting", on ? "on" : "off");
+    cp0_platform_restart();
 }
 
 /* ---- form ---- */
@@ -414,6 +444,7 @@ static void start_custom(CapApp* app) {
         app->edit = *active;
     } else {
         cp0_cap_config_defaults(&app->edit, Cp0CapProfileCustom);
+        app->edit.lf_uart = active->lf_uart;
     }
     show_dialog(
         app,
@@ -460,6 +491,14 @@ static void dialog_callback(DialogExResult result, void* context) {
     case DialogSafeMode:
         show(app, ViewMenu);
         break;
+    case DialogLfOn:
+    case DialogLfOff:
+        if(yes) {
+            lf_reader_save(app, app->dialog_kind == DialogLfOn);
+        } else {
+            show(app, ViewMenu);
+        }
+        break;
     }
 }
 
@@ -471,15 +510,36 @@ static void menu_callback(void* context, uint32_t index) {
         show(app, ViewText);
         break;
     case MenuOfficial:
+        /* the official Cap's GDO0 is G15: the 125 kHz UART reader goes off */
         cp0_cap_config_defaults(&app->edit, Cp0CapProfileOfficial);
         ask_save(app);
         break;
     case MenuNone:
         cp0_cap_config_defaults(&app->edit, Cp0CapProfileNone);
+        app->edit.lf_uart = cp0_cap_active()->lf_uart;
         ask_save(app);
         break;
     case MenuCustom:
         start_custom(app);
+        break;
+    case MenuLfReader:
+        if(cp0_cap_active()->lf_uart) {
+            show_dialog(
+                app,
+                DialogLfOff,
+                "125 kHz UART reader",
+                "Turn it off?\nPocketRF restarts.",
+                "Back",
+                "Turn off");
+        } else {
+            show_dialog(
+                app,
+                DialogLfOn,
+                "125 kHz UART reader",
+                "TX to G15, 3.3V only.\n5V boards (RDM6300)\nneed a divider.",
+                "Back",
+                "Enable");
+        }
         break;
     }
 }
@@ -539,6 +599,9 @@ static void menu_build(CapApp* app) {
     submenu_add_item(app->menu, "Official CC1101 Cap", MenuOfficial, menu_callback, app);
     submenu_add_item(app->menu, "Third-party Cap", MenuCustom, menu_callback, app);
     submenu_add_item(app->menu, "No Cap", MenuNone, menu_callback, app);
+    if(!app->setup) {
+        submenu_add_item(app->menu, "125 kHz UART reader", MenuLfReader, menu_callback, app);
+    }
     /* first start: the official Cap, what PocketRF always assumed */
     submenu_set_selected_item(app->menu, app->setup ? MenuOfficial : MenuStatus);
 }
