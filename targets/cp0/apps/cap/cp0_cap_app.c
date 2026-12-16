@@ -97,6 +97,7 @@ typedef struct {
     bool setup; /* first-start setup */
     bool result; /* show the check result, then leave */
     bool lf_form; /* the form shows the 125 kHz reader line */
+    uint32_t save_row; /* list index of "Check and save" in the form */
     CapView view;
     CapDialog dialog_kind;
     Cp0CapConfig edit; /* what the user is building */
@@ -423,7 +424,7 @@ static void form_enter(void* context, uint32_t index) {
     CapApp* app = context;
     if(app->lf_form) {
         if(index == 1) view_dispatcher_send_custom_event(app->dispatcher, EventLfSave);
-    } else if(index == ItemSave) {
+    } else if(index == app->save_row) {
         view_dispatcher_send_custom_event(app->dispatcher, EventFormSave);
     }
 }
@@ -505,6 +506,11 @@ static void form_build(CapApp* app) {
     add_values(app, Item5v, "5V output", on_off, 2, e->ext_5v);
     add_pin(app, ItemOtherCs, "Other CS", Cp0CapRoleOtherCs, true);
     add_pin(app, ItemIbutton, "iButton", Cp0CapRoleIbutton, true);
+    /* rows are not CapItem values (ItemLfRx is not in this form): count them */
+    app->save_row = 0;
+    for(int i = 0; i < ItemSave; i++) {
+        if(i != ItemLfRx) app->save_row++;
+    }
     variable_item_list_add(app->form, "Check and save", 0, NULL, app);
     variable_item_list_set_enter_callback(app->form, form_enter, app);
     variable_item_list_set_selected_item(app->form, 0);
