@@ -37,6 +37,7 @@ typedef enum {
     MenuCustom,
     MenuNone,
     MenuLfReader,
+    MenuNrf24Cc1101,
 } CapMenu;
 
 typedef enum {
@@ -71,6 +72,7 @@ typedef enum {
     ItemPower,
     ItemPowerLevel,
     Item5v,
+    ItemOtherCs,
     ItemIbutton,
     ItemLfRx, /* only in the 125 kHz reader form */
     ItemSave,
@@ -108,6 +110,15 @@ static const char* const on_off[] = {"Off", "On"};
 static const char* const antenna_names[] = {"None", "Official", "Custom"};
 static const char* const band_levels[] = {"0/0", "1/0", "0/1", "1/1"}; /* SW0/SW1 */
 static const char* const power_levels[] = {"Low", "High"};
+
+/* "G15/P14": the SoC line and its EXT header pin, so a Cap labelled for
+ * another board (Cardputer-Adv "G13" = C0 G14) can be matched by position. */
+static const char* pin_label(int8_t pin, char* buf, size_t size) {
+    const int ext = cp0_cap_ext_pin(pin);
+    if(ext <= 0) return cp0_cap_pin_name(pin);
+    snprintf(buf, size, "%s/P%d", cp0_cap_pin_name(pin), ext);
+    return buf;
+}
 
 static const char* radio_line(bool subghz, Cp0CapRadioResult r) {
     switch(r) {
@@ -158,21 +169,26 @@ static void status_text(CapApp* app) {
             furi_string_cat(t, "G22: NFC chip select\nuntil C0 restarts.\n");
         }
     }
+    char b1[16], b2[16];
     if(c->profile == Cp0CapProfileCustom) {
         furi_string_cat(t, "\nPINS\n");
+        furi_string_cat(t, "P = EXT pin\n");
         if(c->subghz) {
-            furi_string_cat_printf(t, "CC1101 CS: %s\n", cp0_cap_pin_name(c->subghz_cs));
-            furi_string_cat_printf(t, "GDO0: %s\n", cp0_cap_pin_name(c->subghz_gdo0));
+            furi_string_cat_printf(t, "CC1101 CS: %s\n", pin_label(c->subghz_cs, b1, sizeof(b1)));
+            furi_string_cat_printf(t, "GDO0: %s\n", pin_label(c->subghz_gdo0, b1, sizeof(b1)));
             if(c->antenna != Cp0CapAntennaNone) {
-                furi_string_cat_printf(t, "Switch SW0: %s\n", cp0_cap_pin_name(c->ant_sw0));
-                furi_string_cat_printf(t, "Switch SW1: %s\n", cp0_cap_pin_name(c->ant_sw1));
+                furi_string_cat_printf(t, "Switch SW0: %s\n", pin_label(c->ant_sw0, b1, sizeof(b1)));
+                furi_string_cat_printf(t, "Switch SW1: %s\n", pin_label(c->ant_sw1, b1, sizeof(b1)));
             }
         }
         if(c->nfc) {
-            furi_string_cat_printf(t, "NFC CS: %s\n", cp0_cap_pin_name(CP0_CAP_NFC_CS_LINE));
-            furi_string_cat_printf(t, "NFC IRQ: %s\n", cp0_cap_pin_name(c->nfc_irq));
+            furi_string_cat_printf(t, "NFC CS: %s\n", pin_label(CP0_CAP_NFC_CS_LINE, b1, sizeof(b1)));
+            furi_string_cat_printf(t, "NFC IRQ: %s\n", pin_label(c->nfc_irq, b1, sizeof(b1)));
         }
-        furi_string_cat_printf(t, "Power pin: %s\n", cp0_cap_pin_name(c->power_pin));
+        furi_string_cat_printf(t, "Power pin: %s\n", pin_label(c->power_pin, b1, sizeof(b1)));
+        if(c->other_cs >= 0) {
+            furi_string_cat_printf(t, "Other CS (high): %s\n", pin_label(c->other_cs, b2, sizeof(b2)));
+        }
         furi_string_cat(t, c->ext_5v ? "5V output: On\n" : "5V output: Off\n");
     }
     if(c->ibutton >= 0) furi_string_cat_printf(t, "iButton: %s\n", cp0_cap_pin_name(c->ibutton));
@@ -312,6 +328,8 @@ static int8_t* item_pin(CapApp* app, CapItem item) {
         return &app->edit.nfc_irq;
     case ItemPower:
         return &app->edit.power_pin;
+    case ItemOtherCs:
+        return &app->edit.other_cs;
     case ItemIbutton:
         return &app->edit.ibutton;
     case ItemLfRx:
@@ -331,7 +349,8 @@ static void item_changed(VariableItem* item) {
     int8_t* pin = item_pin(app, which);
     if(pin) {
         *pin = app->choices[which].lines[index];
-        variable_item_set_current_value_text(item, cp0_cap_pin_name(*pin));
+        char buf[16];
+        variable_item_set_current_value_text(item, pin_label(*pin, buf, sizeof(buf)));
         return;
     }
     switch(which) {
@@ -419,7 +438,8 @@ static VariableItem*
     *pin = c->lines[current];
     VariableItem* item = variable_item_list_add(app->form, label, c->count, item_changed, app);
     variable_item_set_current_value_index(item, current);
-    variable_item_set_current_value_text(item, cp0_cap_pin_name(*pin));
+    char buf[16];
+    variable_item_set_current_value_text(item, pin_label(*pin, buf, sizeof(buf)));
     app->items[which] = item;
     return item;
 }
@@ -470,6 +490,7 @@ static void form_build(CapApp* app) {
     add_pin(app, ItemPower, "Power pin", Cp0CapRolePower, true);
     add_values(app, ItemPowerLevel, "Power on =", power_levels, 2, e->power_active_high);
     add_values(app, Item5v, "5V output", on_off, 2, e->ext_5v);
+    add_pin(app, ItemOtherCs, "Other CS", Cp0CapRoleOtherCs, true);
     add_pin(app, ItemIbutton, "iButton", Cp0CapRoleIbutton, true);
     variable_item_list_add(app->form, "Check and save", 0, NULL, app);
     variable_item_list_set_enter_callback(app->form, form_enter, app);
@@ -574,6 +595,15 @@ static void menu_callback(void* context, uint32_t index) {
         lf_form_build(app);
         show(app, ViewForm);
         break;
+    case MenuNrf24Cc1101: {
+        /* a third-party preset: shown in the form, saved after the check */
+        const int8_t lf = cp0_cap_active()->lf_uart_rx;
+        cp0_cap_config_nrf24_cc1101(&app->edit);
+        app->edit.lf_uart_rx = lf;
+        form_build(app);
+        show(app, ViewForm);
+        break;
+    }
     }
 }
 
@@ -656,6 +686,7 @@ static void menu_build(CapApp* app) {
     if(!app->setup) submenu_add_item(app->menu, "Status", MenuStatus, menu_callback, app);
     submenu_add_item(app->menu, "Official CC1101 Cap", MenuOfficial, menu_callback, app);
     submenu_add_item(app->menu, "Third-party Cap", MenuCustom, menu_callback, app);
+    submenu_add_item(app->menu, "NRF24+CC1101 Cap", MenuNrf24Cc1101, menu_callback, app);
     submenu_add_item(app->menu, "No Cap", MenuNone, menu_callback, app);
     if(!app->setup) {
         submenu_add_item(app->menu, "125 kHz UART reader", MenuLfReader, menu_callback, app);

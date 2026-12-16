@@ -65,6 +65,10 @@ typedef struct Cp0CapConfig {
     uint8_t ant_band[Cp0CapBandCount]; /* bit 0: SW0 level, bit 1: SW1 level */
     bool nfc;
     int8_t nfc_irq;
+    /* Chip select of another chip on the Cap that shares the SPI bus but has
+     * no PocketRF driver (e.g. the nRF24L01 of an NRF24 + CC1101 Cap): held
+     * high for the whole run so that chip never answers on MISO. */
+    int8_t other_cs;
     int8_t ibutton; /* 1-Wire line or NONE */
     /* 125 kHz UART reader (RDM6300 style): the line its TX is wired to, or
      * CP0_CAP_PIN_NONE. Not part of the Cap: kept with every profile, and it
@@ -83,6 +87,7 @@ typedef enum {
     Cp0CapRoleIbutton,
     Cp0CapRolePower,
     Cp0CapRoleSubghzCs,
+    Cp0CapRoleOtherCs,
     Cp0CapRoleCount,
 } Cp0CapRole;
 
@@ -108,6 +113,15 @@ extern const int8_t cp0_cap_selectable_lines[];
 extern const size_t cp0_cap_selectable_lines_count;
 
 void cp0_cap_config_defaults(Cp0CapConfig* config, Cp0CapProfile profile);
+
+/** Third-party preset: an NRF24L01 + CC1101 Cap made for the Cardputer-Adv
+ *  EXT header (Adv labels CC1101 CS G15, GDO0 G13, nRF24 CSN G4, CE G3).
+ *  On the C0 that is CC1101 CS G15, GDO0 G14, nRF24 CSN G23 (held high),
+ *  CE G26 (left alone), powered from the 5 V output. */
+void cp0_cap_config_nrf24_cc1101(Cp0CapConfig* config);
+
+/** EXT header pin number of a line (1..14), or 0 when it has none. */
+int cp0_cap_ext_pin(int8_t line);
 
 /** Parse the file; false (and config = Unset defaults) when missing or broken. */
 bool cp0_cap_config_load_file(Cp0CapConfig* config, const char* path);

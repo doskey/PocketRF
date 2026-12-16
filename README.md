@@ -182,6 +182,27 @@ Software cannot measure voltages: check the wiring and the logic level of a
 third-party board before you power it. The result of the first check of a new
 configuration is shown after the restart and under **Status**.
 
+#### Caps made for the Cardputer-Adv
+
+Many third-party Caps are printed with the pin names of the ESP32-S3
+Cardputer-Adv. The EXT header has the same layout on the C0, so such a Cap
+fits, but its labels name other lines. The Cap Pins form shows each line with
+its EXT pin (`G14/P12` = G14 on EXT pin 12). Match by pin:
+
+| EXT pin | 1 | 3 | 5 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Cardputer-Adv label | G3 | G4 | G6 | G40 | G8 | G14 | G9 | G39 | G13 | G5 | G15 |
+| C0 line | G26 | G23 | G22 | G11 (SCK) | G2 (SDA) | G10 (MOSI) | G3 (SCL) | G9 (MISO) | G14 | G7 | G15 |
+
+Pins 2, 4 and 6 are 5 V in, GND and 5 V out on both.
+
+The common **NRF24L01 + CC1101** Cap (labels: CC1101 CS G15, GDO0 G13; nRF24
+CS G04, CE G03) has its own entry, **Settings → Cap Pins → NRF24+CC1101 Cap**:
+CC1101 CS G15, GDO0 G14, no antenna switch, 5 V output on, and the nRF24's
+chip select G23 held high (**Other CS**) so the nRF24 stays off the shared SPI
+bus. The nRF24 itself is not used by PocketRF. Choosing the official CC1101
+Cap for this board does not work: that profile selects the CC1101 on G7.
+
 With the official Cap, G26 (power) and the 5 V output are switched on at start
 and the NFC overlay is loaded. Both stay after exit: the LCD shares SPI0 and the Cap's 3.3 V rail, and dropping
 them leaves the panel colour-inverted or frozen. On exit the UART pin functions

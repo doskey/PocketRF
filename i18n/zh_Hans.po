@@ -10123,6 +10123,18 @@ msgstr "NFC 中断: %s"
 msgid "Power pin: %s"
 msgstr "电源管脚: %s"
 
+msgid "NRF24+CC1101 Cap"
+msgstr "NRF24+CC1101 Cap"
+
+msgid "Other CS"
+msgstr "其它片选"
+
+msgid "Other CS (high): %s"
+msgstr "其它片选(拉高): %s"
+
+msgid "P = EXT pin"
+msgstr "P = EXT 排针号"
+
 msgid "5V output: On"
 msgstr "5V 输出: 开"
 

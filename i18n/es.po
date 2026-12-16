@@ -12132,6 +12132,18 @@ msgstr "IRQ NFC: %s"
 msgid "Power pin: %s"
 msgstr "Pin energía: %s"
 
+msgid "NRF24+CC1101 Cap"
+msgstr "NRF24+CC1101 Cap"
+
+msgid "Other CS"
+msgstr "Otro CS"
+
+msgid "Other CS (high): %s"
+msgstr "Otro CS (alto): %s"
+
+msgid "P = EXT pin"
+msgstr "P = pin EXT"
+
 msgid "5V output: On"
 msgstr "Salida 5V: Sí"
 

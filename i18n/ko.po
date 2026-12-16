@@ -12123,6 +12123,18 @@ msgstr "NFC IRQ: %s"
 msgid "Power pin: %s"
 msgstr "전원 핀: %s"
 
+msgid "NRF24+CC1101 Cap"
+msgstr "NRF24+CC1101 Cap"
+
+msgid "Other CS"
+msgstr "기타 CS"
+
+msgid "Other CS (high): %s"
+msgstr "기타 CS(High): %s"
+
+msgid "P = EXT pin"
+msgstr "P = EXT 핀 번호"
+
 msgid "5V output: On"
 msgstr "5V 출력: 켜짐"
 

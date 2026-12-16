@@ -58,6 +58,7 @@ void cp0_cap_config_defaults(Cp0CapConfig* c, Cp0CapProfile profile) {
     c->ant_sw0 = CP0_CAP_PIN_NONE;
     c->ant_sw1 = CP0_CAP_PIN_NONE;
     c->nfc_irq = CP0_CAP_PIN_NONE;
+    c->other_cs = CP0_CAP_PIN_NONE;
     c->ibutton = CP0_CAP_PIN_NONE;
     c->lf_uart_rx = CP0_CAP_PIN_NONE;
     c->state = Cp0CapStateUnverified;
@@ -95,6 +96,29 @@ void cp0_cap_config_defaults(Cp0CapConfig* c, Cp0CapProfile profile) {
     case Cp0CapProfileUnset:
         break;
     }
+}
+
+void cp0_cap_config_nrf24_cc1101(Cp0CapConfig* c) {
+    cp0_cap_config_defaults(c, Cp0CapProfileCustom);
+    c->logic_3v3 = true; /* both chips are 3.3 V parts behind the board's regulator */
+    c->ext_5v = true; /* the board takes 5 V from the EXT 5V OUT pin */
+    c->subghz = true;
+    c->subghz_cs = 15; /* EXT pin 14 (Adv G15) */
+    c->subghz_gdo0 = 14; /* EXT pin 12 (Adv G13) */
+    c->antenna = Cp0CapAntennaNone; /* one 433 MHz antenna, no switch */
+    c->nfc = false;
+    c->nfc_irq = CP0_CAP_PIN_NONE;
+    c->other_cs = 23; /* nRF24 CSN, EXT pin 3 (Adv G4) */
+}
+
+/* EXT 2.54-14P header: BCM line -> pin (pins 2, 4, 6 are 5 V in, GND, 5 V out). */
+int cp0_cap_ext_pin(int8_t line) {
+    static const int8_t lines[] = {26, -1, 23, -1, 22, -1, 11, 2, 10, 3, 9, 14, 7, 15};
+    if(line < 0) return 0;
+    for(size_t i = 0; i < sizeof(lines); i++) {
+        if(lines[i] == line) return (int)i + 1;
+    }
+    return 0;
 }
 
 const char* cp0_cap_pin_name(int8_t pin) {
@@ -159,6 +183,8 @@ static int8_t config_role(const Cp0CapConfig* c, Cp0CapRole role) {
         return c->power_pin;
     case Cp0CapRoleSubghzCs:
         return c->subghz ? c->subghz_cs : CP0_CAP_PIN_NONE;
+    case Cp0CapRoleOtherCs:
+        return c->other_cs;
     default:
         return CP0_CAP_PIN_NONE;
     }
@@ -341,6 +367,7 @@ static bool parse_line(Cp0CapConfig* c, const char* key, const char* value, unsi
     }
     if(strcmp(key, "Nfc") == 0) return parse_bool(value, &c->nfc);
     if(strcmp(key, "Nfc_irq") == 0) return cp0_cap_pin_parse(value, &c->nfc_irq);
+    if(strcmp(key, "Other_cs") == 0) return cp0_cap_pin_parse(value, &c->other_cs);
     if(strcmp(key, "Ibutton_pin") == 0) return cp0_cap_pin_parse(value, &c->ibutton);
     if(strcmp(key, "Lf_uart_rx") == 0) return cp0_cap_pin_parse(value, &c->lf_uart_rx);
     if(strcmp(key, "State") == 0) {
@@ -417,6 +444,8 @@ bool cp0_cap_config_save_file(const Cp0CapConfig* c, const char* path) {
     }
     fprintf(f, "Nfc: %s\n", c->nfc ? "true" : "false");
     fprintf(f, "Nfc_irq: %s\n", cp0_cap_pin_name(c->nfc_irq));
+    fprintf(f, "# chip select of another SPI chip on the Cap, held high (deselected)\n");
+    fprintf(f, "Other_cs: %s\n", cp0_cap_pin_name(c->other_cs));
     fprintf(f, "Ibutton_pin: %s\n", cp0_cap_pin_name(c->ibutton));
     fprintf(f, "# 125 kHz UART reader: the line its TX (3.3 V) is wired to, or None\n");
     fprintf(f, "Lf_uart_rx: %s\n", cp0_cap_pin_name(c->lf_uart_rx));
