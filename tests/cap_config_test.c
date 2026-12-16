@@ -241,6 +241,40 @@ static void test_lf_uart(void) {
     CHECK(cp0_cap_config_load_file(&back, path) && back.lf_uart_rx == CP0_CAP_PIN_NONE);
 }
 
+/* NRF24 + CC1101 Cap made for the Cardputer-Adv EXT header */
+static void test_nrf24_cc1101(void) {
+    Cp0CapConfig c;
+    cp0_cap_config_nrf24_cc1101(&c);
+    CHECK(c.profile == Cp0CapProfileCustom && c.logic_3v3 && c.ext_5v);
+    CHECK(c.subghz && c.subghz_cs == 15 && c.subghz_gdo0 == 14 && !c.nfc);
+    CHECK(c.antenna == Cp0CapAntennaNone && c.power_pin == CP0_CAP_PIN_NONE);
+    CHECK(c.other_cs == 23);
+    CHECK(cp0_cap_config_check(&c).error == Cp0CapErrorNone);
+    CHECK(cp0_cap_config_lines(&c) == ((1ull << 14) | (1ull << 15) | (1ull << 23)));
+
+    /* the held-high chip select is a Cap line like the others */
+    Cp0CapConfig d = c;
+    d.other_cs = 15;
+    CHECK(cp0_cap_config_check(&d).error == Cp0CapErrorPinUsedTwice);
+    d.other_cs = 7; /* kernel CS of spidev0.1 */
+    CHECK(cp0_cap_config_check(&d).error == Cp0CapErrorPinNotAllowed);
+
+    char path[300];
+    snprintf(path, sizeof(path), "%s/nrf24.conf", data_root);
+    CHECK(cp0_cap_config_save_file(&c, path));
+    Cp0CapConfig back;
+    CHECK(cp0_cap_config_load_file(&back, path));
+    CHECK(back.other_cs == 23 && back.subghz_cs == 15 && back.subghz_gdo0 == 14 && back.ext_5v);
+
+    /* a preset ignores the line */
+    cp0_cap_config_defaults(&d, Cp0CapProfileOfficial);
+    CHECK(d.other_cs == CP0_CAP_PIN_NONE);
+
+    CHECK(cp0_cap_ext_pin(26) == 1 && cp0_cap_ext_pin(23) == 3 && cp0_cap_ext_pin(14) == 12);
+    CHECK(cp0_cap_ext_pin(15) == 14 && cp0_cap_ext_pin(7) == 13 && cp0_cap_ext_pin(5) == 0);
+    CHECK(cp0_cap_ext_pin(CP0_CAP_PIN_NONE) == 0);
+}
+
 int main(void) {
     snprintf(data_root, sizeof(data_root), "/tmp/cap_config_test.%d", (int)getpid());
     mkdir(data_root, 0755);
@@ -249,6 +283,7 @@ int main(void) {
     test_file();
     test_active();
     test_lf_uart();
+    test_nrf24_cc1101();
     char cmd[300];
     snprintf(cmd, sizeof(cmd), "rm -rf %s", data_root);
     if(system(cmd) != 0) {

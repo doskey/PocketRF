@@ -110,6 +110,19 @@ C0 没有 125 kHz 线圈，所以 125 kHz RFID 应用要通过外接读卡器工
 
 软件无法测量电压：给第三方板卡上电前，请自己确认接线和逻辑电平。新配置的首次检测结果会在重启后显示，也可以在 **状态** 里查看。
 
+#### 为 Cardputer-Adv 设计的 Cap
+
+很多第三方 Cap 上印的是 ESP32-S3 Cardputer-Adv 的管脚名。C0 的 EXT 排针排列相同，所以这类 Cap 能插上，但标签指的是另一组管脚。Cap 管脚表单里每个管脚都带 EXT 排针号（`G14/P12` = EXT 第 12 针上的 G14），按排针号对应：
+
+| EXT 排针 | 1 | 3 | 5 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Cardputer-Adv 标签 | G3 | G4 | G6 | G40 | G8 | G14 | G9 | G39 | G13 | G5 | G15 |
+| C0 管脚 | G26 | G23 | G22 | G11 (SCK) | G2 (SDA) | G10 (MOSI) | G3 (SCL) | G9 (MISO) | G14 | G7 | G15 |
+
+第 2、4、6 针在两者上都是 5 V 输入、GND、5 V 输出。
+
+常见的 **NRF24L01 + CC1101** Cap（标签：CC1101 CS G15、GDO0 G13；nRF24 CS G04、CE G03）有单独的选项 **设置 → Cap 管脚 → NRF24+CC1101 Cap**：CC1101 片选 G15、GDO0 G14、无天线开关、打开 5 V 输出，并把 nRF24 的片选 G23 一直拉高（**其它片选**），让 nRF24 不占用共享的 SPI 总线。PocketRF 本身不使用 nRF24。这块板子选“官方 CC1101 Cap”是不能用的：官方配置的 CC1101 片选在 G7。
+
 使用官方 Cap 时，启动会打开 G26（电源）和 5 V 输出，并加载 NFC 的设备树覆盖层。退出后两者都保持不变：屏幕和 Cap 共用 SPI0 和 3.3 V 电源，断开会让屏幕反色或卡住。退出时会恢复 UART 引脚功能，并按板子的屏幕固件重新发送屏幕反色设置（和 Cap 初始化之后一样）。Cap 不支持热插拔，请关机后再更换。没有 Cap 时，Sub-GHz 和 NFC 显示正常的"未连接模块"界面。
 
 ## 安装
@@ -241,7 +254,7 @@ Flipper 的字体只有 ASCII。它们画不了的 UTF-8 文字（文件名和�
 - 滚动码密钥库：Unleashed 自带的厂商密钥库（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全芯片的密钥加密的，C0 上无法解密，所以 KeeLoq 等滚动码遥控不显示厂商名，也不能用解出的密钥发送。明文的用户密钥库（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常读取。
 - iButton：Dallas 钥匙模拟以 1 ms 轮询响应复位，可能不稳定；读取和 Cyfral/Metakom 效果更好。
 - iButton 使用 设置 → Cap 管脚 里设定的管脚：没有 Cap 时为 G22（EXT 第 5 脚）。官方 Cap 用 G22 做 NFC 片选，所以装官方 Cap 时 iButton 关闭。
-- 125 kHz RFID 需要外接读卡器（见 [125 kHz RFID 读卡器](#125-khz-rfid-读卡器)）；读卡器驱动在 PC 上用模拟的 Chameleon 测过，欢迎反馈实机结果。
+- 125 kHz RFID 需要外接读卡器（见 [125 kHz RFID 读卡器](#125-khz-rfid-读卡器)）；已有用户在真实 C0 上用 USB 连接的 Chameleon Ultra 读出 EM4100 卡（[issue #33](https://github.com/doskey/PocketRF/issues/33)）；UART 读卡器驱动目前只用模拟信号测过。
 - USB 串口无法获取主机的波特率和 DTR（ACM gadget 的限制）。
 - 蓝牙：和 Flipper 上一样，蓝牙设置在离开蓝牙设置界面时生效。配对信息由 BlueZ 保存，不在 Flipper 的密钥文件里；没有射频测试模式。
 

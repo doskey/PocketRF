@@ -110,6 +110,19 @@ C0 沒有 125 kHz 線圈，所以 125 kHz RFID 應用要透過外接讀卡機工
 
 軟體無法測量電壓：給第三方板卡上電前，請自行確認接線和邏輯電平。新設定的首次檢測結果會在重新啟動後顯示，也可以在 **狀態** 裡查看。
 
+#### 為 Cardputer-Adv 設計的 Cap
+
+很多第三方 Cap 上印的是 ESP32-S3 Cardputer-Adv 的腳位名稱。C0 的 EXT 排針排列相同，所以這類 Cap 能插上，但標籤指的是另一組腳位。Cap 腳位表單裡每個腳位都帶 EXT 排針編號（`G14/P12` = EXT 第 12 針上的 G14），按排針編號對應：
+
+| EXT 排針 | 1 | 3 | 5 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Cardputer-Adv 標籤 | G3 | G4 | G6 | G40 | G8 | G14 | G9 | G39 | G13 | G5 | G15 |
+| C0 腳位 | G26 | G23 | G22 | G11 (SCK) | G2 (SDA) | G10 (MOSI) | G3 (SCL) | G9 (MISO) | G14 | G7 | G15 |
+
+第 2、4、6 針在兩者上都是 5 V 輸入、GND、5 V 輸出。
+
+常見的 **NRF24L01 + CC1101** Cap（標籤：CC1101 CS G15、GDO0 G13；nRF24 CS G04、CE G03）有單獨的選項 **設定 → Cap 腳位 → NRF24+CC1101 Cap**：CC1101 片選 G15、GDO0 G14、無天線開關、開啟 5 V 輸出，並把 nRF24 的片選 G23 一直拉高（**其他片選**），讓 nRF24 不佔用共用的 SPI 匯流排。PocketRF 本身不使用 nRF24。這塊板子選「官方 CC1101 Cap」是不能用的：官方設定的 CC1101 片選在 G7。
+
 使用官方 Cap 時，啟動會開啟 G26（電源）和 5 V 輸出，並載入 NFC 的裝置樹覆蓋層。退出後兩者都保持不變：螢幕和 Cap 共用 SPI0 和 3.3 V 電源，斷開會讓螢幕反色或卡住。退出時會恢復 UART 引腳功能，並按板子的螢幕韌體重新發送螢幕反色設定（和 Cap 初始化之後一樣）。Cap 不支援熱插拔，請關機後再更換。沒有 Cap 時，Sub-GHz 和 NFC 顯示正常的"未連線模組"介面。
 
 ## 安裝
@@ -241,7 +254,7 @@ Flipper 的字型只有 ASCII。它們畫不了的 UTF-8 文字（檔名和中�
 - 滾動碼金鑰庫：Unleashed 自帶的廠商金鑰庫（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全晶片的金鑰加密的，C0 上無法解密，所以 KeeLoq 等滾動碼遙控不顯示廠商名，也不能用解出的金鑰傳送。明文的使用者金鑰庫（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常讀取。
 - iButton：Dallas 鑰匙模擬以 1 ms 輪詢響應復位，可能不穩定；讀取和 Cyfral/Metakom 效果更好。
 - iButton 使用 設定 → Cap 腳位 裡設定的腳位：沒有 Cap 時為 G22（EXT 第 5 腳）。官方 Cap 用 G22 做 NFC 片選，所以裝官方 Cap 時 iButton 關閉。
-- 125 kHz RFID 需要外接讀卡機（見 [125 kHz RFID 讀卡機](#125-khz-rfid-讀卡機)）；讀卡機驅動在 PC 上用模擬的 Chameleon 測過，歡迎反饋實機結果。
+- 125 kHz RFID 需要外接讀卡機（見 [125 kHz RFID 讀卡機](#125-khz-rfid-讀卡機)）；已有使用者在真實 C0 上用 USB 連接的 Chameleon Ultra 讀出 EM4100 卡（[issue #33](https://github.com/doskey/PocketRF/issues/33)）；UART 讀卡機驅動目前只用模擬訊號測過。
 - USB 序列埠無法獲取主機的波特率和 DTR（ACM gadget 的限制）。
 - 藍牙：和 Flipper 上一樣，藍牙設定在離開藍牙設定介面時生效。配對資訊由 BlueZ 儲存，不在 Flipper 的金鑰檔案裡；沒有射頻測試模式。
 

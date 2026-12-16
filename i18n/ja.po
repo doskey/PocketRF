@@ -12124,6 +12124,36 @@ msgstr "NFC IRQ: %s"
 msgid "Power pin: %s"
 msgstr "電源ピン: %s"
 
+msgid "NRF24+CC1101 Cap"
+msgstr "NRF24+CC1101 Cap"
+
+msgid "Other CS"
+msgstr "他のCS"
+
+msgid "Other CS (high): %s"
+msgstr "他のCS(High): %s"
+
+msgid "P = EXT pin"
+msgstr "P = EXTピン番号"
+
+msgid "5V output on."
+msgstr "5V出力：オン。"
+
+msgid "No chip ID: check"
+msgstr "チップIDなし：確認"
+
+msgid "CS, MISO, power."
+msgstr "CS・MISO・電源。"
+
+msgid "Chip found, GDO0"
+msgstr "チップあり、GDO0"
+
+msgid "line not working."
+msgstr "ピンが無反応。"
+
+msgid "CC1101 ID: %02X %02X"
+msgstr ""
+
 msgid "5V output: On"
 msgstr "5V出力: オン"
 

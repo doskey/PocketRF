@@ -12106,6 +12106,36 @@ msgstr "NFC 中斷: %s"
 msgid "Power pin: %s"
 msgstr "電源腳位: %s"
 
+msgid "NRF24+CC1101 Cap"
+msgstr "NRF24+CC1101 Cap"
+
+msgid "Other CS"
+msgstr "其他片選"
+
+msgid "Other CS (high): %s"
+msgstr "其他片選(拉高): %s"
+
+msgid "P = EXT pin"
+msgstr "P = EXT 排針編號"
+
+msgid "5V output on."
+msgstr "5V 輸出：開。"
+
+msgid "No chip ID: check"
+msgstr "讀不到晶片 ID：檢查"
+
+msgid "CS, MISO, power."
+msgstr "片選、MISO、供電。"
+
+msgid "Chip found, GDO0"
+msgstr "找到晶片，但 GDO0"
+
+msgid "line not working."
+msgstr "腳位無訊號。"
+
+msgid "CC1101 ID: %02X %02X"
+msgstr ""
+
 msgid "5V output: On"
 msgstr "5V 輸出: 開"
 

@@ -12121,6 +12121,36 @@ msgstr "IRQ NFC: %s"
 msgid "Power pin: %s"
 msgstr "Пин питания: %s"
 
+msgid "NRF24+CC1101 Cap"
+msgstr "NRF24+CC1101 Cap"
+
+msgid "Other CS"
+msgstr "Другой CS"
+
+msgid "Other CS (high): %s"
+msgstr "Другой CS (выс.): %s"
+
+msgid "P = EXT pin"
+msgstr "P = пин EXT"
+
+msgid "5V output on."
+msgstr "Выход 5В: вкл."
+
+msgid "No chip ID: check"
+msgstr "Нет ID чипа: проверь"
+
+msgid "CS, MISO, power."
+msgstr "CS, MISO, питание."
+
+msgid "Chip found, GDO0"
+msgstr "Чип есть, GDO0"
+
+msgid "line not working."
+msgstr "не отвечает."
+
+msgid "CC1101 ID: %02X %02X"
+msgstr ""
+
 msgid "5V output: On"
 msgstr "Выход 5В: вкл."
 

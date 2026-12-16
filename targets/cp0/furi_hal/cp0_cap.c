@@ -204,6 +204,7 @@ static bool cap_uses_line(int line) {
 }
 
 static const GpioPin cap_power_pin = {.port = &cp0_gpio_chip_cap, .pin = Cp0CapRolePower};
+static const GpioPin cap_other_cs_pin = {.port = &cp0_gpio_chip_cap, .pin = Cp0CapRoleOtherCs};
 static bool ext_5v_switched;
 
 static void ext_5v_set(bool on) {
@@ -271,6 +272,10 @@ static void cap_power_on_custom(void) {
         cap_state = "pin conflict";
         return;
     }
+    /* Another chip on the shared SPI bus (nRF24 CSN): unless it is held
+     * high it may answer on MISO while the CC1101 is read. */
+    const int other_cs = cp0_cap_role_line(Cp0CapRoleOtherCs);
+    const bool other_cs_ok = line_may_drive(other_cs, true);
     if(cap_uses_line(14) || cap_uses_line(15)) {
         uart_pins_were_alt5 = access("/usr/bin/pinctrl", X_OK) == 0 && pins_are_alt5();
     }
@@ -284,6 +289,11 @@ static void cap_power_on_custom(void) {
     if(cap->ext_5v) {
         ext_5v_set(true);
         ext_5v_switched = true;
+    }
+    if(other_cs >= 0 && other_cs_ok) {
+        furi_hal_gpio_write(&cap_other_cs_pin, true);
+        furi_hal_gpio_init(&cap_other_cs_pin, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
+        furi_hal_gpio_write(&cap_other_cs_pin, true);
     }
     cp0_sleep_us(30000);
 
@@ -305,7 +315,8 @@ static void cap_power_on_custom(void) {
      * a wrongly wired output would show. Idle levels: CS high, switches low. */
     if(cap->subghz) {
         const int cs = cp0_cap_role_line(Cp0CapRoleSubghzCs);
-        bool ok = cs == CP0_CAP_SUBGHZ_KERNEL_CS_LINE || line_may_drive(cs, true);
+        bool ok = other_cs_ok;
+        ok = ok && (cs == CP0_CAP_SUBGHZ_KERNEL_CS_LINE || line_may_drive(cs, true));
         ok = ok && line_may_drive(cp0_cap_role_line(Cp0CapRoleAntSw0), false);
         ok = ok && line_may_drive(cp0_cap_role_line(Cp0CapRoleAntSw1), false);
         if(!ok) {
@@ -414,6 +425,8 @@ void cp0_cap_probe_finish(bool subghz_ok, bool nfc_ok) {
         /* (a no-op when the power line was refused: it was never requested) */
         furi_hal_gpio_write(&cap_power_pin, !cap->power_active_high);
         if(ext_5v_switched) ext_5v_set(false);
+        /* don't feed the unpowered board through its chip select */
+        furi_hal_gpio_init(&cap_other_cs_pin, GpioModeInput, GpioPullNo, GpioSpeedLow);
         cap_state = "off (check failed)";
         FURI_LOG_W(TAG, "no Cap chip answered: Cap switched off");
     }
@@ -429,6 +442,13 @@ void cp0_cap_probe_finish(bool subghz_ok, bool nfc_ok) {
         if(!cp0_cap_config_save_file(&saved, path)) FURI_LOG_W(TAG, "could not save the Cap check result");
     }
     probe_marker_set(false);
+}
+
+void cp0_cap_subghz_test(Cp0CapSubghzStep step, bool id_read, uint8_t part, uint8_t version) {
+    report.subghz_step = (uint8_t)step;
+    report.subghz_id_read = id_read;
+    report.subghz_part = part;
+    report.subghz_version = version;
 }
 
 const Cp0CapReport* cp0_cap_report(void) {
