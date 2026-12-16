@@ -254,7 +254,7 @@ Flipper 的字型只有 ASCII。它們畫不了的 UTF-8 文字（檔名和中�
 - 滾動碼金鑰庫：Unleashed 自帶的廠商金鑰庫（`subghz/assets/keeloq_mfcodes`、`nice_flor_s`、`alutech_at_4n` 等）是用 Flipper 安全晶片的金鑰加密的，C0 上無法解密，所以 KeeLoq 等滾動碼遙控不顯示廠商名，也不能用解出的金鑰傳送。明文的使用者金鑰庫（`subghz/assets/keeloq_mfcodes_user`，Flipper 格式，`Encryption: 0`）可以正常讀取。
 - iButton：Dallas 鑰匙模擬以 1 ms 輪詢響應復位，可能不穩定；讀取和 Cyfral/Metakom 效果更好。
 - iButton 使用 設定 → Cap 腳位 裡設定的腳位：沒有 Cap 時為 G22（EXT 第 5 腳）。官方 Cap 用 G22 做 NFC 片選，所以裝官方 Cap 時 iButton 關閉。
-- 125 kHz RFID 需要外接讀卡機（見 [125 kHz RFID 讀卡機](#125-khz-rfid-讀卡機)）；讀卡機驅動在 PC 上用模擬的 Chameleon 測過，歡迎反饋實機結果。
+- 125 kHz RFID 需要外接讀卡機（見 [125 kHz RFID 讀卡機](#125-khz-rfid-讀卡機)）；已有使用者在真實 C0 上用 USB 連接的 Chameleon Ultra 讀出 EM4100 卡（[issue #33](https://github.com/doskey/PocketRF/issues/33)）；UART 讀卡機驅動目前只用模擬訊號測過。
 - USB 序列埠無法獲取主機的波特率和 DTR（ACM gadget 的限制）。
 - 藍牙：和 Flipper 上一樣，藍牙設定在離開藍牙設定介面時生效。配對資訊由 BlueZ 儲存，不在 Flipper 的金鑰檔案裡；沒有射頻測試模式。
 

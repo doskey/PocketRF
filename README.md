@@ -450,8 +450,9 @@ Known limits:
 - iButton uses the line set in Settings → Cap Pins: G22 (EXT pin 5) without
   a Cap. With the official Cap G22 is the NFC chip select, so iButton is off.
 - 125 kHz RFID needs an external reader (see
-  [125 kHz RFID readers](#125-khz-rfid-readers)); the reader drivers are tested
-  against a simulated Chameleon on a PC, reports from real hardware are welcome.
+  [125 kHz RFID readers](#125-khz-rfid-readers)). A Chameleon Ultra on USB
+  reads EM4100 tags on a real C0 ([issue #33](https://github.com/doskey/PocketRF/issues/33));
+  the UART reader driver is only tested against simulated signals so far.
 - USB serial cannot see the host's baud rate or DTR (ACM gadget limit).
 - Bluetooth: as on the Flipper, the Bluetooth setting takes effect when you
   leave the Bluetooth settings screen. Bonds are stored by BlueZ, not in the Flipper key file; radio
