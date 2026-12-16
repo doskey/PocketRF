@@ -12136,6 +12136,9 @@ msgstr "他のCS(High): %s"
 msgid "P = EXT pin"
 msgstr "P = EXTピン番号"
 
+msgid "5V output on."
+msgstr "5V出力：オン。"
+
 msgid "No chip ID: check"
 msgstr "チップIDなし：確認"
 

@@ -613,8 +613,17 @@ static void menu_callback(void* context, uint32_t index) {
         const int8_t lf = cp0_cap_active()->lf_uart_rx;
         cp0_cap_config_nrf24_cc1101(&app->edit);
         app->edit.lf_uart_rx = lf;
+        /* a fixed wiring: save right away (the form stays reachable under
+         * Third-party Cap). A long form with Save at the bottom was left
+         * without saving by the first tester. */
         form_build(app);
-        show(app, ViewForm);
+        show_dialog(
+            app,
+            DialogSave,
+            "NRF24+CC1101 Cap",
+            "CS G15, GDO0 G14\n5V output on.\nSave and restart?",
+            "Back",
+            "Save");
         break;
     }
     }

@@ -12118,6 +12118,9 @@ msgstr "其他片選(拉高): %s"
 msgid "P = EXT pin"
 msgstr "P = EXT 排針編號"
 
+msgid "5V output on."
+msgstr "5V 輸出：開。"
+
 msgid "No chip ID: check"
 msgstr "讀不到晶片 ID：檢查"
 

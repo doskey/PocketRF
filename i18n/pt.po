@@ -12145,6 +12145,9 @@ msgstr "Outro CS (alto): %s"
 msgid "P = EXT pin"
 msgstr "P = pino EXT"
 
+msgid "5V output on."
+msgstr "Saída 5V: lig."
+
 msgid "No chip ID: check"
 msgstr "Sem ID do chip: veja"
 
