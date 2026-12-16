@@ -444,6 +444,13 @@ void cp0_cap_probe_finish(bool subghz_ok, bool nfc_ok) {
     probe_marker_set(false);
 }
 
+void cp0_cap_subghz_test(Cp0CapSubghzStep step, bool id_read, uint8_t part, uint8_t version) {
+    report.subghz_step = (uint8_t)step;
+    report.subghz_id_read = id_read;
+    report.subghz_part = part;
+    report.subghz_version = version;
+}
+
 const Cp0CapReport* cp0_cap_report(void) {
     return &report;
 }

@@ -21,6 +21,7 @@
 
 #include <cp0_gpio_ext.h>
 #include <cp0_cap_config.h>
+#include <cp0_cap.h>
 #include <cp0_gpio.h>
 #include <cp0_platform.h>
 #include <cp0_pulse.h>
@@ -145,6 +146,19 @@ void furi_hal_subghz_init(void) {
         cc1101_reset(&furi_hal_spi_bus_handle_subghz);
         cc1101_write_reg(&furi_hal_spi_bus_handle_subghz, CC1101_IOCFG0, CC1101IocfgHighImpedance);
 
+        /* PocketRF: the part and version registers prove a CC1101 answers on
+         * SPI with this chip select; GDO0 toggling then proves the GDO0 line.
+         * Only then are the antenna switch lines driven. Reading the ID first
+         * tells a wrong chip select (or a busy MISO) from a wrong GDO0 line. */
+        uint8_t partnumber = cc1101_get_partnumber(&furi_hal_spi_bus_handle_subghz);
+        uint8_t version = cc1101_get_version(&furi_hal_spi_bus_handle_subghz);
+        FURI_LOG_I(TAG, "CC1101 part 0x%02X version 0x%02X", partnumber, version);
+        if(partnumber != 0x00 || version == 0x00 || version == 0xFF) {
+            FURI_LOG_E(TAG, "Not a CC1101 (check chip select and MISO)");
+            cp0_cap_subghz_test(Cp0CapSubghzStepId, true, partnumber, version);
+            break;
+        }
+
         // Prepare GD0 for power on self test
         furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeInput, GpioPullNo, GpioSpeedLow);
 
@@ -156,6 +170,8 @@ void furi_hal_subghz_init(void) {
             ;
 
         if(furi_hal_gpio_read(&gpio_cc1101_g0) != false) {
+            FURI_LOG_E(TAG, "GDO0 did not go low");
+            cp0_cap_subghz_test(Cp0CapSubghzStepGdo0Low, true, partnumber, version);
             break;
         }
 
@@ -168,6 +184,8 @@ void furi_hal_subghz_init(void) {
             ;
 
         if(furi_hal_gpio_read(&gpio_cc1101_g0) != true) {
+            FURI_LOG_E(TAG, "GDO0 did not go high");
+            cp0_cap_subghz_test(Cp0CapSubghzStepGdo0High, true, partnumber, version);
             break;
         }
 
@@ -175,16 +193,6 @@ void furi_hal_subghz_init(void) {
         cc1101_write_reg(&furi_hal_spi_bus_handle_subghz, CC1101_IOCFG0, CC1101IocfgHighImpedance);
         furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeAnalog, GpioPullNo, GpioSpeedLow);
 
-        /* PocketRF: GDO0 toggling proves a chip answers on these lines; the
-         * part and version registers prove it is a CC1101. Only then are the
-         * antenna switch lines driven. */
-        uint8_t partnumber = cc1101_get_partnumber(&furi_hal_spi_bus_handle_subghz);
-        uint8_t version = cc1101_get_version(&furi_hal_spi_bus_handle_subghz);
-        FURI_LOG_I(TAG, "CC1101 part 0x%02X version 0x%02X", partnumber, version);
-        if(partnumber != 0x00 || version == 0x00 || version == 0xFF) {
-            FURI_LOG_E(TAG, "Not a CC1101");
-            break;
-        }
 
         // RF switches
         furi_hal_subghz_switches_init();
@@ -193,6 +201,7 @@ void furi_hal_subghz_init(void) {
         cc1101_shutdown(&furi_hal_spi_bus_handle_subghz);
 
         furi_hal_subghz.state = SubGhzStateIdle;
+        cp0_cap_subghz_test(Cp0CapSubghzStepDone, true, partnumber, version);
     } while(false);
 
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);

@@ -12135,6 +12135,21 @@ msgstr "기타 CS(High): %s"
 msgid "P = EXT pin"
 msgstr "P = EXT 핀 번호"
 
+msgid "No chip ID: check"
+msgstr "칩 ID 없음: 확인"
+
+msgid "CS, MISO, power."
+msgstr "CS, MISO, 전원."
+
+msgid "Chip found, GDO0"
+msgstr "칩 있음, GDO0"
+
+msgid "line not working."
+msgstr "핀 신호 없음."
+
+msgid "CC1101 ID: %02X %02X"
+msgstr ""
+
 msgid "5V output: On"
 msgstr "5V 출력: 켜짐"
 

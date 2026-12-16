@@ -12133,6 +12133,21 @@ msgstr "Другой CS (выс.): %s"
 msgid "P = EXT pin"
 msgstr "P = пин EXT"
 
+msgid "No chip ID: check"
+msgstr "Нет ID чипа: проверь"
+
+msgid "CS, MISO, power."
+msgstr "CS, MISO, питание."
+
+msgid "Chip found, GDO0"
+msgstr "Чип есть, GDO0"
+
+msgid "line not working."
+msgstr "не отвечает."
+
+msgid "CC1101 ID: %02X %02X"
+msgstr ""
+
 msgid "5V output: On"
 msgstr "Выход 5В: вкл."
 

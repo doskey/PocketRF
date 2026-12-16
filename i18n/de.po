@@ -12140,6 +12140,21 @@ msgstr "Andere CS (high): %s"
 msgid "P = EXT pin"
 msgstr "P = EXT-Pin"
 
+msgid "No chip ID: check"
+msgstr "Keine Chip-ID: prüfe"
+
+msgid "CS, MISO, power."
+msgstr "CS, MISO, Strom."
+
+msgid "Chip found, GDO0"
+msgstr "Chip da, GDO0"
+
+msgid "line not working."
+msgstr "reagiert nicht."
+
+msgid "CC1101 ID: %02X %02X"
+msgstr ""
+
 msgid "5V output: On"
 msgstr "5V-Ausgang: An"
 

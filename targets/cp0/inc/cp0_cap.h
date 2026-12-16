@@ -52,7 +52,23 @@ typedef struct {
     int8_t held_pin; /* a line the board holds the other way, or -1 */
     bool held_high; /* the level it is held at */
     bool held_busy; /* held_pin is owned by another driver (e.g. the NFC overlay) */
+    /* CC1101 self test (furi_hal_subghz_init), for the Status page */
+    uint8_t subghz_step; /* Cp0CapSubghzStep where it stopped */
+    bool subghz_id_read; /* part/version below were read */
+    uint8_t subghz_part;
+    uint8_t subghz_version;
 } Cp0CapReport;
+
+typedef enum {
+    Cp0CapSubghzStepNone, /* not run */
+    Cp0CapSubghzStepId, /* part/version do not match a CC1101: SPI or chip select */
+    Cp0CapSubghzStepGdo0Low, /* GDO0 line never went low */
+    Cp0CapSubghzStepGdo0High, /* GDO0 line never went high */
+    Cp0CapSubghzStepDone, /* passed */
+} Cp0CapSubghzStep;
+
+/** Record the CC1101 self test result (furi_hal_subghz.c). */
+void cp0_cap_subghz_test(Cp0CapSubghzStep step, bool id_read, uint8_t part, uint8_t version);
 
 const Cp0CapReport* cp0_cap_report(void);
 

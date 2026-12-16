@@ -157,6 +157,19 @@ static void status_text(CapApp* app) {
             furi_string_cat(t, "Last check stopped.\nCap left off.\n");
         }
         furi_string_cat_printf(t, "%s\n%s\n", radio_line(true, r->subghz), radio_line(false, r->nfc));
+        if(r->subghz == Cp0CapRadioFailed) {
+            if(r->subghz_id_read) {
+                furi_string_cat_printf(
+                    t, "CC1101 ID: %02X %02X\n", r->subghz_part, r->subghz_version);
+            }
+            if(r->subghz_step == Cp0CapSubghzStepId) {
+                furi_string_cat(t, "No chip ID: check\nCS, MISO, power.\n");
+            } else if(
+                r->subghz_step == Cp0CapSubghzStepGdo0Low ||
+                r->subghz_step == Cp0CapSubghzStepGdo0High) {
+                furi_string_cat(t, "Chip found, GDO0\nline not working.\n");
+            }
+        }
         if(r->held_pin >= 0) {
             furi_string_cat_printf(
                 t,
