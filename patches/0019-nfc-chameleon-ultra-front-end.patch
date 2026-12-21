@@ -1,3 +1,85 @@
+diff --git a/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c b/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c
+index 389ea18..0d4eade 100644
+--- a/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c
++++ b/applications/main/nfc/helpers/protocol_support/mf_classic/mf_classic_extra_scenes.c
+@@ -1,4 +1,5 @@
+ #include "mf_classic_extra_scenes.h"
++#include <cp0_nfc.h>
+ 
+ #include "nfc/nfc_app_i.h"
+ #include <bit_lib/bit_lib.h>
+@@ -659,15 +660,46 @@ static void mf_classic_scene_detect_reader_on_enter(NfcApp* instance) {
+         nfc_device_get_data(instance->nfc_device, NfcProtocolMfClassic));
+     nfc_listener_start(instance->listener, mf_classic_scene_detect_listener_callback, instance);
+ 
++    // CardputerZero: the Chameleon logs the reader's auth attempts itself; poll
++    // its log on a repeating timer and feed the mfkey32 solver.
++    if(furi_hal_nfc_is_chameleon()) {
++        instance->detect_reader_cu_index = 0;
++        furi_timer_free(instance->timer);
++        instance->timer =
++            furi_timer_alloc(mf_classic_scene_timer_callback, FuriTimerTypePeriodic, instance);
++        furi_timer_start(instance->timer, 300);
++    }
++
+     view_dispatcher_switch_to_view(instance->view_dispatcher, NfcViewDetectReader);
+ }
+ 
++static void mf_classic_scene_detect_reader_cu_poll(NfcApp* instance) {
++    Cp0NfcCuAuthLog logs[8];
++    uint32_t count = cp0_nfc_cu_detection_count();
++    while(instance->detect_reader_cu_index < count) {
++        size_t got = cp0_nfc_cu_detection_poll(
++            instance->detect_reader_cu_index, logs, COUNT_OF(logs));
++        if(got == 0) break;
++        for(size_t i = 0; i < got; i++) {
++            MfClassicAuthContext auth = {0};
++            auth.block_num = logs[i].block;
++            auth.key_type = logs[i].key_b ? MfClassicKeyTypeB : MfClassicKeyTypeA;
++            memcpy(auth.nt.data, logs[i].nt, 4);
++            memcpy(auth.nr.data, logs[i].nr, 4);
++            memcpy(auth.ar.data, logs[i].ar, 4);
++            mfkey32_logger_add_nonce(instance->mfkey32_logger, &auth);
++        }
++        instance->detect_reader_cu_index += got;
++        view_dispatcher_send_custom_event(instance->view_dispatcher, NfcCustomEventWorkerUpdate);
++    }
++}
++
+ static bool mf_classic_scene_detect_reader_on_event(NfcApp* instance, SceneManagerEvent event) {
+     bool consumed = false;
+ 
+     if(event.type == SceneManagerEventTypeCustom) {
+         if(event.event == NfcCustomEventWorkerUpdate) {
+-            furi_timer_stop(instance->timer);
++            if(!furi_hal_nfc_is_chameleon()) furi_timer_stop(instance->timer);
+             notification_message(instance->notifications, &sequence_blink_start_cyan);
+ 
+             size_t nonces_pairs = 2 * mfkey32_logger_get_params_num(instance->mfkey32_logger);
+@@ -683,14 +715,19 @@ static bool mf_classic_scene_detect_reader_on_event(NfcApp* instance, SceneManag
+                 nfc_blink_stop(instance);
+                 notification_message(instance->notifications, &sequence_single_vibro);
+                 notification_message(instance->notifications, &sequence_set_green_255);
+-            } else {
++            } else if(!furi_hal_nfc_is_chameleon()) {
+                 furi_timer_start(instance->timer, NFC_SCENE_DETECT_READER_WAIT_NONCES_TIMEOUT_MS);
+             }
+             consumed = true;
+         } else if(event.event == NfcCustomEventTimerExpired) {
+-            detect_reader_set_state(instance->detect_reader, DetectReaderStateReaderLost);
+-            nfc_blink_stop(instance);
+-            notification_message(instance->notifications, &sequence_detect_reader);
++            if(furi_hal_nfc_is_chameleon()) {
++                mf_classic_scene_detect_reader_cu_poll(instance);
++                consumed = true;
++            } else {
++                detect_reader_set_state(instance->detect_reader, DetectReaderStateReaderLost);
++                nfc_blink_stop(instance);
++                notification_message(instance->notifications, &sequence_detect_reader);
++            }
+         } else if(event.event == NfcCustomEventViewExit) {
+             if(instance->listener) {
+                 nfc_listener_stop(instance->listener);
 diff --git a/applications/main/nfc/nfc_app.c b/applications/main/nfc/nfc_app.c
 index 83945c1..49c2d7a 100644
 --- a/applications/main/nfc/nfc_app.c
@@ -43,6 +125,18 @@ index 83945c1..49c2d7a 100644
      if(furi_hal_nfc_is_hal_ready() != FuriHalNfcErrorNone) {
          // No connection to the chip, show an error screen
          DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
+diff --git a/applications/main/nfc/nfc_app_i.h b/applications/main/nfc/nfc_app_i.h
+index b888c87..6f187f7 100644
+--- a/applications/main/nfc/nfc_app_i.h
++++ b/applications/main/nfc/nfc_app_i.h
+@@ -241,6 +241,7 @@ struct NfcApp {
+     /** @brief UL-C key restore, live only while that scene is on screen. */
+     MfUltralightCRestoreContext* mf_ultralight_c_restore_context;
+     Mfkey32Logger* mfkey32_logger;
++    uint32_t detect_reader_cu_index; /* CardputerZero: Chameleon auth-log cursor */
+     NfcKeyDictType key_dict_type; /**< Which user key dictionary the key scenes act on. */
+     MfClassicKeyCache* mfc_key_cache;
+     CompositeApiResolver* api_resolver;
 diff --git a/lib/nfc/nfc_listener.c b/lib/nfc/nfc_listener.c
 index 4f711d6..a524e5b 100644
 --- a/lib/nfc/nfc_listener.c

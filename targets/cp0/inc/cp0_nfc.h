@@ -143,6 +143,21 @@ typedef struct {
     const uint8_t* signature; /* NTAG/UL READ_SIG (32 bytes) or NULL */
 } Cp0NfcCuEmu;
 
+typedef struct {
+    uint8_t block;
+    bool key_b;
+    bool is_nested;
+    uint8_t uid[4]; /* the card's cuid, big-endian */
+    uint8_t nt[4];
+    uint8_t nr[4];
+    uint8_t ar[4];
+} Cp0NfcCuAuthLog;
+
+/** MFKey32: number of reader auth attempts the Chameleon has logged while
+ *  emulating a Classic card, and the entries from `from_index` on. */
+uint32_t cp0_nfc_cu_detection_count(void);
+size_t cp0_nfc_cu_detection_poll(uint32_t from_index, Cp0NfcCuAuthLog* out, size_t out_max);
+
 bool cp0_nfc_cu_emulate_start(const Cp0NfcCuEmu* card);
 void cp0_nfc_cu_emulate_stop(void);
 bool cp0_nfc_cu_emulating(void);

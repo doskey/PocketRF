@@ -264,7 +264,7 @@ endif()
 execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/gen_apps.py
         --upstream ${UP} --appdir ${UP}/applications --appdir ${CP0}/apps
-        "--apps=${POCKETRF_APPS},cp0_help,cp0_language,cp0_cap" "--skip=${POCKETRF_SKIP_APPS}" --out ${GEN}
+        "--apps=${POCKETRF_APPS},cp0_help,cp0_language,cp0_cap,cp0_chameleon" "--skip=${POCKETRF_SKIP_APPS}" --out ${GEN}
     RESULT_VARIABLE GEN_RESULT)
 if(NOT GEN_RESULT EQUAL 0)
     message(FATAL_ERROR "gen_apps.py failed")

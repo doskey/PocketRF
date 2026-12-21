@@ -49,6 +49,7 @@ state = {
     # slot 8 (index 7) holds the user's own MIFARE 1K; slot 3 is active
     "slots": [{"hf_type": 0, "hf_enabled": False} for _ in range(8)],
     "anticoll": None,
+    "detection": False,
 }
 state["slots"][7] = {"hf_type": 1001, "hf_enabled": True}
 state["slots"][2] = {"hf_type": 1100, "hf_enabled": True}
@@ -191,6 +192,20 @@ def handle(cmd, data):
             s[data[0]].update(hf_type=0, hf_enabled=False)
             flash.pop(data[0], None)
         return SUCCESS, b""
+    if cmd == 4004:  # MF1_SET_DETECTION_ENABLE
+        state["detection"] = bool(data[0])
+        return SUCCESS, b""
+    if cmd == 4005:  # MF1_GET_DETECTION_COUNT
+        return SUCCESS, struct.pack("!I", 2 if state["detection"] else 0)
+    if cmd == 4006:  # MF1_GET_DETECTION_LOG
+        start = struct.unpack("!I", data[0:4])[0]
+        logs = [
+            bytes([4, 0]) + bytes.fromhex("a1b2c3d4") + bytes.fromhex("11223344")
+            + bytes.fromhex("55667788") + bytes.fromhex("99aabbcc"),
+            bytes([4, 1]) + bytes.fromhex("a1b2c3d4") + bytes.fromhex("22334455")
+            + bytes.fromhex("66778899") + bytes.fromhex("aabbccdd"),
+        ]
+        return SUCCESS, b"".join(logs[start:])
     if cmd in (4000, 4022, 4001, 4011, 4013, 4017, 4024, 4026):
         ram["data"] = f"pocketrf-{cmd}-{data.hex()[:16]}"
         if cmd == 4001:
@@ -246,5 +261,6 @@ while True:
 
 state["flash"] = flash
 state["mf_block_4"] = mf_blocks[4].hex()
+state["detection_final"] = state["detection"]
 with open(state_path, "w") as f:
     json.dump(state, f)

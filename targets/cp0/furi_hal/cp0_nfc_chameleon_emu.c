@@ -24,6 +24,8 @@
 #define CU_CMD_MF1_WRITE_EMU_BLOCK_DATA    4000
 #define CU_CMD_HF14A_SET_ANTI_COLL_DATA    4001
 #define CU_CMD_MF1_SET_DETECTION_ENABLE    4004
+#define CU_CMD_MF1_GET_DETECTION_COUNT     4005
+#define CU_CMD_MF1_GET_DETECTION_LOG       4006
 #define CU_CMD_MF1_SET_GEN1A_MODE          4011
 #define CU_CMD_MF1_SET_GEN2_MODE           4013
 #define CU_CMD_MF1_SET_WRITE_MODE          4017
@@ -154,6 +156,11 @@ bool cp0_nfc_cu_emulate_start(const Cp0NfcCuEmu* card) {
     bool ok = cmd_ok(CHAMELEON_CMD_SET_ACTIVE_SLOT, &slot, 1) &&
               cmd_ok(CHAMELEON_CMD_SET_SLOT_TAG_TYPE, type, sizeof(type));
     if(ok) ok = card->is_mf1 ? load_mf1(card) : load_mf0(card);
+    /* log the reader's auth attempts (MFKey32); harmless for plain Emulate */
+    if(ok && card->is_mf1) {
+        const uint8_t on = 1;
+        cmd_ok(CU_CMD_MF1_SET_DETECTION_ENABLE, &on, 1);
+    }
     if(ok) {
         uint8_t anticoll[1 + 10 + 2 + 1 + 1];
         size_t n = 0;
@@ -199,4 +206,55 @@ bool cp0_nfc_cu_emulating(void) {
 void cp0_nfc_cu_release(void) {
     cp0_nfc_cu_emulate_stop();
     cp0_lf_release();
+}
+
+/* ---- MFKey32: the reader's logged auth attempts ----
+ *
+ * While the Chameleon emulates a Classic card it records each reader
+ * authentication (block, key type, UID, nt, nr, ar). cp0_nfc_cu_detection_poll
+ * hands the new ones to the caller, which feeds the mfkey32 solver. */
+
+uint32_t cp0_nfc_cu_detection_count(void) {
+    uint8_t buf[8];
+    size_t n = sizeof(buf);
+    uint16_t status = 0;
+    if(!cp0_chameleon_cmd(CU_CMD_MF1_GET_DETECTION_COUNT, NULL, 0, &status, buf, &n, CU_TIMEOUT_MS) ||
+       status != CHAMELEON_STATUS_SUCCESS || n < 4) {
+        return 0;
+    }
+    return ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | buf[3];
+}
+
+size_t cp0_nfc_cu_detection_poll(
+    uint32_t from_index,
+    Cp0NfcCuAuthLog* out,
+    size_t out_max) {
+    if(out_max == 0) return 0;
+    uint8_t idx[4] = {
+        (uint8_t)(from_index >> 24),
+        (uint8_t)(from_index >> 16),
+        (uint8_t)(from_index >> 8),
+        (uint8_t)from_index};
+    /* each log entry is 18 bytes: block, bitfield, uid[4], nt[4], nr[4], ar[4] */
+    uint8_t buf[18 * 16];
+    size_t n = sizeof(buf);
+    uint16_t status = 0;
+    if(!cp0_chameleon_cmd(
+           CU_CMD_MF1_GET_DETECTION_LOG, idx, sizeof(idx), &status, buf, &n, CU_TIMEOUT_MS) ||
+       status != CHAMELEON_STATUS_SUCCESS) {
+        return 0;
+    }
+    size_t count = 0;
+    for(size_t off = 0; off + 18 <= n && count < out_max; off += 18) {
+        const uint8_t* e = &buf[off];
+        Cp0NfcCuAuthLog* log = &out[count++];
+        log->block = e[0];
+        log->key_b = (e[1] & 0x01) != 0;
+        log->is_nested = (e[1] & 0x02) != 0;
+        memcpy(log->uid, &e[2], 4);
+        memcpy(log->nt, &e[6], 4);
+        memcpy(log->nr, &e[10], 4);
+        memcpy(log->ar, &e[14], 4);
+    }
+    return count;
 }

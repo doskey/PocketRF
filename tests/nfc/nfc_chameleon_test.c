@@ -138,6 +138,15 @@ int main(int argc, char** argv) {
     };
     CHECK(cp0_nfc_cu_emulate_start(&mfc));
     CHECK(cp0_nfc_cu_emulating());
+    /* MFKey32: the reader's logged auth attempts (block 4, key A then B) */
+    CHECK(cp0_nfc_cu_detection_count() == 2);
+    Cp0NfcCuAuthLog logs[4];
+    size_t got = cp0_nfc_cu_detection_poll(0, logs, 4);
+    CHECK(got == 2);
+    CHECK(logs[0].block == 4 && !logs[0].key_b && logs[0].nt[0] == 0x11);
+    CHECK(logs[1].key_b && logs[1].ar[3] == 0xDD);
+    got = cp0_nfc_cu_detection_poll(1, logs, 4);
+    CHECK(got == 1 && logs[0].key_b);
     cp0_nfc_cu_emulate_stop();
     CHECK(!cp0_nfc_cu_emulating());
 
