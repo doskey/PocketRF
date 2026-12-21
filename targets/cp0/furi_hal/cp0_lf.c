@@ -5,6 +5,7 @@
  * never block in read(); it polls and yields with furi_delay_ms instead. */
 #include <cp0_lf.h>
 #include <cp0_lf_chameleon.h>
+#include <cp0_chameleon.h>
 #include <cp0_cap_config.h>
 #include <furi.h>
 
@@ -110,7 +111,7 @@ static bool find_chameleon(char* tty, size_t tty_size) {
 /* ---- Chameleon protocol ---- */
 
 static bool chameleon_send(uint16_t cmd, const uint8_t* data, uint16_t size) {
-    uint8_t frame[64];
+    static uint8_t frame[CHAMELEON_MAX_DATA + 16];
     size_t n = cp0_lf_chameleon_frame(cmd, data, size, frame, sizeof(frame));
     if(!n || lf.fd < 0) return false;
     size_t off = 0;
@@ -698,4 +699,39 @@ void cp0_lf_release(void) {
     }
     lf.reader_mode_set = false;
     tty_close();
+}
+
+/* ---- shared with 13.56 MHz (cp0_chameleon.h) ---- */
+
+bool cp0_chameleon_reader_acquire(void) {
+    if(lf.emulating) return false;
+    if(cp0_lf_detect() != Cp0LfReaderChameleonUltra) return false;
+    return chameleon_reader_mode();
+}
+
+bool cp0_chameleon_acquire(void) {
+    if(lf.emulating) return false;
+    Cp0LfReader reader = cp0_lf_detect();
+    return reader == Cp0LfReaderChameleonUltra || reader == Cp0LfReaderChameleonLite;
+}
+
+bool cp0_chameleon_is_lite(void) {
+    return lf.reader == Cp0LfReaderChameleonLite;
+}
+
+bool cp0_chameleon_cmd(
+    uint16_t cmd,
+    const uint8_t* data,
+    uint16_t size,
+    uint16_t* status,
+    uint8_t* out,
+    size_t* out_size,
+    uint32_t timeout_ms) {
+    if(lf.fd < 0) return false;
+    if(!chameleon_send(cmd, data, size)) return false;
+    return chameleon_wait(cmd, status, out, out_size, timeout_ms, NULL, NULL);
+}
+
+void cp0_chameleon_forget_reader_mode(void) {
+    lf.reader_mode_set = false;
 }

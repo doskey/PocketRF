@@ -4,6 +4,7 @@
  * monotonic deadline. The IRQ thread fires it, spinning for the last stretch
  * so that the expiry event is on time, and furi_hal_nfc_timer_block_tx_is_running()
  * checks the clock itself so listener busy-waits end exactly at the deadline. */
+#include "furi_hal_nfc_chameleon.h"
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
@@ -120,6 +121,7 @@ void furi_hal_nfc_timers_deinit(void) {
 }
 
 void furi_hal_nfc_timer_fwt_start(uint32_t time_fc) {
+    if(furi_hal_nfc_cu_enabled) return;
     furi_hal_nfc_timer_start_fc(FuriHalNfcTimerFwt, time_fc);
 }
 
@@ -128,10 +130,18 @@ void furi_hal_nfc_timer_fwt_stop(void) {
 }
 
 void furi_hal_nfc_timer_block_tx_start(uint32_t time_fc) {
+    if(furi_hal_nfc_cu_enabled) {
+        furi_hal_nfc_cu_block_tx_start();
+        return;
+    }
     furi_hal_nfc_timer_start_fc(FuriHalNfcTimerBlockTx, time_fc);
 }
 
 void furi_hal_nfc_timer_block_tx_start_us(uint32_t time_us) {
+    if(furi_hal_nfc_cu_enabled) {
+        furi_hal_nfc_cu_block_tx_start();
+        return;
+    }
     furi_hal_nfc_timer_start_us(FuriHalNfcTimerBlockTx, time_us);
 }
 
@@ -140,6 +150,7 @@ void furi_hal_nfc_timer_block_tx_stop(void) {
 }
 
 bool furi_hal_nfc_timer_block_tx_is_running(void) {
+    if(furi_hal_nfc_cu_enabled) return false;
     if(atomic_load(&furi_hal_nfc_timers[FuriHalNfcTimerBlockTx].deadline_us) == 0) return false;
     return !furi_hal_nfc_timer_expire_if_due(FuriHalNfcTimerBlockTx, cp0_time_us());
 }

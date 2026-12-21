@@ -491,6 +491,13 @@ add_executable(lf_chameleon_test tests/lf/lf_chameleon_test.c targets/cp0/furi_h
     targets/cp0/furi_hal/cp0_lf_map.c)
 target_link_libraries(lf_chameleon_test PRIVATE pocketrf_options)
 add_test(NAME lf_chameleon COMMAND ${CMAKE_SOURCE_DIR}/tests/lf/run.sh $<TARGET_FILE:lf_chameleon_test>)
+# 13.56 MHz through a Chameleon: raw frames, MIFARE Classic, slot emulation (tests/nfc/)
+add_executable(nfc_chameleon_test tests/nfc/nfc_chameleon_test.c targets/cp0/furi_hal/cp0_lf.c
+    targets/cp0/furi_hal/cp0_lf_map.c targets/cp0/furi_hal/cp0_nfc_chameleon_cmd.c
+    targets/cp0/furi_hal/cp0_nfc_chameleon_emu.c
+    targets/cp0/print/wrappers.c targets/cp0/print/printf_tiny.c)
+target_link_libraries(nfc_chameleon_test PRIVATE pocketrf_options)
+add_test(NAME nfc_chameleon COMMAND ${CMAKE_SOURCE_DIR}/tests/nfc/run.sh $<TARGET_FILE:nfc_chameleon_test>)
 
 # BLE: bluez_mock stands in for bluetoothd on a private bus (tests/ble/run.sh)
 add_executable(bluez_mock tests/bluez_mock.c)

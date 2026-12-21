@@ -1,3 +1,4 @@
+#include "furi_hal_nfc_chameleon.h"
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
@@ -629,6 +630,8 @@ static FuriHalNfcError furi_hal_nfc_iso15693_listener_tx(
 }
 
 FuriHalNfcError furi_hal_nfc_iso15693_listener_tx_sof(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
+
     return furi_hal_nfc_iso15693_listener_tx_transparent(
         &furi_hal_spi_bus_handle_nfc, NULL, 0, true);
 }

@@ -1,0 +1,280 @@
+diff --git a/applications/main/nfc/nfc_app.c b/applications/main/nfc/nfc_app.c
+index 83945c1..49c2d7a 100644
+--- a/applications/main/nfc/nfc_app.c
++++ b/applications/main/nfc/nfc_app.c
+@@ -1,4 +1,5 @@
+ #include "nfc_app_i.h"
++#include <cp0_nfc.h>
+ #include "api/nfc_app_api_interface.h"
+ #include "helpers/protocol_support/nfc_protocol_support.h"
+ 
+@@ -144,6 +145,9 @@ NfcApp* nfc_app_alloc(void) {
+ }
+ 
+ void nfc_app_free(NfcApp* instance) {
++    // CardputerZero: give a Chameleon used as the front end back as it was
++    if(furi_hal_nfc_is_chameleon()) cp0_nfc_cu_release();
++
+     furi_assert(instance);
+ 
+     if(instance->rpc_ctx) {
+@@ -503,6 +507,24 @@ void nfc_append_filename_string_when_present(NfcApp* instance, FuriString* strin
+ }
+ 
+ static bool nfc_is_hal_ready(void) {
++    // CardputerZero without the Cap's NFC chip reads through a Chameleon Ultra
++    if(furi_hal_nfc_is_chameleon() && furi_hal_nfc_is_hal_ready() != FuriHalNfcErrorNone) {
++        DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
++        DialogMessage* message = dialog_message_alloc();
++        dialog_message_set_header(message, "No NFC reader", 64, 2, AlignCenter, AlignTop);
++        dialog_message_set_text(
++            message,
++            "Connect a Chameleon\nUltra (USB) or use a\nCap with NFC",
++            64,
++            33,
++            AlignCenter,
++            AlignCenter);
++        dialog_message_set_buttons(message, NULL, "OK", NULL);
++        dialog_message_show(dialogs, message);
++        dialog_message_free(message);
++        furi_record_close(RECORD_DIALOGS);
++        return false;
++    }
+     if(furi_hal_nfc_is_hal_ready() != FuriHalNfcErrorNone) {
+         // No connection to the chip, show an error screen
+         DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
+diff --git a/lib/nfc/nfc_listener.c b/lib/nfc/nfc_listener.c
+index 4f711d6..a524e5b 100644
+--- a/lib/nfc/nfc_listener.c
++++ b/lib/nfc/nfc_listener.c
+@@ -4,6 +4,7 @@
+ #include <nfc/nfc_device_i.h>
+ 
+ #include <furi.h>
++#include <cp0_nfc.h>
+ 
+ typedef struct NfcListenerListElement {
+     NfcProtocol protocol;
+@@ -120,6 +121,14 @@ void nfc_listener_start(NfcListener* instance, NfcGenericCallback callback, void
+ 
+     NfcListenerListElement* tail_element = instance->list.tail;
+     tail_element->listener_api->set_callback(tail_element->listener, callback, context);
++    // CardputerZero: a Chameleon as the front end emulates on its own, from a slot
++    if(furi_hal_nfc_is_chameleon()) {
++        NfcProtocol base = instance->list.head->protocol;
++        cp0_nfc_cu_listener_start(
++            instance->protocol,
++            nfc_device_get_data(instance->nfc_dev, instance->protocol),
++            base == NfcProtocolIso14443_3a ? nfc_device_get_data(instance->nfc_dev, base) : NULL);
++    }
+     nfc_start(instance->nfc, nfc_listener_start_callback, instance);
+ }
+ 
+@@ -127,6 +136,7 @@ void nfc_listener_stop(NfcListener* instance) {
+     furi_check(instance);
+ 
+     nfc_stop(instance->nfc);
++    if(furi_hal_nfc_is_chameleon()) cp0_nfc_cu_emulate_stop();
+ }
+ 
+ NfcProtocol nfc_listener_get_protocol(const NfcListener* instance) {
+diff --git a/lib/nfc/protocols/mf_classic/mf_classic_poller.c b/lib/nfc/protocols/mf_classic/mf_classic_poller.c
+index 9e9657d..8d2340c 100644
+--- a/lib/nfc/protocols/mf_classic/mf_classic_poller.c
++++ b/lib/nfc/protocols/mf_classic/mf_classic_poller.c
+@@ -1,4 +1,5 @@
+ #include "mf_classic_poller_i.h"
++#include <cp0_nfc.h>
+ 
+ #include <nfc/protocols/nfc_poller_base.h>
+ 
+@@ -278,6 +279,15 @@ NfcCommand mf_classic_poller_handler_start(MfClassicPoller* instance) {
+     command = instance->callback(instance->general_event, instance->context);
+     instance->mode = instance->mfc_event_data.poller_mode.mode;
+ 
++    /* CardputerZero, Chameleon Ultra as the reader: the enhanced attack
++     * (backdoor and nested) needs the encrypted exchange, which only the
++     * Chameleon itself can run, so the dictionary pass is the plain one. */
++    if(furi_hal_nfc_is_chameleon() &&
++       instance->mfc_event_data.poller_mode.mode == MfClassicPollerModeDictAttackEnhanced) {
++        instance->mfc_event_data.poller_mode.mode = MfClassicPollerModeDictAttackStandard;
++        instance->mode = MfClassicPollerModeDictAttackStandard;
++    }
++
+     if(instance->mfc_event_data.poller_mode.mode == MfClassicPollerModeDictAttackStandard ||
+        instance->mfc_event_data.poller_mode.mode == MfClassicPollerModeDictAttackCUID) {
+         mf_classic_copy(instance->data, instance->mfc_event_data.poller_mode.data);
+diff --git a/lib/nfc/protocols/mf_classic/mf_classic_poller_i.c b/lib/nfc/protocols/mf_classic/mf_classic_poller_i.c
+index deccdbc..15ebf4b 100644
+--- a/lib/nfc/protocols/mf_classic/mf_classic_poller_i.c
++++ b/lib/nfc/protocols/mf_classic/mf_classic_poller_i.c
+@@ -4,6 +4,7 @@
+ #include <furi_hal_random.h>
+ 
+ #include <nfc/helpers/iso14443_crc.h>
++#include <cp0_nfc.h>
+ 
+ #define TAG "MfClassicPoller"
+ 
+@@ -115,6 +116,49 @@ MfClassicError mf_classic_poller_get_nt_nested(
+     return mf_classic_poller_get_nt_common(instance, block_num, key_type, nt, true, backdoor_auth);
+ }
+ 
++/* CardputerZero: with a Chameleon Ultra as the reader, Crypto1 runs on the
++ * Chameleon (its RC522 cannot send frames with chosen parity bits). Each of
++ * its commands selects the card and authenticates on its own, so auth only
++ * checks the key and keeps it for the block operations that follow. Nested
++ * and backdoor authentication need the encrypted exchange: not available. */
++static MfClassicError mf_classic_poller_cu_error(Cp0NfcCuResult result) {
++    switch(result) {
++    case Cp0NfcCuOk:
++        return MfClassicErrorNone;
++    case Cp0NfcCuAuthFailed:
++        return MfClassicErrorAuth;
++    case Cp0NfcCuNoTag:
++        return MfClassicErrorNotPresent;
++    default:
++        return MfClassicErrorProtocol;
++    }
++}
++
++static MfClassicError mf_classic_poller_cu_auth(
++    MfClassicPoller* instance,
++    uint8_t block_num,
++    MfClassicKey* key,
++    MfClassicKeyType key_type,
++    MfClassicAuthContext* data,
++    bool unsupported) {
++    iso14443_3a_copy(
++        instance->data->iso14443_3a_data,
++        iso14443_3a_poller_get_data(instance->iso14443_3a_poller));
++    if(unsupported) return MfClassicErrorProtocol;
++
++    MfClassicError ret = mf_classic_poller_cu_error(
++        cp0_nfc_cu_mf1_auth(block_num, key_type == MfClassicKeyTypeB, key->data));
++    if(ret == MfClassicErrorNone) {
++        instance->cu_key = *key;
++        instance->cu_key_type = key_type;
++        instance->auth_state = MfClassicAuthStatePassed;
++        if(data) memset(data, 0, sizeof(*data));
++    } else {
++        instance->auth_state = MfClassicAuthStateIdle;
++    }
++    return ret;
++}
++
+ MfClassicError mf_classic_poller_auth_common(
+     MfClassicPoller* instance,
+     uint8_t block_num,
+@@ -127,6 +171,11 @@ MfClassicError mf_classic_poller_auth_common(
+     MfClassicError ret = MfClassicErrorNone;
+     Iso14443_3aError error = Iso14443_3aErrorNone;
+ 
++    if(furi_hal_nfc_is_chameleon()) {
++        return mf_classic_poller_cu_auth(
++            instance, block_num, key, key_type, data, is_nested || backdoor_auth || early_ret);
++    }
++
+     do {
+         iso14443_3a_copy(
+             instance->data->iso14443_3a_data,
+@@ -224,6 +273,13 @@ MfClassicError mf_classic_poller_halt(MfClassicPoller* instance) {
+     MfClassicError ret = MfClassicErrorNone;
+     Iso14443_3aError error = Iso14443_3aErrorNone;
+ 
++    if(furi_hal_nfc_is_chameleon()) {
++        /* the Chameleon ends each of its operations itself */
++        instance->auth_state = MfClassicAuthStateIdle;
++        instance->iso14443_3a_poller->state = Iso14443_3aPollerStateIdle;
++        return MfClassicErrorNone;
++    }
++
+     do {
+         uint8_t halt_cmd[2] = {MF_CLASSIC_CMD_HALT_MSB, MF_CLASSIC_CMD_HALT_LSB};
+         bit_buffer_copy_bytes(instance->tx_plain_buffer, halt_cmd, sizeof(halt_cmd));
+@@ -258,6 +314,14 @@ MfClassicError mf_classic_poller_read_block(
+     MfClassicError ret = MfClassicErrorNone;
+     Iso14443_3aError error = Iso14443_3aErrorNone;
+ 
++    if(furi_hal_nfc_is_chameleon()) {
++        return mf_classic_poller_cu_error(cp0_nfc_cu_mf1_read(
++            block_num,
++            instance->cu_key_type == MfClassicKeyTypeB,
++            instance->cu_key.data,
++            data->data));
++    }
++
+     do {
+         uint8_t read_block_cmd[2] = {MF_CLASSIC_CMD_READ_BLOCK, block_num};
+         bit_buffer_copy_bytes(instance->tx_plain_buffer, read_block_cmd, sizeof(read_block_cmd));
+@@ -307,6 +371,14 @@ MfClassicError mf_classic_poller_write_block(
+     MfClassicError ret = MfClassicErrorNone;
+     Iso14443_3aError error = Iso14443_3aErrorNone;
+ 
++    if(furi_hal_nfc_is_chameleon()) {
++        return mf_classic_poller_cu_error(cp0_nfc_cu_mf1_write(
++            block_num,
++            instance->cu_key_type == MfClassicKeyTypeB,
++            instance->cu_key.data,
++            data->data));
++    }
++
+     do {
+         uint8_t write_block_cmd[2] = {MF_CLASSIC_CMD_WRITE_BLOCK, block_num};
+         bit_buffer_copy_bytes(instance->tx_plain_buffer, write_block_cmd, sizeof(write_block_cmd));
+@@ -381,6 +453,16 @@ MfClassicError mf_classic_poller_value_cmd(
+     MfClassicError ret = MfClassicErrorNone;
+     Iso14443_3aError error = Iso14443_3aErrorNone;
+ 
++    if(furi_hal_nfc_is_chameleon()) {
++        /* sent with the transfer: the Chameleon does both in one command */
++        instance->cu_value_block = block_num;
++        instance->cu_value_op = (cmd == MfClassicValueCommandDecrement) ? MF_CLASSIC_CMD_VALUE_DEC :
++                                (cmd == MfClassicValueCommandIncrement) ? MF_CLASSIC_CMD_VALUE_INC :
++                                                                          MF_CLASSIC_CMD_VALUE_RESTORE;
++        instance->cu_value_operand = data;
++        return MfClassicErrorNone;
++    }
++
+     do {
+         uint8_t cmd_value = 0;
+         if(cmd == MfClassicValueCommandDecrement) {
+@@ -449,6 +531,19 @@ MfClassicError mf_classic_poller_value_transfer(MfClassicPoller* instance, uint8
+     MfClassicError ret = MfClassicErrorNone;
+     Iso14443_3aError error = Iso14443_3aErrorNone;
+ 
++    if(furi_hal_nfc_is_chameleon()) {
++        const bool key_b = instance->cu_key_type == MfClassicKeyTypeB;
++        return mf_classic_poller_cu_error(cp0_nfc_cu_mf1_value(
++            instance->cu_value_block,
++            key_b,
++            instance->cu_key.data,
++            instance->cu_value_op,
++            instance->cu_value_operand,
++            block_num,
++            key_b,
++            instance->cu_key.data));
++    }
++
+     do {
+         uint8_t transfer_cmd[2] = {MF_CLASSIC_CMD_VALUE_TRANSFER, block_num};
+         bit_buffer_copy_bytes(instance->tx_plain_buffer, transfer_cmd, sizeof(transfer_cmd));
+diff --git a/lib/nfc/protocols/mf_classic/mf_classic_poller_i.h b/lib/nfc/protocols/mf_classic/mf_classic_poller_i.h
+index 9ff91fc..0eeaf47 100644
+--- a/lib/nfc/protocols/mf_classic/mf_classic_poller_i.h
++++ b/lib/nfc/protocols/mf_classic/mf_classic_poller_i.h
+@@ -195,6 +195,14 @@ struct MfClassicPoller {
+     MfClassicPollerEventData mfc_event_data;
+     NfcGenericCallback callback;
+     void* context;
++
++    /* CardputerZero, Chameleon Ultra as the reader: it authenticates afresh
++     * for every block operation, so the key of the last auth is kept here. */
++    MfClassicKey cu_key;
++    MfClassicKeyType cu_key_type;
++    uint8_t cu_value_block;
++    uint8_t cu_value_op;
++    int32_t cu_value_operand;
+ };
+ 
+ typedef struct {
