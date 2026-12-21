@@ -77,7 +77,9 @@ GPLv3); you use it at your own risk.
   frequency analyser. No region restriction by default (`POCKETRF_REGION`
   limits it).
 - **NFC** (ST25R3916 on the Cap): read every protocol the firmware supports,
-  emulate cards including MIFARE Classic and ISO15693/SLIX.
+  emulate cards including MIFARE Classic and ISO15693/SLIX. Without a Cap NFC
+  chip, 13.56 MHz IC cards can be read, written and emulated through a
+  **Chameleon Ultra** on USB instead. See [NFC through a Chameleon](#nfc-through-a-chameleon).
 - **Infrared**, **iButton**, **GPIO / UART bridge / I2C**.
 - **Bad USB, U2F, USB serial, USB remote** over the USB-C port (device mode).
 - **Bluetooth**: Flipper mobile app, Bluetooth remote, BadUSB over BLE.
@@ -149,6 +151,34 @@ read and write through the reader above; T5577 writes need a Chameleon Ultra,
 and steps that read a T5577 back report that nothing answered. DCF77
 Transmitter, DCF77 Clock Spoof, RFID Metal Detector and MagSpoof drive the
 F0's own coil: on the C0 they only say so.
+
+### NFC through a Chameleon
+
+The 13.56 MHz NFC apps use the Cap's ST25R3916. Without it (no Cap, or a
+third-party Cap without the NFC chip) PocketRF falls back to a **Chameleon
+Ultra** on USB, so people who own a Chameleon but no Cap can still work with
+IC cards. The Chameleon's reader speaks ISO14443-A, which covers:
+
+- **Read**: card UID, NTAG / MIFARE Ultralight, MIFARE Classic (with the key
+  dictionary), and the basic information of ISO14443-4 cards (DESFire, bank
+  cards). Reading starts automatically when a Chameleon is plugged in.
+- **Write**: write a saved dump back to a card (Ultralight / NTAG, MIFARE
+  Classic), and to **Gen1a / Gen2 / Gen4 magic** cards (Detect Reader is not
+  needed for a magic UID write).
+- **Extract MFC Keys (MFKey32)**: emulate the Classic card from the read menu;
+  as a reader authenticates, the Chameleon records the nonces and PocketRF
+  turns them into keys, exactly as with the Cap.
+- **Emulate**: the saved card is loaded into the Chameleon's slot 8 and the
+  Chameleon answers readers. The slot is restored when you leave; PocketRF
+  never writes the Chameleon's flash. A Chameleon Lite can emulate but not read.
+
+What the Chameleon's reader cannot do (hardware, not PocketRF): ISO15693,
+FeliCa and ISO14443-B cards, and the on-device nested / darkside cracking of a
+MIFARE Classic card whose keys are not in the dictionary (use the dictionary
+attack and MFKey32, which cover most cards).
+
+The **Settings > Chameleon** app shows the attached Chameleon's firmware,
+model and battery, and the contents of its 8 card slots.
 
 ### Cap setup
 

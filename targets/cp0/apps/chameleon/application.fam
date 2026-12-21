@@ -1,0 +1,10 @@
+App(
+    appid="cp0_chameleon",
+    name="Chameleon",
+    apptype=FlipperAppType.SETTINGS,
+    entry_point="cp0_chameleon_app",
+    requires=["gui"],
+    stack_size=3 * 1024,
+    order=7,
+    sources=["*.c"],
+)

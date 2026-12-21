@@ -37,6 +37,7 @@
 #include <furi_hal_nfc_i.h>
 #include <furi_hal_resources.h>
 #include <cp0_nfc.h>
+#include "furi_hal_nfc_chameleon.h"
 #include <cp0_platform.h>
 
 #define TAG "FuriHalNfcEvent"
@@ -383,6 +384,7 @@ bool furi_hal_nfc_event_wait_tx_end(
 }
 
 FuriHalNfcEvent furi_hal_nfc_poller_recover_events(void) {
+    if(furi_hal_nfc_cu_enabled) return 0;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
     const bool pin = furi_hal_nfc_event_irq_pin_high();

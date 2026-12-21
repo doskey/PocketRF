@@ -8,6 +8,7 @@
 #include <furi_hal_spi.h>
 
 #include <cp0_nfc.h>
+#include "furi_hal_nfc_chameleon.h"
 
 #define TAG "FuriHalNfc"
 
@@ -51,6 +52,7 @@ static FuriHalNfcError furi_hal_nfc_turn_on_osc(const FuriHalSpiBusHandle* handl
 }
 
 FuriHalNfcError furi_hal_nfc_is_hal_ready(void) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_is_hal_ready();
     FuriHalNfcError error = FuriHalNfcErrorNone;
 
     do {
@@ -246,6 +248,7 @@ FuriHalNfcError furi_hal_nfc_init(void) {
         /* no ST25R3916 in the Cap configuration: leave its lines alone */
         FURI_LOG_I(TAG, "No NFC chip configured (Settings > Cap pins)");
         furi_hal_nfc_event_stop();
+        furi_hal_nfc_cu_enable();
         return FuriHalNfcErrorCommunication;
     }
 
@@ -267,6 +270,9 @@ FuriHalNfcError furi_hal_nfc_init(void) {
         furi_hal_nfc_release();
     } while(false);
 
+    /* No ST25R3916 answering (no Cap, or a Cap without NFC) */
+    if(error != FuriHalNfcErrorNone) furi_hal_nfc_cu_enable();
+
     return error;
 }
 
@@ -275,6 +281,8 @@ static bool furi_hal_nfc_is_mine(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_acquire(void) {
+    furi_check(furi_hal_nfc.mutex);
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_acquire();
     furi_check(furi_hal_nfc.mutex);
 
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_nfc);
@@ -289,6 +297,7 @@ FuriHalNfcError furi_hal_nfc_acquire(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_release(void) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_release();
     furi_check(furi_hal_nfc.mutex);
     furi_check(furi_hal_nfc_is_mine());
     furi_check(furi_mutex_release(furi_hal_nfc.mutex) == FuriStatusOk);
@@ -299,6 +308,10 @@ FuriHalNfcError furi_hal_nfc_release(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_low_power_mode_start(void) {
+    if(furi_hal_nfc_cu_enabled) {
+        furi_hal_nfc_cu_field_off();
+        return FuriHalNfcErrorNone;
+    }
     FuriHalNfcError error = FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -317,6 +330,7 @@ FuriHalNfcError furi_hal_nfc_low_power_mode_start(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_low_power_mode_stop(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     FuriHalNfcError error = FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -364,6 +378,7 @@ static FuriHalNfcError furi_hal_nfc_listener_init_common(const FuriHalSpiBusHand
 }
 
 FuriHalNfcError furi_hal_nfc_set_mode(FuriHalNfcMode mode, FuriHalNfcTech tech) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_set_mode(mode, tech);
     furi_check(mode < FuriHalNfcModeNum);
     furi_check(tech < FuriHalNfcTechNum);
 
@@ -394,6 +409,7 @@ FuriHalNfcError furi_hal_nfc_set_mode(FuriHalNfcMode mode, FuriHalNfcTech tech) 
 }
 
 FuriHalNfcError furi_hal_nfc_reset_mode(void) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_reset_mode();
     FuriHalNfcError error = FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -436,6 +452,7 @@ FuriHalNfcError furi_hal_nfc_reset_mode(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_field_detect_start(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
     FuriHalNfcError error = FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -450,6 +467,7 @@ FuriHalNfcError furi_hal_nfc_field_detect_start(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_field_detect_stop(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     FuriHalNfcError error = FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -462,6 +480,7 @@ FuriHalNfcError furi_hal_nfc_field_detect_stop(void) {
 }
 
 bool furi_hal_nfc_field_is_present(void) {
+    if(furi_hal_nfc_cu_enabled) return false;
     bool is_present = false;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -477,6 +496,7 @@ bool furi_hal_nfc_field_is_present(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_poller_field_on(void) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_field_on();
     FuriHalNfcError error = FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
@@ -544,6 +564,7 @@ FuriHalNfcError furi_hal_nfc_common_fifo_tx(
 }
 
 FuriHalNfcError furi_hal_nfc_poller_tx(const uint8_t* tx_data, size_t tx_bits) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_poller_tx(tx_data, tx_bits);
     furi_check(furi_hal_nfc.mode == FuriHalNfcModePoller);
     furi_check(furi_hal_nfc.tech < FuriHalNfcTechNum);
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
@@ -552,6 +573,7 @@ FuriHalNfcError furi_hal_nfc_poller_tx(const uint8_t* tx_data, size_t tx_bits) {
 }
 
 FuriHalNfcError furi_hal_nfc_poller_rx(uint8_t* rx_data, size_t rx_data_size, size_t* rx_bits) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_poller_rx(rx_data, rx_data_size, rx_bits);
     furi_check(furi_hal_nfc.mode == FuriHalNfcModePoller);
     furi_check(furi_hal_nfc.tech < FuriHalNfcTechNum);
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
@@ -560,6 +582,7 @@ FuriHalNfcError furi_hal_nfc_poller_rx(uint8_t* rx_data, size_t rx_data_size, si
 }
 
 FuriHalNfcEvent furi_hal_nfc_poller_wait_event(uint32_t timeout_ms) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_wait_event(timeout_ms);
     furi_check(furi_hal_nfc.mode == FuriHalNfcModePoller);
     furi_check(furi_hal_nfc.tech < FuriHalNfcTechNum);
 
@@ -567,6 +590,7 @@ FuriHalNfcEvent furi_hal_nfc_poller_wait_event(uint32_t timeout_ms) {
 }
 
 FuriHalNfcEvent furi_hal_nfc_listener_wait_event(uint32_t timeout_ms) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_wait_event(timeout_ms);
     furi_check(furi_hal_nfc.mode == FuriHalNfcModeListener);
     furi_check(furi_hal_nfc.tech < FuriHalNfcTechNum);
 
@@ -574,6 +598,7 @@ FuriHalNfcEvent furi_hal_nfc_listener_wait_event(uint32_t timeout_ms) {
 }
 
 FuriHalNfcError furi_hal_nfc_listener_tx(const uint8_t* tx_data, size_t tx_bits) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
     furi_check(tx_data);
 
     furi_check(furi_hal_nfc.mode == FuriHalNfcModeListener);
@@ -598,6 +623,7 @@ FuriHalNfcError furi_hal_nfc_common_fifo_rx(
 }
 
 FuriHalNfcError furi_hal_nfc_listener_rx(uint8_t* rx_data, size_t rx_data_size, size_t* rx_bits) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
     furi_check(rx_data);
     furi_check(rx_bits);
 
@@ -610,6 +636,7 @@ FuriHalNfcError furi_hal_nfc_listener_rx(uint8_t* rx_data, size_t rx_data_size, 
 }
 
 FuriHalNfcError furi_hal_nfc_trx_reset(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
     st25r3916_direct_cmd(handle, ST25R3916_CMD_STOP);
@@ -618,6 +645,7 @@ FuriHalNfcError furi_hal_nfc_trx_reset(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_listener_sleep(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     furi_check(furi_hal_nfc.mode == FuriHalNfcModeListener);
     furi_check(furi_hal_nfc.tech < FuriHalNfcTechNum);
 
@@ -627,6 +655,7 @@ FuriHalNfcError furi_hal_nfc_listener_sleep(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_listener_idle(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     furi_check(furi_hal_nfc.mode == FuriHalNfcModeListener);
     furi_check(furi_hal_nfc.tech < FuriHalNfcTechNum);
 
@@ -636,6 +665,7 @@ FuriHalNfcError furi_hal_nfc_listener_idle(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_listener_enable_rx(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
 
     st25r3916_direct_cmd(handle, ST25R3916_CMD_UNMASK_RECEIVE_DATA);
@@ -644,6 +674,7 @@ FuriHalNfcError furi_hal_nfc_listener_enable_rx(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_poller_restore(void) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorNone;
     furi_check(furi_hal_nfc.mode == FuriHalNfcModePoller);
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
     const FuriHalNfcTech tech = furi_hal_nfc.tech;

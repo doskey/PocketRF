@@ -1,3 +1,4 @@
+#include "furi_hal_nfc_chameleon.h"
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
@@ -133,6 +134,7 @@ static FuriHalNfcEvent furi_hal_nfc_iso14443_3a_listener_wait_event(uint32_t tim
 }
 
 FuriHalNfcError furi_hal_nfc_iso14443a_poller_trx_short_frame(FuriHalNfcaShortFrame frame) {
+    if(furi_hal_nfc_cu_enabled) return furi_hal_nfc_cu_short_frame(frame);
     FuriHalNfcError error = FuriHalNfcErrorNone;
 
     const FuriHalSpiBusHandle* handle = &furi_hal_spi_bus_handle_nfc;
@@ -187,6 +189,7 @@ FuriHalNfcError
 
 FuriHalNfcError
     furi_hal_nfc_iso14443a_poller_tx_custom_parity(const uint8_t* tx_data, size_t tx_bits) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
     furi_check(tx_data);
 
     FuriHalNfcError err = FuriHalNfcErrorNone;
@@ -221,6 +224,8 @@ FuriHalNfcError furi_hal_nfc_iso14443a_listener_set_col_res_data(
     uint8_t uid_len,
     uint8_t* atqa,
     uint8_t sak) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
+
     furi_check(uid);
     furi_check(atqa);
 
@@ -374,6 +379,8 @@ FuriHalNfcError furi_hal_nfc_iso14443a_listener_tx_custom_parity(
     const uint8_t* tx_data,
     const uint8_t* tx_parity,
     size_t tx_bits) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
+
     furi_check(tx_data);
     furi_check(tx_parity);
 

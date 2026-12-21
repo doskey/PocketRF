@@ -1,3 +1,4 @@
+#include "furi_hal_nfc_chameleon.h"
 #include "furi_hal_nfc_i.h"
 #include "furi_hal_nfc_tech_i.h"
 
@@ -176,6 +177,8 @@ FuriHalNfcError furi_hal_nfc_felica_listener_set_sensf_res_data(
     const uint8_t* pmm,
     const uint8_t pmm_len,
     const uint16_t sys_code) {
+    if(furi_hal_nfc_cu_enabled) return FuriHalNfcErrorCommunication;
+
     furi_check(idm);
     furi_check(pmm);
     furi_check(idm_len == FURI_HAL_FELICA_IDM_PMM_LENGTH);
